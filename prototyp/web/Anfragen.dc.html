@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Stadtsammeln: Challenge anfragen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F7F6F2}
+a{color:#534AB7}a:hover{color:#3C3489}
+a:focus-visible,button:focus-visible{outline:2px solid #2F6FE4;outline-offset:2px}
+input:focus-visible,textarea:focus-visible{outline:2px solid #2F6FE4;outline-offset:1px}
+input::placeholder,textarea::placeholder{color:#75736E}
+.hex{clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.scr{animation:fade .28s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F7F6F2; font-family: Inter, system-ui, sans-serif; color: #1B1A24; font-size: 16px; line-height: 1.5">
+
+<header style="background: #26215C; color: #FFFFFF">
+<div style="max-width: 1200px; margin: 0 auto; padding: 16px max(20px, env(safe-area-inset-right, 0px)) 16px max(20px, env(safe-area-inset-left, 0px)); display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; color: #FFFFFF; text-decoration: none; font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 20px"><span class="hex" style="width: 24px; height: 28px; background: #7F77DD; display: block"></span>Stadtsammeln</a>
+<span style="flex: 1 1 auto"></span>
+<sc-if value="{{loggedIn}}" hint-placeholder-val="{{ false }}">
+<nav aria-label="Konto" style="display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center; font-size: 15px">
+<a href="Meine.dc.html" style="color: #CECBF6; text-decoration: none; padding: 10px 0">Meine Challenges</a>
+<span style="color: #FFFFFF; font-weight: 600; padding: 10px 0; border-bottom: 2px solid #7F77DD">Challenge anfragen</span>
+<span aria-label="Angemeldet als Jana Brockmann" style="width: 36px; height: 36px; border-radius: 50%; background: #534AB7; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600">JB</span>
+</nav>
+</sc-if>
+<sc-if value="{{loggedOut}}" hint-placeholder-val="{{ true }}">
+<a href="Main.dc.html" style="color: #CECBF6; text-decoration: none; font-size: 15px; padding: 10px 0">Zur Startseite</a>
+</sc-if>
+</div>
+</header>
+
+<main style="max-width: 1100px; margin: 0 auto; padding: 40px max(20px, env(safe-area-inset-right, 0px)) 72px max(20px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 28px">
+
+<sc-if value="{{isLogin}}" hint-placeholder-val="{{ true }}">
+<div class="scr" style="display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start">
+<div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 40px; line-height: 1.1; font-weight: 600; text-wrap: balance">Challenge anfragen</h1>
+<p style="margin: 0; font-size: 18px; color: #5F5E5A; max-width: 32em">Für eine Kommune, einen Stadtteil, einen Verein oder einen Sammeltag vor Ort. Wir prüfen jede Anfrage von Hand, erst nach der Freigabe erscheint die Challenge in der App.</p>
+<ul style="margin: 0; padding-left: 20px; color: #45443F; display: flex; flex-direction: column; gap: 6px">
+<li>Du brauchst ein Konto. Wir schicken dir einen Anmeldelink, ein Passwort gibt es nicht.</li>
+<li>Danach hinterlegst du Name, Anschrift und E-Mail. Die sieht nur der Betreiber.</li>
+<li>Dann wählst du Gebiet, Zeitraum und ob die Challenge öffentlich oder privat ist.</li>
+</ul>
+</div>
+<form onSubmit="{{sendLink}}" style="flex: 1 1 360px; min-width: 0; background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 24px; padding: 28px; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 22px; font-weight: 600">Anmelden oder Konto anlegen</h2>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="email" style="font-size: 14px; font-weight: 600">E-Mail-Adresse</label>
+<input id="email" type="email" autocomplete="email" value="{{email}}" onChange="{{on.email}}" style="font: inherit; padding: 13px 14px; border: 1.5px solid #D9D6CC; border-radius: 12px; background: #FFFFFF; color: #1B1A24">
+</div>
+<button type="submit" style="font: inherit; font-weight: 600; background: #534AB7; color: #FFFFFF; border: 0; border-radius: 14px; padding: 14px 20px; cursor: pointer">Anmeldelink schicken</button>
+<p style="margin: 0; font-size: 13px; color: #5F5E5A">Mit dem Konto fragst du Challenges an und siehst später deine eigenen. In der App spielst du weiter ohne E-Mail.</p>
+</form>
+</div>
+</sc-if>
+
+<sc-if value="{{isMail}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="max-width: 560px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 24px; padding: 32px; display: flex; flex-direction: column; gap: 16px">
+<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#534AB7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path></svg>
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 28px; font-weight: 600">Schau in dein Postfach</h1>
+<p style="margin: 0; color: #45443F">Wir haben einen Anmeldelink an <strong>{{email}}</strong> geschickt. Er gilt eine Stunde. Öffnest du die Mail auf einem anderen Gerät, gib hier den sechsstelligen Code aus der Mail ein.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end">
+<div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 180px">
+<label for="code" style="font-size: 14px; font-weight: 600">Code aus der Mail</label>
+<input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="6 Ziffern" value="{{code}}" onChange="{{on.code}}" style="font: inherit; font-size: 20px; letter-spacing: .2em; padding: 11px 14px; border: 1.5px solid #D9D6CC; border-radius: 12px; font-variant-numeric: tabular-nums">
+</div>
+<button type="button" onClick="{{goKontakt}}" style="font: inherit; font-weight: 600; background: #534AB7; color: #FFFFFF; border: 0; border-radius: 14px; padding: 14px 20px; cursor: pointer">Anmelden</button>
+</div>
+<button type="button" onClick="{{goKontakt}}" style="font: inherit; font-size: 14px; color: #534AB7; background: none; border: 0; padding: 8px 0; text-align: left; cursor: pointer; text-decoration: underline">Im Mockup: Link in der Mail geöffnet</button>
+<button type="button" onClick="{{goLogin}}" style="font: inherit; font-size: 14px; color: #5F5E5A; background: none; border: 0; padding: 4px 0; text-align: left; cursor: pointer">Andere Adresse eingeben</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isKontakt}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start">
+<div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 34px; line-height: 1.1; font-weight: 600">Wer veranstaltet?</h1>
+<p style="margin: 0; color: #45443F">Name und Anschrift sind Pflicht, damit wir im Zweifel nachvollziehen können, wer eine Challenge verantwortet, etwa bei einer Beschwerde oder einem Unfall.</p>
+<div style="background: #EEEDFE; border-radius: 16px; padding: 16px; display: flex; gap: 12px; color: #26215C"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 1px"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 018 0v4"></path></svg><span style="font-size: 15px">Deine Anschrift sieht nur der Betreiber. Sie steht nirgends öffentlich und hat keine Verbindung zu Spieldaten. Fragst du für eine Organisation an, gib deren Anschrift an.</span></div>
+</div>
+<form onSubmit="{{goGebiet}}" style="flex: 1 1 480px; min-width: 0; background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 24px; padding: 28px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="vorname" style="font-size: 14px; font-weight: 600">Vorname</label><input id="vorname" autocomplete="given-name" required value="{{vorname}}" onChange="{{on.vorname}}" style="font: inherit; padding: 12px 14px; border: 1.5px solid #D9D6CC; border-radius: 12px; min-width: 0"></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="nachname" style="font-size: 14px; font-weight: 600">Nachname</label><input id="nachname" autocomplete="family-name" required value="{{nachname}}" onChange="{{on.nachname}}" style="font: inherit; padding: 12px 14px; border: 1.5px solid #D9D6CC; border-radius: 12px; min-width: 0"></div>
+<div style="display: flex; flex-direction: column; gap: 6px; grid-column: 1 / -1"><label for="org" style="font-size: 14px; font-weight: 600">Organisation <span style="font-weight: 400; color: #5F5E5A">(freiwillig)</span></label><input id="org" autocomplete="organization" placeholder="Verein, Schule, Kommune, Unternehmen" value="{{org}}" onChange="{{on.org}}" style="font: inherit; padding: 12px 14px; border: 1.5px solid #D9D6CC; border-radius: 12px; min-width: 0"></div>
+<div style="display: flex; flex-direction: column; gap: 6px; grid-column: 1 / -1"><label for="strasse" style="font-size: 14px; font-weight: 600">Straße und Hausnummer</label><input id="strasse" autocomplete="street-address" required value="{{strasse}}" onChange="{{on.strasse}}" style="font: inherit; padding: 12px 14px; border: 1.5px solid #D9D6CC; border-radius: 12px; min-width: 0"></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="plz" style="font-size: 14px; font-weight: 600">Postleitzahl</label><input id="plz" autocomplete="postal-code" inputmode="numeric" required value="{{plz}}" onChange="{{on.plz}}" style="font: inherit; padding: 12px 14px; border: 1.5px solid #D9D6CC; border-radius: 12px; min-width: 0"></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="ort" style="font-size: 14px; font-weight: 600">Ort</label><input id="ort" autocomplete="address-level2" required value="{{ort}}" onChange="{{on.ort}}" style="font: inherit; padding: 12px 14px; border: 1.5px solid #D9D6CC; border-radius: 12px; min-width: 0"></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="mail2" style="font-size: 14px; font-weight: 600">E-Mail</label><input id="mail2" value="{{email}}" readOnly style="font: inherit; padding: 12px 14px; border: 1.5px solid #E4E1D8; border-radius: 12px; background: #F4F2EC; color: #45443F; min-width: 0"><span style="font-size: 13px; color: #0F6E50">bestätigt</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="tel" style="font-size: 14px; font-weight: 600">Telefon <span style="font-weight: 400; color: #5F5E5A">(freiwillig)</span></label><input id="tel" type="tel" autocomplete="tel" value="{{tel}}" onChange="{{on.tel}}" style="font: inherit; padding: 12px 14px; border: 1.5px solid #D9D6CC; border-radius: 12px; min-width: 0"></div>
+<div style="grid-column: 1 / -1; display: flex; justify-content: flex-end"><button type="submit" style="font: inherit; font-weight: 600; background: #534AB7; color: #FFFFFF; border: 0; border-radius: 14px; padding: 14px 22px; cursor: pointer">Speichern und weiter</button></div>
+</form>
+</div>
+</sc-if>
+
+<sc-if value="{{inWizard}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 34px; line-height: 1.1; font-weight: 600">Challenge anfragen</h1>
+<span style="font-size: 14px; color: #5F5E5A">Entwurf gespeichert</span>
+</div>
+<ol aria-label="Schritte" style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="4">
+<li><button type="button" onClick="{{s.go}}" aria-current="{{s.current}}" style="width: 100%; font: inherit; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; border: 1.5px solid {{s.border}}; background: {{s.bg}}; color: {{s.fg}}; cursor: pointer; text-align: left"><span style="width: 28px; height: 28px; border-radius: 50%; background: {{s.dotBg}}; color: {{s.dotFg}}; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; flex: none">{{s.n}}</span><span style="font-weight: 600; font-size: 15px">{{s.label}}</span></button></li>
+</sc-for>
+</ol>
+</div>
+</sc-if>
+
+<sc-if value="{{isGebiet}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<div role="tablist" aria-label="Art des Gebiets" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{areaTabs}}" as="t" hint-placeholder-count="5">
+<button type="button" role="tab" aria-selected="{{t.active}}" onClick="{{t.pick}}" style="font: inherit; font-size: 15px; font-weight: 600; padding: 10px 16px; border-radius: 999px; border: 1.5px solid {{t.border}}; background: {{t.bg}}; color: {{t.fg}}; cursor: pointer">{{t.label}}</button>
+</sc-for>
+</div>
+<div style="position: relative; width: 100%; max-width: 760px; height: 440px; overflow: hidden; border-radius: 20px; border: 1px solid #E4E1D8; background: #ECEAE3">
+<div style="position: absolute; left: 50%; top: 0; width: 760px; height: 440px; transform: translateX(-50%)">
+<div aria-hidden="true" style="position: absolute; left: -40px; top: 388px; width: 860px; height: 26px; background: #CFE0EA; transform: rotate(-6deg); border-radius: 13px"></div>
+<span aria-hidden="true" style="position: absolute; left: 640px; top: 350px; font-size: 12px; font-style: italic; color: #4A6C80">Lippe</span>
+<div aria-hidden="true" style="position: absolute; left: 60px; top: 228px; width: 640px; height: 5px; background: #FFFFFF; transform: rotate(4deg)"></div>
+<div aria-hidden="true" style="position: absolute; left: 250px; top: 210px; width: 420px; height: 5px; background: #FFFFFF; transform: rotate(-58deg)"></div>
+<div aria-hidden="true" style="position: absolute; left: 170px; top: 160px; width: 460px; height: 4px; background: #FFFFFF; transform: rotate(32deg)"></div>
+<div aria-hidden="true" style="position: absolute; left: 330px; top: 60px; width: 3px; height: 320px; background: #FFFFFF"></div>
+<div aria-hidden="true" style="position: absolute; left: 0; top: 110px; width: 760px; height: 3px; background: #F4F2EC; transform: rotate(-3deg)"></div>
+
+<sc-if value="{{showCity}}" hint-placeholder-val="{{ true }}">
+<div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(127,119,221,.5); clip-path: polygon(210px 120px, 260px 80px, 330px 70px, 390px 52px, 450px 70px, 520px 64px, 570px 100px, 600px 150px, 585px 205px, 610px 250px, 590px 300px, 540px 340px, 470px 360px, 400px 388px, 330px 370px, 270px 350px, 220px 310px, 180px 260px, 190px 190px)"></div>
+</sc-if>
+<sc-if value="{{showParts}}" hint-placeholder-val="{{ false }}">
+<div aria-hidden="true" style="position: absolute; inset: 0; background: {{part.stockum}}; clip-path: polygon(210px 120px, 260px 80px, 330px 70px, 330px 150px, 300px 190px, 310px 250px, 270px 350px, 220px 310px, 180px 260px, 190px 190px)"></div>
+<div aria-hidden="true" style="position: absolute; inset: 0; background: {{part.langern}}; clip-path: polygon(332px 70px, 390px 52px, 450px 70px, 520px 64px, 570px 100px, 600px 150px, 585px 203px, 470px 198px, 432px 138px, 332px 148px)"></div>
+<div aria-hidden="true" style="position: absolute; inset: 0; background: {{part.mitte}}; clip-path: polygon(332px 152px, 430px 142px, 468px 202px, 450px 268px, 370px 288px, 312px 250px, 302px 192px)"></div>
+<div aria-hidden="true" style="position: absolute; inset: 0; background: {{part.holthausen}}; clip-path: polygon(587px 207px, 610px 250px, 590px 300px, 540px 340px, 470px 360px, 400px 388px, 330px 370px, 272px 350px, 312px 254px, 370px 292px, 452px 272px, 472px 204px)"></div>
+<span aria-hidden="true" style="position: absolute; left: 228px; top: 222px; font-size: 13px; font-weight: 600; color: #26215C">Stockum</span>
+<span aria-hidden="true" style="position: absolute; left: 470px; top: 120px; font-size: 13px; font-weight: 600; color: #26215C">Langern</span>
+<span aria-hidden="true" style="position: absolute; left: 352px; top: 210px; font-size: 13px; font-weight: 600; color: #26215C">Werne-Mitte</span>
+<span aria-hidden="true" style="position: absolute; left: 448px; top: 312px; font-size: 13px; font-weight: 600; color: #26215C">Holthausen</span>
+</sc-if>
+<sc-if value="{{showCircle}}" hint-placeholder-val="{{ false }}">
+<div aria-hidden="true" style="position: absolute; left: {{circle.left}}px; top: {{circle.top}}px; width: {{circle.size}}px; height: {{circle.size}}px; border-radius: 50%; background: rgba(127,119,221,.45); border: 2px solid #534AB7; box-sizing: border-box"></div>
+<div aria-hidden="true" style="position: absolute; left: {{circle.pinLeft}}px; top: {{circle.pinTop}}px; width: 14px; height: 14px; border-radius: 50%; background: #26215C; border: 3px solid #FFFFFF"></div>
+</sc-if>
+<sc-if value="{{showDraw}}" hint-placeholder-val="{{ false }}">
+<div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(127,119,221,.5); clip-path: {{drawClip}}"></div>
+<sc-for list="{{drawDots}}" as="d" hint-placeholder-count="6">
+<div aria-hidden="true" style="position: absolute; left: {{d.left}}px; top: {{d.top}}px; width: 12px; height: 12px; border-radius: 50%; background: #FFFFFF; border: 2.5px solid #534AB7"></div>
+</sc-for>
+</sc-if>
+<sc-if value="{{showCityLabel}}" hint-placeholder-val="{{ true }}">
+<span aria-hidden="true" style="position: absolute; left: 360px; top: 206px; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600; color: #26215C">Werne</span>
+</sc-if>
+<sc-if value="{{clickable}}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{onMap}}" aria-label="{{mapLabel}}" style="position: absolute; inset: 0; background: transparent; border: 0; cursor: crosshair"></button>
+</sc-if>
+</div>
+<span style="position: absolute; right: 10px; bottom: 8px; font-size: 11px; color: #45443F; background: rgba(255,255,255,.8); padding: 2px 6px; border-radius: 6px">© OpenStreetMap-Mitwirkende</span>
+</div>
+<p style="margin: 0; font-size: 14px; color: #5F5E5A; display: flex; gap: 8px; align-items: flex-start"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#854F0B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><path d="M12 9v4M12 17h.01"></path><path d="M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"></path></svg>Das Gebiet sehen alle, die mitmachen. Zeichne keinen Kreis um deine Wohnung.</p>
+</div>
+
+<div style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<sc-if value="{{isKommune}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="q-kommune" style="font-size: 14px; font-weight: 600">Kommune oder Postleitzahl</label><input id="q-kommune" value="Werne" readOnly style="font: inherit; padding: 12px 14px; border: 1.5px solid #534AB7; border-radius: 12px; min-width: 0"></div>
+<div style="border: 1px solid #E4E1D8; border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #EEEDFE"><span><strong>Werne</strong><br><span style="font-size: 13px; color: #45443F">Kreis Unna · 05978040</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#534AB7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></div>
+</sc-if>
+<sc-if value="{{isTeile}}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 14px; font-weight: 600">Stadtteile in Werne</span>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{teile}}" as="p" hint-placeholder-count="4">
+<button type="button" onClick="{{p.toggle}}" aria-pressed="{{p.on}}" style="font: inherit; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid {{p.border}}; background: {{p.bg}}; cursor: pointer; text-align: left; color: #1B1A24"><span>{{p.name}}</span><span style="font-size: 13px; color: #5F5E5A; font-variant-numeric: tabular-nums">{{p.km}}</span></button>
+</sc-for>
+</div>
+<span style="font-size: 13px; color: #5F5E5A">Grenzen aus OpenStreetMap. Mehrere Stadtteile werden ein Gebiet.</span>
+</sc-if>
+<sc-if value="{{isPlz}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="q-plz" style="font-size: 14px; font-weight: 600">Postleitzahl</label><input id="q-plz" value="59368" readOnly style="font: inherit; padding: 12px 14px; border: 1.5px solid #534AB7; border-radius: 12px; min-width: 0; font-variant-numeric: tabular-nums"></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><span style="background: #EEEDFE; color: #26215C; padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 600">59368 · Werne</span></div>
+<span style="font-size: 13px; color: #5F5E5A">Werne hat eine Postleitzahl. In größeren Städten lassen sich mehrere zu einem Gebiet zusammenfassen.</span>
+</sc-if>
+<sc-if value="{{isKreis}}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 14px; color: #45443F">Tippe auf die Karte, um den Mittelpunkt zu setzen, etwa euren Treffpunkt.</span>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="radius" style="font-size: 14px; font-weight: 600">Radius: {{radiusLabel}}</label><input id="radius" type="range" min="300" max="5000" step="100" value="{{radius}}" onChange="{{setRadius}}" style="width: 100%; accent-color: #534AB7"><div style="display: flex; justify-content: space-between; font-size: 12px; color: #5F5E5A"><span>300 m</span><span>5 km</span></div></div>
+</sc-if>
+<sc-if value="{{isDraw}}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 14px; color: #45443F">Tippe nacheinander die Ecken der Fläche auf die Karte, etwa ein Quartier oder ein Gewerbegebiet.</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" onClick="{{undoPoint}}" style="font: inherit; font-size: 14px; font-weight: 600; padding: 9px 14px; border-radius: 12px; border: 1.5px solid #D9D6CC; background: #FFFFFF; color: #1B1A24; cursor: pointer">Letzte Ecke weg</button>
+<button type="button" onClick="{{clearPoints}}" style="font: inherit; font-size: 14px; font-weight: 600; padding: 9px 14px; border-radius: 12px; border: 1.5px solid #D9D6CC; background: #FFFFFF; color: #1B1A24; cursor: pointer">Neu zeichnen</button>
+</div>
+</sc-if>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5F5E5A">Dein Gebiet</span>
+<span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 22px; font-weight: 600">{{sum.title}}</span>
+<span style="color: #45443F">{{sum.kind}}</span>
+<div style="display: flex; gap: 24px; font-variant-numeric: tabular-nums"><span><strong>{{sum.km}}</strong> km²</span><span>rund <strong>{{sum.tiles}}</strong> Kacheln</span></div>
+<sc-if value="{{sum.tooBig}}" hint-placeholder-val="{{ false }}"><span style="color: #A32D2D; font-size: 14px; font-weight: 500">Zu groß: höchstens 12.000 Kacheln. Wähle Stadtteile oder zeichne kleiner.</span></sc-if>
+<sc-if value="{{sum.tooSmall}}" hint-placeholder-val="{{ false }}"><span style="color: #A32D2D; font-size: 14px; font-weight: 500">Noch keine Fläche: mindestens drei Ecken auf die Karte tippen.</span></sc-if>
+<span style="font-size: 13px; color: #5F5E5A">Wie viele Kacheln spielbar sind, rechnen wir nach dem Absenden aus OpenStreetMap. Spielbar ist nur bebautes Gebiet.</span>
+</div>
+<button type="button" onClick="{{goZeitraum}}" disabled="{{sum.blocked}}" style="font: inherit; font-weight: 600; background: {{nextBg}}; color: #FFFFFF; border: 0; border-radius: 14px; padding: 14px 20px; cursor: pointer">Weiter zu Zeitraum und Regeln</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isZeitraum}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="display: flex; flex-direction: column; gap: 24px">
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 20px; padding: 24px; display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-end">
+<div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 200px"><label for="start" style="font-size: 14px; font-weight: 600">Start</label><input id="start" type="date" value="{{start}}" onChange="{{on.start}}" style="font: inherit; padding: 12px 14px; border: 1.5px solid #D9D6CC; border-radius: 12px"></div>
+<div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 200px"><label for="ende" style="font-size: 14px; font-weight: 600">Ende</label><input id="ende" type="date" value="{{ende}}" onChange="{{on.ende}}" style="font: inherit; padding: 12px 14px; border: 1.5px solid #D9D6CC; border-radius: 12px"></div>
+<span style="flex: 1 1 200px; color: #45443F; padding-bottom: 12px">{{dauer}}</span>
+</div>
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px">
+<legend style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 22px; font-weight: 600; margin-bottom: 12px">Regeln</legend>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px">
+<sc-for list="{{vorlagen}}" as="v" hint-placeholder-count="2">
+<button type="button" role="radio" aria-checked="{{v.on}}" onClick="{{v.pick}}" style="font: inherit; text-align: left; background: #FFFFFF; border: 2px solid {{v.border}}; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 10px; cursor: pointer; color: #1B1A24">
+<span style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 20px; font-weight: 600">{{v.name}}</span><span style="width: 22px; height: 22px; border-radius: 50%; border: 2px solid {{v.border}}; display: flex; align-items: center; justify-content: center"><span style="width: 10px; height: 10px; border-radius: 50%; background: {{v.dot}}"></span></span></span>
+<span style="color: #45443F">{{v.fuer}}</span>
+<span style="display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 14px">
+<span style="color: #5F5E5A">Zählt nach</span><span>{{v.min}}</span>
+<span style="color: #5F5E5A">Topf</span><span>{{v.topf}}</span>
+<span style="color: #5F5E5A">Verblassen</span><span>{{v.fade}}</span>
+<span style="color: #5F5E5A">Kacheln</span><span>{{v.tiles}}</span>
+</span>
+</button>
+</sc-for>
+</div>
+<span style="font-size: 14px; color: #5F5E5A">Werte aus den Vorlagen auf dem Server. Einzelne Werte passt der Betreiber bei Bedarf in der Prüfung an.</span>
+</fieldset>
+<div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+<button type="button" onClick="{{goGebiet}}" style="font: inherit; font-weight: 600; background: #FFFFFF; color: #1B1A24; border: 1.5px solid #D9D6CC; border-radius: 14px; padding: 13px 20px; cursor: pointer">Zurück</button>
+<button type="button" onClick="{{goSicht}}" style="font: inherit; font-weight: 600; background: #534AB7; color: #FFFFFF; border: 0; border-radius: 14px; padding: 14px 22px; cursor: pointer">Weiter</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isSicht}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="display: flex; flex-direction: column; gap: 20px">
+<div role="radiogroup" aria-label="Sichtbarkeit" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px">
+<sc-for list="{{sichten}}" as="v" hint-placeholder-count="2">
+<button type="button" role="radio" aria-checked="{{v.on}}" onClick="{{v.pick}}" style="font: inherit; text-align: left; background: #FFFFFF; border: 2px solid {{v.border}}; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 10px; cursor: pointer; color: #1B1A24">
+<span style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 20px; font-weight: 600">{{v.name}}</span><span style="width: 22px; height: 22px; border-radius: 50%; border: 2px solid {{v.border}}; display: flex; align-items: center; justify-content: center"><span style="width: 10px; height: 10px; border-radius: 50%; background: {{v.dot}}"></span></span></span>
+<span style="color: #45443F">{{v.text}}</span>
+<span style="font-size: 14px; color: #5F5E5A">{{v.extra}}</span>
+</button>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+<button type="button" onClick="{{goZeitraum}}" style="font: inherit; font-weight: 600; background: #FFFFFF; color: #1B1A24; border: 1.5px solid #D9D6CC; border-radius: 14px; padding: 13px 20px; cursor: pointer">Zurück</button>
+<button type="button" onClick="{{goAnlass}}" style="font: inherit; font-weight: 600; background: #534AB7; color: #FFFFFF; border: 0; border-radius: 14px; padding: 14px 22px; cursor: pointer">Weiter</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isAnlass}}" hint-placeholder-val="{{ false }}">
+<form onSubmit="{{submit}}" class="scr" style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<div style="flex: 999 1 520px; min-width: 0; background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="name" style="font-size: 14px; font-weight: 600">Name der Challenge (Vorschlag)</label><input id="name" value="{{name}}" onChange="{{on.name}}" style="font: inherit; padding: 12px 14px; border: 1.5px solid #D9D6CC; border-radius: 12px; min-width: 0"><span style="font-size: 13px; color: #5F5E5A">Öffentliche Challenges benennt der Betreiber, damit niemand im Namen einer Stadt auftritt.</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="anlass" style="font-size: 14px; font-weight: 600">Wer seid ihr, was habt ihr vor?</label><textarea id="anlass" rows="5" value="{{anlass}}" onChange="{{on.anlass}}" style="font: inherit; padding: 12px 14px; border: 1.5px solid #D9D6CC; border-radius: 12px; resize: vertical; min-width: 0"></textarea></div>
+<label for="nennen" style="display: flex; gap: 10px; align-items: flex-start; cursor: pointer"><input id="nennen" type="checkbox" checked="{{nennen}}" onChange="{{toggleNennen}}" style="width: 20px; height: 20px; margin: 2px 0 0; accent-color: #534AB7; flex: none"><span>{{nennenText}}</span></label>
+</div>
+<div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5F5E5A">Bedingungen für Veranstalter</span>
+<ul style="margin: 0; padding-left: 18px; color: #45443F; font-size: 15px; display: flex; flex-direction: column; gap: 6px">
+<li>Kein Auftreten im Namen einer Stadt ohne deren Auftrag.</li>
+<li>„Sicher sammeln“ gilt für alle, die mitmachen.</li>
+<li>Versicherung, Material und Abholung klärt ihr selbst, etwa als angemeldete Aktion beim Abfallbetrieb.</li>
+<li>Der Betreiber kann eine Anfrage ablehnen und eine Challenge beenden.</li>
+</ul>
+<label for="bedingungen" style="display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-weight: 600"><input id="bedingungen" type="checkbox" checked="{{bedingungen}}" onChange="{{toggleBed}}" style="width: 20px; height: 20px; margin: 2px 0 0; accent-color: #534AB7; flex: none"><span>Einverstanden</span></label>
+</div>
+<button type="submit" disabled="{{noSubmit}}" style="font: inherit; font-weight: 600; background: {{submitBg}}; color: #FFFFFF; border: 0; border-radius: 14px; padding: 15px 20px; cursor: pointer">Anfrage abschicken</button>
+<button type="button" onClick="{{goSicht}}" style="font: inherit; font-weight: 600; background: #FFFFFF; color: #1B1A24; border: 1.5px solid #D9D6CC; border-radius: 14px; padding: 13px 20px; cursor: pointer">Zurück</button>
+</div>
+</form>
+</sc-if>
+
+<sc-if value="{{isFertig}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="max-width: 640px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 24px; padding: 32px; display: flex; flex-direction: column; gap: 16px">
+<span class="hex" style="width: 44px; height: 51px; background: #7F77DD; display: block"></span>
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 30px; font-weight: 600">Danke, deine Anfrage ist da</h1>
+<p style="margin: 0; color: #45443F">Wir prüfen Gebiet und Zeitraum und melden uns per Mail an {{email}}, meist innerhalb einer Woche. Bis dahin kannst du die Anfrage unter „Meine Challenges“ ändern oder zurückziehen.</p>
+<div style="background: #F7F6F2; border-radius: 16px; padding: 16px; display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 15px">
+<span style="color: #5F5E5A">Gebiet</span><span>{{sum.title}} · {{sum.kind}}</span>
+<span style="color: #5F5E5A">Zeitraum</span><span>{{zeitraumText}}</span>
+<span style="color: #5F5E5A">Regeln</span><span>{{vorlageName}}</span>
+<span style="color: #5F5E5A">Sichtbarkeit</span><span>{{sichtName}}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<a href="Meine.dc.html" style="background: #534AB7; color: #FFFFFF; text-decoration: none; font-weight: 600; padding: 14px 22px; border-radius: 14px">Zu meinen Challenges</a>
+<a href="Main.dc.html" style="color: #534AB7; font-weight: 600; padding: 14px 8px">Zur Startseite</a>
+</div>
+</div>
+</sc-if>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      screen: 'login', email: 'jana.brockmann@example.org', code: '',
+      vorname: 'Jana', nachname: 'Brockmann', org: 'Lippe-Sammler e. V.', strasse: 'Am Beispielweg 4', plz: '59368', ort: 'Werne', tel: '',
+      area: 'kommune', teile: { mitte: true, stockum: false, langern: false, holthausen: true },
+      radius: 1500, cx: 430, cy: 230,
+      pts: [[452, 108], [540, 96], [578, 146], [562, 206], [482, 222], [440, 168]],
+      vorlage: 'kommune', start: '2027-05-03', ende: '2027-05-23', sicht: 'public',
+      name: 'Mitmach-Challenge Werne',
+      anlass: 'Wir sind ein Verein aus Werne und sammeln seit zwei Jahren einmal im Monat. Mit der Challenge wollen wir im Mai die ganze Stadt mitnehmen, Schulen und Sportvereine sind angefragt.',
+      nennen: true, bedingungen: false
+    };
+  }
+
+  go(screen) { this.setState({ screen: screen }); }
+
+  onMap(e) {
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = Math.max(0, Math.min(760, (e.clientX - r.left) * 760 / r.width));
+    const y = Math.max(0, Math.min(440, (e.clientY - r.top) * 440 / r.height));
+    if (this.state.area === 'kreis') this.setState({ cx: Math.round(x), cy: Math.round(y) });
+    if (this.state.area === 'zeichnen') this.setState({ pts: this.state.pts.concat([[Math.round(x), Math.round(y)]]) });
+  }
+
+  polyKm(pts) {
+    let a = 0;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += (pts[j][0] + pts[i][0]) * (pts[j][1] - pts[i][1]);
+    return Math.abs(a / 2) / 1600;
+  }
+
+  fmt(n) { return Math.round(n).toLocaleString('de-DE'); }
+
+  summary() {
+    const s = this.state;
+    const parts = { mitte: ['Werne-Mitte', 9], stockum: ['Stockum', 24], langern: ['Langern', 22], holthausen: ['Holthausen', 21] };
+    let title = 'Werne', kind = '', km = 0;
+    if (s.area === 'kommune') { kind = 'Kommune, ganze Stadt'; km = 76; }
+    if (s.area === 'stadtteil') {
+      const on = Object.keys(parts).filter(k => s.teile[k]);
+      title = on.length ? on.map(k => parts[k][0]).join(', ') : 'Kein Stadtteil gewählt';
+      kind = on.length === 1 ? 'Stadtteil in Werne' : on.length + ' Stadtteile in Werne, zusammengefasst';
+      km = on.reduce((t, k) => t + parts[k][1], 0);
+    }
+    if (s.area === 'plz') { title = '59368 Werne'; kind = 'Postleitzahlgebiet'; km = 76; }
+    if (s.area === 'kreis') { title = 'Kreis um euren Treffpunkt'; kind = 'Kreis mit ' + this.radiusLabel(); km = Math.PI * Math.pow(s.radius / 1000, 2); }
+    if (s.area === 'zeichnen') { title = 'Eigene Fläche'; kind = 'gezeichnet, ' + s.pts.length + ' Ecken'; km = s.pts.length >= 3 ? this.polyKm(s.pts) : 0; }
+    const tiles = km * 1e6 / 14614;
+    const tooSmall = s.area === 'zeichnen' ? s.pts.length < 3 : km === 0;
+    const tooBig = tiles > 12000;
+    return {
+      title: title, kind: kind,
+      km: km < 10 ? km.toLocaleString('de-DE', { maximumFractionDigits: 1 }) : this.fmt(km),
+      tiles: this.fmt(Math.round(tiles / 100) * 100 || Math.round(tiles)),
+      tooBig: tooBig, tooSmall: tooSmall, blocked: tooBig || tooSmall
+    };
+  }
+
+  radiusLabel() {
+    const r = this.state.radius;
+    return r < 1000 ? r + ' m' : (r / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' km';
+  }
+
+  dateText(iso) {
+    const p = (iso || '').split('-');
+    return p.length === 3 ? Number(p[2]) + '.' + Number(p[1]) + '.' + p[0] : '';
+  }
+
+  renderVals() {
+    const s = this.state;
+    const scr = s.screen;
+    const field = k => e => this.setState({ [k]: e.target.value });
+    const on = {};
+    ['email', 'code', 'vorname', 'nachname', 'org', 'strasse', 'plz', 'ort', 'tel', 'start', 'ende', 'name', 'anlass'].forEach(k => { on[k] = field(k); });
+    const wizard = ['gebiet', 'zeitraum', 'sicht', 'anlass'];
+    const idx = wizard.indexOf(scr);
+    const labels = ['Gebiet', 'Zeitraum und Regeln', 'Öffentlich oder privat', 'Anlass und Absenden'];
+    const steps = wizard.map((w, i) => {
+      const cur = i === idx, done = i < idx;
+      return {
+        n: done ? '✓' : String(i + 1), label: labels[i], current: cur ? 'step' : 'false',
+        bg: cur ? '#26215C' : '#FFFFFF', fg: cur ? '#FFFFFF' : '#1B1A24', border: cur ? '#26215C' : '#E4E1D8',
+        dotBg: cur ? '#7F77DD' : done ? '#E1F5EE' : '#EFEDE6', dotFg: cur ? '#FFFFFF' : done ? '#0F6E50' : '#5F5E5A',
+        go: () => this.go(w)
+      };
+    });
+    const tabDefs = [['kommune', 'Kommune'], ['stadtteil', 'Stadtteile'], ['plz', 'Postleitzahl'], ['kreis', 'Kreis'], ['zeichnen', 'Selbst zeichnen']];
+    const areaTabs = tabDefs.map(t => ({
+      label: t[1], active: s.area === t[0] ? 'true' : 'false',
+      bg: s.area === t[0] ? '#26215C' : '#FFFFFF', fg: s.area === t[0] ? '#FFFFFF' : '#1B1A24', border: s.area === t[0] ? '#26215C' : '#D9D6CC',
+      pick: () => this.setState({ area: t[0] })
+    }));
+    const partNames = [['mitte', 'Werne-Mitte', '9 km²'], ['stockum', 'Stockum', '24 km²'], ['langern', 'Langern', '22 km²'], ['holthausen', 'Holthausen', '21 km²']];
+    const teile = partNames.map(p => ({
+      name: p[1], km: p[2], on: s.teile[p[0]] ? 'true' : 'false',
+      bg: s.teile[p[0]] ? '#EEEDFE' : '#FFFFFF', border: s.teile[p[0]] ? '#534AB7' : '#E4E1D8',
+      toggle: () => this.setState({ teile: Object.assign({}, s.teile, { [p[0]]: !s.teile[p[0]] }) })
+    }));
+    const part = {};
+    partNames.forEach(p => { part[p[0]] = s.teile[p[0]] ? 'rgba(127,119,221,.6)' : 'rgba(127,119,221,.14)'; });
+    const rpx = s.radius / 1000 * 40;
+    const circle = { left: (s.cx - rpx).toFixed(1), top: (s.cy - rpx).toFixed(1), size: (2 * rpx).toFixed(1), pinLeft: s.cx - 7, pinTop: s.cy - 7 };
+    const drawClip = s.pts.length >= 3 ? 'polygon(' + s.pts.map(p => p[0] + 'px ' + p[1] + 'px').join(', ') + ')' : 'polygon(0 0, 0 0, 0 0)';
+    const drawDots = s.pts.map(p => ({ left: p[0] - 6, top: p[1] - 6 }));
+    const sum = this.summary();
+    const vorlagen = [
+      { k: 'kommune', name: 'Kommune, 21 Tage', fuer: 'Für eine Stadt, einen Stadtteil oder einen Verein über drei Wochen.', min: '10 Minuten in einer Kachel', topf: '2 Punkte je Tag, höchstens 30', fade: 'kräftig 7 Tage, offen nach 15', tiles: 'nur bebautes Gebiet' },
+      { k: 'kurztest', name: 'Kurztest vor Ort', fuer: 'Für einen Sammeltag oder einen Test, ein paar Stunden lang.', min: '3 Minuten in einer Kachel', topf: '2 Punkte je 10 Minuten, höchstens 30', fade: 'kräftig 30 Minuten, offen nach 60', tiles: 'alle im Gebiet' }
+    ].map(v => Object.assign(v, { on: s.vorlage === v.k ? 'true' : 'false', border: s.vorlage === v.k ? '#534AB7' : '#E4E1D8', dot: s.vorlage === v.k ? '#534AB7' : 'transparent', pick: () => this.setState({ vorlage: v.k }) }));
+    const sichten = [
+      { k: 'public', name: 'Öffentlich', text: 'In der App über Standort und Ortssuche zu finden und auf der Startseite gelistet. Alle aus der Gegend können mitmachen und Teams gründen.', extra: 'Je Gebiet und Zeitraum gibt es eine öffentliche Challenge.' },
+      { k: 'invite', name: 'Privat mit Code', text: 'Nur mit Einladungscode, etwa für einen Verein, eine Schulklasse ab 16 oder einen Test vor Ort. Den Code siehst du nach der Freigabe.', extra: 'Nach dem Ende wird sie samt allen Daten gelöscht.' }
+    ].map(v => Object.assign(v, { on: s.sicht === v.k ? 'true' : 'false', border: s.sicht === v.k ? '#534AB7' : '#E4E1D8', dot: s.sicht === v.k ? '#534AB7' : 'transparent', pick: () => this.setState({ sicht: v.k }) }));
+    const t0 = Date.parse(s.start), t1 = Date.parse(s.ende);
+    const days = Number.isFinite(t0) && Number.isFinite(t1) ? Math.round((t1 - t0) / 864e5) + 1 : 0;
+    const area = s.area;
+    return {
+      loggedIn: scr !== 'login' && scr !== 'mail', loggedOut: scr === 'login' || scr === 'mail',
+      isLogin: scr === 'login', isMail: scr === 'mail', isKontakt: scr === 'kontakt',
+      inWizard: idx >= 0, isGebiet: scr === 'gebiet', isZeitraum: scr === 'zeitraum', isSicht: scr === 'sicht', isAnlass: scr === 'anlass', isFertig: scr === 'fertig',
+      email: s.email, code: s.code, vorname: s.vorname, nachname: s.nachname, org: s.org, strasse: s.strasse, plz: s.plz, ort: s.ort, tel: s.tel,
+      start: s.start, ende: s.ende, name: s.name, anlass: s.anlass, nennen: s.nennen, bedingungen: s.bedingungen,
+      on: on, steps: steps, areaTabs: areaTabs, teile: teile, part: part,
+      isKommune: area === 'kommune', isTeile: area === 'stadtteil', isPlz: area === 'plz', isKreis: area === 'kreis', isDraw: area === 'zeichnen',
+      showCity: area === 'kommune' || area === 'plz', showParts: area === 'stadtteil', showCircle: area === 'kreis', showDraw: area === 'zeichnen',
+      showCityLabel: area === 'kommune' || area === 'plz',
+      clickable: area === 'kreis' || area === 'zeichnen',
+      mapLabel: area === 'kreis' ? 'Mittelpunkt des Kreises setzen' : 'Ecke der Fläche setzen',
+      onMap: e => this.onMap(e),
+      circle: circle, radius: s.radius, radiusLabel: this.radiusLabel(), setRadius: e => this.setState({ radius: Number(e.target.value) }),
+      drawClip: drawClip, drawDots: drawDots,
+      undoPoint: () => this.setState({ pts: s.pts.slice(0, -1) }), clearPoints: () => this.setState({ pts: [] }),
+      sum: sum, nextBg: sum.blocked ? '#9C98C7' : '#534AB7',
+      vorlagen: vorlagen, sichten: sichten,
+      dauer: days > 0 ? days + ' Tage, Punkte nur in diesem Zeitraum' : 'Ende liegt vor dem Start',
+      zeitraumText: this.dateText(s.start) + ' bis ' + this.dateText(s.ende),
+      vorlageName: s.vorlage === 'kommune' ? 'Kommune, 21 Tage' : 'Kurztest vor Ort',
+      sichtName: s.sicht === 'public' ? 'Öffentlich' : 'Privat mit Code',
+      nennenText: s.org ? s.org + ' öffentlich als Veranstalter nennen' : 'Ohne Organisation erscheint niemand öffentlich als Veranstalter.',
+      toggleNennen: () => this.setState({ nennen: !s.nennen }),
+      toggleBed: () => this.setState({ bedingungen: !s.bedingungen }),
+      noSubmit: !s.bedingungen, submitBg: s.bedingungen ? '#534AB7' : '#9C98C7',
+      sendLink: e => { e.preventDefault(); this.go('mail'); },
+      goLogin: () => this.go('login'),
+      goKontakt: () => this.go('kontakt'),
+      goGebiet: e => { if (e && e.preventDefault) e.preventDefault(); this.go('gebiet'); },
+      goZeitraum: () => this.go('zeitraum'), goSicht: () => this.go('sicht'), goAnlass: () => this.go('anlass'),
+      submit: e => { e.preventDefault(); if (s.bedingungen) this.go('fertig'); }
+    };
+  }
+}
+</script>
+</body>
+</html>
