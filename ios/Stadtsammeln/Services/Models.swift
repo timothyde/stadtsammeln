@@ -82,7 +82,7 @@ struct ChallengeHeader: Decodable, Equatable {
 }
 
 struct MapPublicRow: Decodable, Equatable {
-  let h3: String
+  let tileKey: String
   let name: String
   let factor: Double?
   let lat: Double
@@ -100,7 +100,7 @@ struct MapPublicRow: Decodable, Equatable {
 }
 
 struct MapTeamRow: Decodable, Equatable {
-  let h3: String
+  let tileKey: String
   let state: String?
   let ours: Bool?
   let ownerName: String?
@@ -118,14 +118,14 @@ struct MapTeamRow: Decodable, Equatable {
 }
 
 struct MapOwnRow: Decodable, Equatable {
-  let h3: String
+  let tileKey: String
   let lastScoredAt: Date?
   let points: Int?
   let provisional: Bool?
 }
 
 struct TodayRow: Decodable, Equatable {
-  let h3: String
+  let tileKey: String
   let seconds: Int?
   let minSeconds: Int?
   let scored: Bool?
@@ -155,7 +155,7 @@ struct RoundInfo: Decodable, Equatable, Identifiable {
 }
 
 struct TileInfo: Decodable, Equatable {
-  let h3: String
+  let tileKey: String
   let name: String?
   let factor: Double?
   let playable: Bool?
@@ -168,8 +168,8 @@ struct TileInfo: Decodable, Equatable {
 }
 
 struct ScoreItem: Decodable, Equatable, Identifiable {
-  var id: String { h3 + (scoredAt.map { "\($0.timeIntervalSince1970)" } ?? "") }
-  let h3: String
+  var id: String { tileKey + (scoredAt.map { "\($0.timeIntervalSince1970)" } ?? "") }
+  let tileKey: String
   let name: String?
   let base: Int?
   let pot: Double?
@@ -181,8 +181,8 @@ struct ScoreItem: Decodable, Equatable, Identifiable {
 }
 
 struct PartialItem: Decodable, Equatable, Identifiable {
-  var id: String { h3 }
-  let h3: String
+  var id: String { tileKey }
+  let tileKey: String
   let name: String?
   let secondsToday: Int?
   let minSeconds: Int?

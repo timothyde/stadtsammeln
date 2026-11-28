@@ -114,10 +114,10 @@ final class AppModel {
       async let t = backend.myTeam(id)
       async let rounds = backend.myRounds(id)
       header = try await h
-      mapPublic = Dictionary(try await pub.map { ($0.h3, $0) }, uniquingKeysWith: { a, _ in a })
-      mapTeam = Dictionary(try await tm.map { ($0.h3, $0) }, uniquingKeysWith: { a, _ in a })
-      mapOwn = Dictionary(try await own.map { ($0.h3, $0) }, uniquingKeysWith: { a, _ in a })
-      today = Dictionary(try await td.map { ($0.h3, $0) }, uniquingKeysWith: { a, _ in a })
+      mapPublic = Dictionary(try await pub.map { ($0.tileKey, $0) }, uniquingKeysWith: { a, _ in a })
+      mapTeam = Dictionary(try await tm.map { ($0.tileKey, $0) }, uniquingKeysWith: { a, _ in a })
+      mapOwn = Dictionary(try await own.map { ($0.tileKey, $0) }, uniquingKeysWith: { a, _ in a })
+      today = Dictionary(try await td.map { ($0.tileKey, $0) }, uniquingKeysWith: { a, _ in a })
       team = try await t
       pendingRound = try await rounds.first { $0.status == "awaiting_photo" || $0.status == "running" }
       lastError = nil
@@ -168,9 +168,9 @@ final class AppModel {
   /// Darstellung aus dem Zustand, den der Server liefert. Hier wird nichts gerechnet,
   /// nur Zustand in Farbe übersetzt.
   func tileFeatures(selected: String?) -> [TileFeature] {
-    outlines.map { h3, ring in
-      let pub = mapPublic[h3]
-      let tm = mapTeam[h3]
+    outlines.map { tileKey, ring in
+      let pub = mapPublic[tileKey]
+      let tm = mapTeam[tileKey]
       let state = tm?.state ?? pub?.state ?? "open"
       var fill = Palette.tileOpen
       switch state {
@@ -199,25 +199,25 @@ final class AppModel {
         stroke = Palette.tileContested
         width = 2.5
       }
-      if h3 == selected {
+      if tileKey == selected {
         stroke = Palette.tileSelected
         width = 3
       }
-      return TileFeature(h3: h3, ring: ring, fill: fill, stroke: stroke, strokeWidth: width,
-                         mine: mapOwn[h3] != nil)
+      return TileFeature(tileKey: tileKey, ring: ring, fill: fill, stroke: stroke, strokeWidth: width,
+                         mine: mapOwn[tileKey] != nil)
     }
   }
 
   /// Die wertvollste Kachel, die man heute noch werten kann.
   var bestTile: MapPublicRow? {
     mapPublic.values
-      .filter { today[$0.h3]?.scored != true }
+      .filter { today[$0.tileKey]?.scored != true }
       .max { ($0.valueNow ?? 0) < ($1.valueNow ?? 0) }
   }
 }
 
 struct TileFeature: Equatable {
-  let h3: String
+  let tileKey: String
   let ring: [CLLocationCoordinate2D]
   let fill: String
   let stroke: String
@@ -225,22 +225,22 @@ struct TileFeature: Equatable {
   let mine: Bool
 
   static func == (a: TileFeature, b: TileFeature) -> Bool {
-    a.h3 == b.h3 && a.fill == b.fill && a.stroke == b.stroke && a.strokeWidth == b.strokeWidth && a.mine == b.mine
+    a.tileKey == b.tileKey && a.fill == b.fill && a.stroke == b.stroke && a.strokeWidth == b.strokeWidth && a.mine == b.mine
       && a.ring.count == b.ring.count
   }
 }
 
 enum GeoJSON {
-  /// Liest die Umrisse aus dem Speicher: FeatureCollection mit properties.h3.
+  /// Liest die Umrisse aus dem Speicher: FeatureCollection mit properties.tile_key.
   static func polygons(from data: Data) -> [String: [CLLocationCoordinate2D]] {
     guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
           let features = root["features"] as? [[String: Any]] else { return [:] }
     var out: [String: [CLLocationCoordinate2D]] = [:]
     for f in features {
-      guard let props = f["properties"] as? [String: Any], let h3 = props["h3"] as? String,
+      guard let props = f["properties"] as? [String: Any], let tileKey = props["tile_key"] as? String,
             let geom = f["geometry"] as? [String: Any], let rings = geom["coordinates"] as? [[[Double]]],
             let ring = rings.first else { continue }
-      out[h3] = ring.compactMap { $0.count >= 2 ? CLLocationCoordinate2D(latitude: $0[1], longitude: $0[0]) : nil }
+      out[tileKey] = ring.compactMap { $0.count >= 2 ? CLLocationCoordinate2D(latitude: $0[1], longitude: $0[0]) : nil }
     }
     return out
   }

@@ -14,8 +14,8 @@ struct HomeView: View {
           TileMapView(features: app.tileFeatures(selected: selected),
                       center: CLLocationCoordinate2D(latitude: c.lat, longitude: c.lon),
                       radius: Double(c.radiusM),
-                      showsUser: app.location.isAllowed) { h3 in
-            selected = h3
+                      showsUser: app.location.isAllowed) { tileKey in
+            selected = tileKey
           }
           .ignoresSafeArea(edges: .horizontal)
         }
@@ -29,8 +29,8 @@ struct HomeView: View {
       }
     }
     .sheet(isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
-      if let h3 = selected {
-        TileSheet(h3: h3) { selected = nil }
+      if let tileKey = selected {
+        TileSheet(tileKey: tileKey) { selected = nil }
           .presentationDetents([.height(360), .medium])
           .environment(app)
       }
@@ -148,13 +148,13 @@ struct PendingRoundBanner: View {
 /// Kachelblatt: was die Kachel gerade wert ist und wem sie gehört.
 struct TileSheet: View {
   @Environment(AppModel.self) private var app
-  let h3: String
+  let tileKey: String
   let close: () -> Void
 
   var body: some View {
-    let pub = app.mapPublic[h3]
-    let tm = app.mapTeam[h3]
-    let td = app.today[h3]
+    let pub = app.mapPublic[tileKey]
+    let tm = app.mapTeam[tileKey]
+    let td = app.today[tileKey]
     VStack(alignment: .leading, spacing: 14) {
       Text(pub?.name ?? "Kachel").font(.title3.bold())
       Text(stateText(pub: pub, team: tm)).foregroundStyle(Palette.muted)

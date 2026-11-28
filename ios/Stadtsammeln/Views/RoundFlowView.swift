@@ -73,7 +73,7 @@ struct RunningView: View {
           .padding(.horizontal, 24)
 
         if !saver, let c = app.current {
-          TileMapView(features: app.tileFeatures(selected: tile?.h3),
+          TileMapView(features: app.tileFeatures(selected: tile?.tileKey),
                       center: CLLocationCoordinate2D(latitude: c.lat, longitude: c.lon),
                       radius: Double(c.radiusM), showsUser: true, followUser: true, dark: true)
             .clipShape(RoundedRectangle(cornerRadius: 18))

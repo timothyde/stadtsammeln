@@ -101,13 +101,13 @@ struct TileMapView: UIViewRepresentable {
 
     func apply(_ features: [TileFeature]) {
       guard let source else { return }
-      let sorted = features.sorted { $0.h3 < $1.h3 }
+      let sorted = features.sorted { $0.tileKey < $1.tileKey }
       guard sorted != shown else { return }
       shown = sorted
       let shapes: [MLNPolygonFeature] = sorted.map { f in
         var coords = f.ring
         let poly = MLNPolygonFeature(coordinates: &coords, count: UInt(coords.count))
-        poly.attributes = ["h3": f.h3, "fill": f.fill, "stroke": f.stroke, "sw": f.strokeWidth, "mine": f.mine]
+        poly.attributes = ["tileKey": f.tileKey, "fill": f.fill, "stroke": f.stroke, "sw": f.strokeWidth, "mine": f.mine]
         return poly
       }
       source.shape = MLNShapeCollectionFeature(shapes: shapes)
@@ -117,7 +117,7 @@ struct TileMapView: UIViewRepresentable {
       guard let map, g.state == .ended else { return }
       let pt = g.location(in: map)
       let hit = map.visibleFeatures(at: pt, styleLayerIdentifiers: ["tiles-fill"]).first
-      parent.onTap?(hit?.attribute(forKey: "h3") as? String)
+      parent.onTap?(hit?.attribute(forKey: "tileKey") as? String)
     }
   }
 }
