@@ -109,7 +109,7 @@ struct TeamView: View {
         .background(Palette.card, in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Palette.border))
 
-        if let code = t.code { invite(code, team: t.name) }
+        if let code = t.code { invite(code, team: t.name, open: t.joinWithoutCode == true) }
         accessCard(t)
 
         Text("Wer im Team welche Kachel gewertet hat, sieht niemand.")
@@ -126,10 +126,13 @@ struct TeamView: View {
     }
   }
 
-  private func invite(_ code: String, team: String) -> some View {
+  /// Der Teamcode bringt laut `join_challenge` in einem Schritt in die Challenge und ins Team, auch bei
+  /// offenen Teams. Dort stand bis 28.11. „Beitritt mit diesem Code“ direkt über „kann ohne Code
+  /// beitreten“, das las sich wie ein Widerspruch.
+  private func invite(_ code: String, team: String, open: Bool) -> some View {
     VStack(alignment: .leading, spacing: 0) {
       Text("Bring jemanden mit").font(.system(size: 15, weight: .semibold))
-      Text("Beitritt mit diesem Code. \(ChallengeTexts.teamChange(app.rules)).")
+      Text("\(inviteText(open: open)) \(ChallengeTexts.teamChange(app.rules)).")
         .bodyText(13).lineSpacing(3).padding(.top, 4)
       HStack(spacing: 8) {
         Text(code)
@@ -138,7 +141,7 @@ struct TeamView: View {
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.horizontal, 12).padding(.vertical, 10)
           .background(Palette.soft, in: RoundedRectangle(cornerRadius: 12))
-        ShareLink(item: "Komm in unser Team „\(team)“ bei Stadtsammeln. Teamcode: \(code)") {
+        ShareLink(item: "Komm in unser Team „\(team)“ bei Stadtsammeln. Mit dem Teamcode \(code) landest du in der App direkt bei uns.") {
           Text("Code teilen").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
             .padding(.horizontal, 16).frame(height: 46)
             .background(Palette.team, in: Capsule())
@@ -148,6 +151,16 @@ struct TeamView: View {
     }
     .card()
     .padding(.top, 16)
+  }
+
+  /// Offene Teams findet man auch in der Teamliste, der Code spart das Suchen. In privaten Challenges
+  /// ist er der einzige Weg hinein, auch in offene Teams.
+  private func inviteText(open: Bool) -> String {
+    guard open else { return "Beitritt mit diesem Code." }
+    if app.current?.visibility == "public" {
+      return "Mit diesem Code landet man direkt in eurem Team, ohne die Challenge und euch in der Liste zu suchen."
+    }
+    return "Mit diesem Code kommt man direkt in die Challenge und in euer Team."
   }
 
   // MARK: Zugang
@@ -160,7 +173,7 @@ struct TeamView: View {
           .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.teamDark)
         Text(open ? "Offenes Team" : "Nur mit Code").font(.system(size: 15, weight: .semibold))
       }
-      Text(open ? "Jede*r aus der Challenge kann ohne Code beitreten. Eure Teamkarte zeigt nur den Stand, den alle sehen."
+      Text(open ? "Jede*r aus der Challenge kann euch auch in der Teamliste ohne Code beitreten. Eure Teamkarte zeigt nur den Stand, den alle sehen."
                 : "Beitreten kann nur, wer euren Code hat. In der Teamliste steht ihr ab \(app.rules?.publicTeamMin ?? 5) Mitgliedern, mit Schloss.")
         .bodyText(13).lineSpacing(3).padding(.top, 4)
       if t.role == "founder" {

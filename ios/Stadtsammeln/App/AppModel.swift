@@ -278,11 +278,12 @@ final class AppModel {
     rankedTiles.first
   }
 
-  /// Kacheln nach dem Wert, den der Server gerade nennt, ohne die heute schon gewerteten.
+  /// Kacheln nach dem Wert, den der Server gerade nennt, ohne die heute schon gewerteten. Bei gleichem
+  /// Wert nach `tile_key`, sonst wechselt der Vorschlag mit jedem Laden zwischen gleich guten Kacheln.
   var rankedTiles: [MapPublicRow] {
     mapPublic.values
       .filter { today[$0.tileKey]?.scored != true }
-      .sorted { ($0.valueNow ?? 0) > ($1.valueNow ?? 0) }
+      .sorted { ($0.valueNow ?? 0, $1.tileKey) > ($1.valueNow ?? 0, $0.tileKey) }
   }
 }
 
