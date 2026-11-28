@@ -54,11 +54,18 @@ struct TileMapView: UIViewRepresentable {
 
   func makeCoordinator() -> Coordinator { Coordinator(self) }
 
+  static func dismantleUIView(_ map: MLNMapView, coordinator: Coordinator) {
+    coordinator.stopStripes()
+  }
+
   final class Coordinator: NSObject, MLNMapViewDelegate {
     var parent: TileMapView
     weak var map: MLNMapView?
     private var source: MLNShapeSource?
     private var shown: [TileFeature] = []
+    private var stripeLink: CADisplayLink?
+    private var stripeTick = 0
+    private var contests: Set<TileFeature.Contest> = []
 
     init(_ parent: TileMapView) { self.parent = parent }
 
@@ -101,7 +108,17 @@ struct TileMapView: UIViewRepresentable {
         line.lineJoin = NSExpression(forConstantValue: "round")
         return line
       }
-      insertTileLayers(fill: fill, lines: lines, in: style)
+      // Umkämpfte Kacheln: amberne Streifen über der Fläche, je Lage eine Ebene, weil sie
+      // unterschiedlich schnell wandern. Bewegt wird nur das Bild, nicht die Ebene.
+      let stripes = TileFeature.Contest.allCases.map { contest in
+        style.setImage(Stripes.frames[0], forName: Stripes.imageName(contest))
+        let layer = MLNFillStyleLayer(identifier: "tiles-contest-\(contest.rawValue)", source: src)
+        layer.predicate = NSPredicate(format: "contest == %@", contest.rawValue)
+        layer.fillPattern = NSExpression(forConstantValue: Stripes.imageName(contest))
+        layer.fillOpacity = NSExpression(forConstantValue: parent.dark ? 0.85 : 0.8)
+        return layer
+      }
+      insertTileLayers(fills: [fill] + stripes, lines: lines, in: style)
       if parent.dark { tuneDarkBaseMap(style) } else { tuneLightBaseMap(style) }
 
       shown = []
@@ -112,7 +129,8 @@ struct TileMapView: UIViewRepresentable {
     /// Straßen, damit man sieht, welche Straßen zu einer Kachel gehören, die Ränder über die Straßen und alle
     /// Namen obendrauf. Die Ebenen kommen aus dem Stil selbst (OpenFreeMap, Schema OpenMapTiles), erkannt an
     /// Typ und Quellebene, nicht an ihren Namen.
-    private func insertTileLayers(fill: MLNFillStyleLayer, lines: [MLNLineStyleLayer], in style: MLNStyle) {
+    private func insertTileLayers(fills: [MLNFillStyleLayer], lines: [MLNLineStyleLayer], in style: MLNStyle) {
+      guard let fill = fills.first else { return }
       func sourceLayer(_ l: MLNStyleLayer) -> String? { (l as? MLNVectorStyleLayer)?.sourceLayerIdentifier }
       func index(_ l: MLNStyleLayer) -> Int? { style.layers.firstIndex { $0.identifier == l.identifier } }
       let base = style.layers
@@ -124,8 +142,9 @@ struct TileMapView: UIViewRepresentable {
         style.addLayer(fill)
       }
       var below: MLNStyleLayer = fill
+      for extra in fills.dropFirst() { style.insertLayer(extra, above: below); below = extra }
       if let road = base.last(where: { $0 is MLNLineStyleLayer && sourceLayer($0) == "transportation" }),
-         let r = index(road), let f = index(fill), r > f { below = road }
+         let r = index(road), let f = index(below), r > f { below = road }
       for line in lines { style.insertLayer(line, above: below); below = line }
       // Beschriftungen, die jetzt unter den Kacheln liegen (im dunklen Stil der Gewässername),
       // kommen über die Ränder, in ihrer bisherigen Reihenfolge.
@@ -173,10 +192,39 @@ struct TileMapView: UIViewRepresentable {
         let poly = MLNPolygonFeature(coordinates: &coords, count: UInt(coords.count))
         // Hell 75 %: Straßen liegen über der Fläche, sie muss sie nicht mehr durchscheinen lassen.
         poly.attributes = ["tileKey": f.tileKey, "fill": f.fill, "stroke": f.stroke, "sw": f.strokeWidth, "mine": f.mine,
-                           "fo": f.fillOpacity ?? (parent.dark ? 0.9 : 0.75)]
+                           "fo": f.fillOpacity ?? (parent.dark ? 0.9 : 0.75), "contest": f.contest?.rawValue ?? ""]
         return poly
       }
       source.shape = MLNShapeCollectionFeature(shapes: shapes)
+      contests = Set(sorted.compactMap(\.contest))
+      if contests.isEmpty { stopStripes() } else { startStripes() }
+    }
+
+    /// Die Streifen wandern nur auf der Startseite und der großen Karte. In der Runde läuft die Karte
+    /// ohnehin dauernd, dort bleiben sie stehen, ebenso bei „Bewegung reduzieren“.
+    private func startStripes() {
+      guard stripeLink == nil, !parent.dark, !UIAccessibility.isReduceMotionEnabled else { return }
+      let link = CADisplayLink(target: StripeTicker(self), selector: #selector(StripeTicker.tick))
+      link.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: Stripes.fps, preferred: Stripes.fps)
+      link.add(to: .main, forMode: .common)
+      stripeLink = link
+    }
+
+    func stopStripes() {
+      stripeLink?.invalidate()
+      stripeLink = nil
+    }
+
+    /// Ein Schritt je Bild, wenn ein anderes Team führt, jedes zweite Bild, wenn ihr führt.
+    fileprivate func advanceStripes() {
+      guard let style = map?.style else { return }
+      stripeTick += 1
+      if contests.contains(.trailing) {
+        style.setImage(Stripes.frames[stripeTick % Stripes.steps], forName: Stripes.imageName(.trailing))
+      }
+      if contests.contains(.leading), stripeTick % 2 == 0 {
+        style.setImage(Stripes.frames[(stripeTick / 2) % Stripes.steps], forName: Stripes.imageName(.leading))
+      }
     }
 
     @objc func tapped(_ g: UITapGestureRecognizer) {
@@ -187,4 +235,41 @@ struct TileMapView: UIViewRepresentable {
       parent.onTap?(key)
     }
   }
+}
+
+/// Streifenmuster für umkämpfte Kacheln: diagonale Bänder in Amber, als Bildfolge vorberechnet.
+/// Ein Bild ist eine Periode groß, jedes Bild verschiebt die Bänder um einen Schritt.
+enum Stripes {
+  static let period: CGFloat = 14
+  static let band: CGFloat = 6
+  static let steps = 28
+  static let fps: Float = 24
+  static let frames: [UIImage] = (0..<steps).map { frame(offset: period * CGFloat($0) / CGFloat(steps)) }
+
+  static func imageName(_ contest: TileFeature.Contest) -> String { "tiles-contest-\(contest.rawValue)" }
+
+  private static func frame(offset: CGFloat) -> UIImage {
+    UIGraphicsImageRenderer(size: CGSize(width: period, height: period)).image { _ in
+      UIColor(hex: Palette.tileContested).setFill()
+      // Bänder entlang x + y = c, über den Bildrand hinaus gezeichnet, damit an den Kanten
+      // keine halb gedeckten Pixel liegen; sonst zeigt das gekachelte Muster feine Nähte.
+      for k in -2...3 {
+        let c = CGFloat(k) * period + offset
+        let band = UIBezierPath()
+        band.move(to: CGPoint(x: c + period, y: -period))
+        band.addLine(to: CGPoint(x: c + Self.band + period, y: -period))
+        band.addLine(to: CGPoint(x: c + Self.band - 2 * period, y: 2 * period))
+        band.addLine(to: CGPoint(x: c - 2 * period, y: 2 * period))
+        band.close()
+        band.fill()
+      }
+    }
+  }
+}
+
+/// CADisplayLink hält sein Ziel fest; der Zwischenschritt hält den Coordinator nur schwach.
+private final class StripeTicker: NSObject {
+  weak var coordinator: TileMapView.Coordinator?
+  init(_ coordinator: TileMapView.Coordinator) { self.coordinator = coordinator }
+  @objc func tick() { coordinator?.advanceStripes() }
 }
