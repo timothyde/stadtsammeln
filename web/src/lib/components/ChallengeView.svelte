@@ -82,7 +82,7 @@
                 <td>{t.rank}</td>
                 <td><span class="row" style="gap: 8px"><span class="hex dot" style="background: {t.color ?? '#B4B2A9'}"></span>{t.name ?? "Kleines Team"}</span></td>
                 <td>{num(t.members)}</td>
-                <td>{num(t.points)}</td>
+                <td><span class="pts">{num(t.points)}</span></td>
               </tr>
             {/each}
           </tbody>

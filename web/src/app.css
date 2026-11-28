@@ -234,3 +234,20 @@ details > summary { cursor: pointer; font-weight: 600; }
 .timeline li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #c9c6bc; margin-top: 7px; }
 .timeline li:first-child::before { background: var(--violet); }
 .timeline .when { font-size: 12px; color: var(--muted); }
+
+/* Münze für Punkte wie in der App (ios/Stadtsammeln/Views/Coin.swift): Amber mit eingeprägtem Sechseck.
+   Sie steht hinter jeder Punktzahl ohne das Wort „Punkte“, etwa „+35“ oder in der Spalte einer Rangliste.
+   Auf Amber (.ring) bekommt sie einen hellen Rand, sonst geht sie unter. */
+.pts { white-space: nowrap; }
+.pts::after {
+  content: "";
+  content: "" / " Punkte";
+  display: inline-block;
+  width: .8em;
+  height: .8em;
+  margin-left: .25em;
+  vertical-align: -.05em;
+  border-radius: 50%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='12' fill='%23BA7517'/%3E%3Ccircle cx='12' cy='12' r='9.36' fill='%23EF9F27'/%3E%3Cpath d='M12 5.9l5.28 3.05v6.1L12 18.1l-5.28-3.05v-6.1z' fill='%23BA7517'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.pts.ring::after { box-shadow: 0 0 0 .1em #fff; }

@@ -3,7 +3,7 @@
 
 import {
   A, B, CAM, COLS, OPEN_TEAM, R, RIVALS, ROWS, S, START_POINTS, W,
-  fillOf, hexAt, hexPoints, resetTiles, tileAt, tiles, valueOf, type Tile,
+  fillOf, hexAt, hexPoints, labelsSvg, resetTiles, tileAt, tiles, valueOf, type Tile,
 } from "./city";
 
 const SPEED = 150;            // Zeitraffer: zehn Minuten in vier Sekunden
@@ -34,6 +34,7 @@ export function startDemo(root: HTMLElement): () => void {
   const darkCont = $$<SVGPolygonElement>("#ad-rmap .ad-cont polygon");
   const cam = $<SVGGElement>("dm-cam"), dotEl = $<SVGGElement>("dm-dot"), curEl = $<SVGPolygonElement>("dm-cur");
   const clipEl = $<SVGPolygonElement>("dm-clipp"), fillEl = $<SVGRectElement>("dm-fill");
+  const lightLbls = $<SVGGElement>("lm-lbls"), darkLbls = $<SVGGElement>("dm-lbls");
   const scenes = $$(".ad-scr");
   const screen = $("ad-screen"), tabs = $("ad-tabs"), toast = $("ad-toast"), ring = $<SVGCircleElement>("ad-ring");
   const photoScr = root.querySelector(".ad-scr-photo") as HTMLElement, frame = $("ad-frame");
@@ -52,6 +53,7 @@ export function startDemo(root: HTMLElement): () => void {
   const once = (key: string, fn: () => void) => { if (!st.done.has(key)) { st.done.add(key); fn(); } };
   const say = (msg: string) => { if (!st.auto) $("ad-say").textContent = msg; };
   const setText = (id: string, v: string) => { const el = $(id); if (el.textContent !== v) el.textContent = v; };
+  const coin = (id: string, on: boolean) => $(id).classList.toggle("pts", on);
   const press = (id: string) => { const el = $(id); el.classList.remove("ad-press"); void el.offsetWidth; el.classList.add("ad-press"); };
 
   function paint(t: Tile, flip: boolean) {
@@ -63,6 +65,12 @@ export function startDemo(root: HTMLElement): () => void {
       const p = darkPolys[t.i];
       p.classList.remove("ad-flip"); void p.getBBox(); p.classList.add("ad-flip");
     }
+  }
+
+  // Punkte in den Sechsecken: Startkarte nur die wertvollsten, Runde alle außer der Kachel unter dem Punkt.
+  function labels(light = true) {
+    if (light) lightLbls.innerHTML = labelsSvg(false, st.today, null);
+    darkLbls.innerHTML = labelsSvg(true, st.today, st.cur ?? null);
   }
 
   function standing(points: number) {
@@ -97,7 +105,7 @@ export function startDemo(root: HTMLElement): () => void {
     setText("ad-cap", s.rank === 1 ? "Platz 1 · ihr führt" : "noch " + fmt(s.gap) + " Punkte bis Platz 1 · " + s.first.name);
     $("ad-bar").style.width = (s.rank === 1 ? 100 : (st.points / s.first.p) * 100).toFixed(1) + "%";
     setText("ad-ours", "Ihr: " + fmt(st.points));
-    setText("ad-first", "Platz 1: " + (s.rank === 1 ? "ihr" : fmt(s.first.p)));
+    setText("ad-first", "Platz 1: " + (s.rank === 1 ? "ihr" : fmt(s.first.p))); coin("ad-first", s.rank !== 1);
     const own = tiles.filter((t) => t.team === "own" && (t.kind === "strong" || t.kind === "pale")).length;
     const cont = tiles.filter((t) => t.kind === "contested").length;
     setText("ad-count", own + " Kacheln · " + cont + " umkämpft");
@@ -128,6 +136,7 @@ export function startDemo(root: HTMLElement): () => void {
     resetTiles();
     for (const t of tiles) paint(t, false);
     Object.assign(st, { points: START_POINTS, before: START_POINTS, after: false, today: new Set(), secs: {}, scored: [], gain: 0 });
+    labels();
     renderHome();
   }
 
@@ -156,7 +165,8 @@ export function startDemo(root: HTMLElement): () => void {
     st.today.add(t.i); st.fresh = t; st.hold = st.t + 1.0;
     t.kind = "strong"; t.team = "own"; t.pot = 0;
     paint(t, true);
-    toast.textContent = "Kachel gewertet · +" + val;
+    labels();
+    setText("ad-toast-v", "+" + val);
     toast.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => toast.classList.remove("show"), 2200);
@@ -188,6 +198,7 @@ export function startDemo(root: HTMLElement): () => void {
         curEl.setAttribute("points", ""); fillEl.setAttribute("height", "0");
         setText("ad-tname", "Außerhalb des Spielfelds");
       }
+      labels(false);
     }
     if (t && (!st.paused || st.moved)) {
       st.secs[t.i] = (st.secs[t.i] || 0) + dt * SPEED;
@@ -196,7 +207,7 @@ export function startDemo(root: HTMLElement): () => void {
     }
     setText("ad-total", "Sammelzeit " + clock(st.total));
     if (!t) {
-      setText("ad-rbig", "–"); setText("ad-rsmall", "Außerhalb des Spielfelds");
+      setText("ad-rbig", "–"); coin("ad-rbig", false); setText("ad-rsmall", "Außerhalb des Spielfelds");
       setText("ad-rhint", "Geh zurück ins Gebiet, dann zählt die Zeit.");
       ring.setAttribute("stroke-dashoffset", String(RING));
       return;
@@ -211,11 +222,11 @@ export function startDemo(root: HTMLElement): () => void {
     $("ad-rhex").style.background = fillOf(t);
     if (done) {
       const sc = st.scored.find((x) => x.t === t);
-      setText("ad-rbig", sc ? "+" + sc.val : "✓");
+      setText("ad-rbig", sc ? "+" + sc.val : "✓"); coin("ad-rbig", !!sc);
       setText("ad-rsmall", st.fresh === t ? "Punkte · Kachel gewertet" : "Punkte · heute schon gewertet");
       setText("ad-rhint", st.fresh === t ? "Weiter sammeln oder Runde beenden" : "Weiter zur nächsten Kachel");
     } else {
-      setText("ad-rbig", clock(secs)); setText("ad-rsmall", "von 10:00 in dieser Kachel");
+      setText("ad-rbig", clock(secs)); coin("ad-rbig", false); setText("ad-rsmall", "von 10:00 in dieser Kachel");
       setText("ad-rhint", secs < 120 ? "Bleib in diesem Sechseck" : "Noch " + Math.ceil((NEED - secs) / 60) + " Min., dann zählt die Kachel");
     }
   }
@@ -292,6 +303,7 @@ export function startDemo(root: HTMLElement): () => void {
       st.today.add(t.i); t.kind = "strong"; t.team = "own"; t.pot = 0; paint(t, false);
     }
     st.cur = B;
+    labels();
   }
 
   // Selbstlauf: entscheidet je Bild aus dem Zustand, was als Nächstes passiert. So kann man jederzeit

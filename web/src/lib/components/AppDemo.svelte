@@ -57,7 +57,7 @@
               <div class="ad-hc-big" id="ad-big">1.240 Punkte</div>
               <div class="ad-hc-cap" id="ad-cap">noch 28 Punkte bis Platz 1 · Grüne Füchse</div>
               <div class="ad-hc-bar"><span id="ad-bar" style="width:97.8%"></span></div>
-              <div class="ad-hc-foot"><span id="ad-ours">Ihr: 1.240</span><span id="ad-first">Platz 1: 1.268</span></div>
+              <div class="ad-hc-foot"><span id="ad-ours" class="pts">Ihr: 1.240</span><span id="ad-first" class="pts">Platz 1: 1.268</span></div>
             </div>
             <div class="ad-sec-h"><h3>Euer Revier</h3><span id="ad-count">{own} Kacheln · {contested} umkämpft</span></div>
             <div class="ad-minimap" id="ad-minimap" aria-hidden="true">{@html lightMap}</div>
@@ -66,7 +66,7 @@
               <div><span><i class="ad-hx ad-stripes"></i>umkämpft</span><span><i class="ad-hx" style="background:#CECBF6"></i>verblasst</span><span><i class="ad-hx" style="background:#F2C77F"></i>voller Topf</span><span><i class="ad-hx" style="background:#D9D6CC"></i>offen</span></div>
             </div>
             <h3 class="ad-sec-t">Lohnt sich in deiner Nähe</h3>
-            <div class="ad-move"><span class="ad-hx" style="background:#F2C77F"></span><span><b id="ad-mv-name">{best.name}</b><small id="ad-mv-sub">{best.sub}</small></span><span class="ad-val" id="ad-mv-val">+{best.val}</span></div>
+            <div class="ad-move"><span class="ad-hx" style="background:#F2C77F"></span><span><b id="ad-mv-name">{best.name}</b><small id="ad-mv-sub">{best.sub}</small></span><span class="ad-val pts" id="ad-mv-val">+{best.val}</span></div>
           </div>
         </section>
 
@@ -76,7 +76,7 @@
           <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
           <div class="ad-rmap" id="ad-rmap" tabindex="0" role="application" aria-label="Karte der Runde. Pfeiltasten gehen von Sechseck zu Sechseck, Tippen oder Ziehen führt den Punkt.">{@html darkMap}</div>
           <div class="ad-rtop"><div class="ad-rt-1"><span><i class="ad-live"></i>Runde läuft</span><span id="ad-total">Sammelzeit 0:00</span></div><div class="ad-rt-name" id="ad-tname">–</div></div>
-          <div class="ad-toast" id="ad-toast" aria-hidden="true">Kachel gewertet · +35</div>
+          <div class="ad-toast" id="ad-toast" aria-hidden="true">Kachel gewertet · <span class="pts ring" id="ad-toast-v">+35</span></div>
           <div class="ad-rpanel">
             <div class="ad-rp-row">
               <div class="ad-ring" aria-hidden="true">
@@ -137,10 +137,10 @@
         <section class="ad-scr ad-scr-result" data-scene="result" aria-label="Ergebnis" inert>
           <div class="ad-r-some">
             <span class="ad-hx ad-r-hex"></span>
-            <div class="ad-r-big" id="ad-gain">+0</div>
+            <div class="ad-r-big pts" id="ad-gain">+0</div>
             <div class="ad-r-for">Punkte für Zangenbande</div>
             <div class="ad-r-line" id="ad-rline"></div>
-            <div class="ad-r-box"><div><span>Grundwert<small id="ad-base-x"></small></span><span id="ad-base"></span></div><div><span>Topf<small id="ad-pot-x"></small></span><span id="ad-pot"></span></div></div>
+            <div class="ad-r-box"><div><span>Grundwert<small id="ad-base-x"></small></span><span id="ad-base" class="pts"></span></div><div><span>Topf<small id="ad-pot-x"></small></span><span id="ad-pot" class="pts"></span></div></div>
             <div class="ad-r-gap"><div class="ad-l"><span>Abstand zu Platz 1</span><b id="ad-gap"></b></div><div class="ad-bar2"><span id="ad-gapbar"></span></div><div class="ad-msg" id="ad-gapmsg"></div></div>
           </div>
           <div class="ad-r-none">
@@ -158,7 +158,7 @@
           <div class="ad-seg" aria-hidden="true"><span>Teams</span><span>Personen</span></div>
           <div class="ad-rk-list"><div class="ad-rk-rows" role="list">
             {#each rows as r, i (r.name)}
-              <div class="ad-rk-row" class:me={r.me} role="listitem" data-n={r.name} style="transform: translateY({i * 56}px)"><span class="ad-n">{r.open ? "–" : i + 1}</span><span class="ad-hx" style="background:{r.c}"></span><span class="ad-nm"><b>{r.name}</b><small>{r.sub}</small></span><span class="ad-pt">{fmt(r.p)}</span></div>
+              <div class="ad-rk-row" class:me={r.me} role="listitem" data-n={r.name} style="transform: translateY({i * 56}px)"><span class="ad-n">{r.open ? "–" : i + 1}</span><span class="ad-hx" style="background:{r.c}"></span><span class="ad-nm"><b>{r.name}</b><small>{r.sub}</small></span><span class="ad-pt pts">{fmt(r.p)}</span></div>
             {/each}
           </div></div>
           <p class="ad-rk-note">Endgültig sieben Tage nach dem Ende, die ersten drei Plätze werden vorher geprüft.</p>
