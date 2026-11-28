@@ -46,8 +46,8 @@ create table osm.boundary (
   ags text,                            -- Gemeindeschlüssel (8 Ziffern), bei Kreisen 5
   postal_code text,
   parent_ags text,                     -- Stadtbezirke und Stadtteile: ihre Gemeinde
-  center geometry(Point, 4326),        -- Gemeinden: der Ort mit ihrem Namen, sonst die Mitte
-  geom geometry(MultiPolygon, 4326) not null
+  center extensions.geometry(Point, 4326),        -- Gemeinden: der Ort mit ihrem Namen, sonst die Mitte
+  geom extensions.geometry(MultiPolygon, 4326) not null
 );
 create index boundary_geom on osm.boundary using gist (geom);
 create index boundary_ags on osm.boundary (ags) where ags is not null;
