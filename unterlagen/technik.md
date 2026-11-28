@@ -1,6 +1,6 @@
 # Mitmach-Challenge: Technisches Konzept
 
-**Stand:** 28.11.2026, Kurztest gebaut (Supabase in der Cloud, Edge Functions, iOS-App; siehe „Gebaut für den Kurztest“), Ring zählt zwischen den Antworten weiter, Kacheln sind regelmäßige Sechsecke statt H3 (siehe „Kachelraster“), Teamminuten zählen nur für die Kachel mit den meisten Sekunden der Minute (siehe „Datenmodell“; beides am 28.11. in die Cloud eingespielt)
+**Stand:** 28.11.2026, Kurztest gebaut (Supabase in der Cloud, Edge Functions, iOS-App; siehe „Gebaut für den Kurztest“), Ring zählt zwischen den Antworten weiter, Kacheln sind regelmäßige Sechsecke statt H3 (siehe „Kachelraster“), Teamminuten zählen nur für die Kachel mit den meisten Sekunden der Minute (siehe „Datenmodell“; beides am 28.11. in die Cloud eingespielt), App sagt „gesäubert“ statt „gepflegt“
 
 Ergänzt das [Gamification-Konzept](konzept.md). Die Spielregeln stehen dort, hier steht, wie sie gebaut werden. Was sich durch die Technik am Gamification-Konzept ändert, steht unter „Abweichungen“. Alle Zahlen sind wie dort Startwerte.
 
@@ -66,7 +66,7 @@ Grundkarte: im Kurztest OpenFreeMap, später PMTiles aus OpenStreetMap im eigene
 | `badge` | Person, Abzeichen, Stufe, seit | Konto |
 | `admin_log` | wer, wann, was, Begründung (DB-10) | 12 Monate |
 
-Sichten für die App: `map_own` (eigene Kacheln der letzten 15 Tage, mit Rand), `map_team`, `map_public` (verzögert, Teamfarbe nur ab Mindestgröße), `ranking_team`, `ranking_person` und `challenge_header` (Anteil gepflegt, Tage übrig, eigener Platz).
+Sichten für die App: `map_own` (eigene Kacheln der letzten 15 Tage, mit Rand), `map_team`, `map_public` (verzögert, Teamfarbe nur ab Mindestgröße), `ranking_team`, `ranking_person` und `challenge_header` (Anteil gesäubert, Tage übrig, eigener Platz).
 
 Rechenregeln, die keinen eigenen Job brauchen:
 
@@ -90,7 +90,7 @@ Im Gamification-Konzept sieht man die eigenen Kacheln und die des eigenen Teams 
 
 - **Eigene Kacheln:** sofort, aus den Antworten von `send_track`.
 - **Eigenes Team:** sofort über den privaten Realtime-Kanal `team:<id>` (Broadcast aus der Datenbank, per RLS nur für Mitglieder). Wer im Team welche Kachel gewertet hat, steht wie bisher nirgends.
-- **Fremde Teams und die Karte ohne Konto:** Eine Wertung erscheint, sobald die Runde beendet ist, frühestens 30 Minuten nach der Wertung (`foreign_delay`). Ein Job gibt fällige Wertungen jede Minute frei und meldet sie auf dem Kanal `challenge:<id>`. Farbe und Name zeigen nur Teams ab fünf Mitgliedern, sonst steht dort „gepflegt“, wie bisher.
+- **Fremde Teams und die Karte ohne Konto:** Eine Wertung erscheint, sobald die Runde beendet ist, frühestens 30 Minuten nach der Wertung (`foreign_delay`). Ein Job gibt fällige Wertungen jede Minute frei und meldet sie auf dem Kanal `challenge:<id>`. Farbe und Name zeigen nur Teams ab fünf Mitgliedern, sonst steht dort „gesäubert“, wie bisher.
 - **Gerade aktiv:** als Zahl je Challenge, später je Stadtteil, ab drei Personen (`active_min`), etwa „In Ehrenfeld sammeln gerade 5“. Daran sieht man, wo etwas los ist, aber nicht, wer wo steht.
 - Der Tagesstand um 4 Uhr bleibt für offene Daten und API.
 
@@ -238,7 +238,7 @@ Stand 28.11.2026, nachts. Alles in `supabase/` ist in der Cloud eingespielt.
 - **Quellcode:** wo er öffentlich unter AGPL liegt (GitHub oder Codeberg).
 - **Name:** `stadtsammeln` ist der Arbeitstitel des Projektordners, einen Produktnamen gibt es noch nicht.
 - **Erststart ohne Code** (entworfen im [Prototyp](../prototyp/), Ablauf und offene Fragen im Gamification-Konzept unter „Erststart“, nicht gebaut). Der Server bräuchte dafür:
-  - **Challenges zu einem Punkt finden,** etwa `find_challenges(lat, lon)`: öffentliche Challenges, die laufen oder geplant sind und deren Gebiet den Punkt enthält, mit einem Puffer von rund einem Kilometer für Ränder und unbebaute Lücken. Zurück kommen Name, Kommune, Start, Ende, Zahl der Teilnehmenden und Teams und Anteil gepflegt, private Challenges nie. Der Punkt wird nirgends gespeichert: keine Tabelle, kein Log, Aufruf als POST mit dem Punkt im Body (`rpc` ohne `get: true`), nie in der URL. Die App rundet ihn vorher auf zwei Nachkommastellen (rund 1 km), das reicht für die Suche. Aufrufbar schon vor der anonymen Anmeldung (Rolle `anon`), damit niemand ein Konto bekommt, nur um nachzusehen.
+  - **Challenges zu einem Punkt finden,** etwa `find_challenges(lat, lon)`: öffentliche Challenges, die laufen oder geplant sind und deren Gebiet den Punkt enthält, mit einem Puffer von rund einem Kilometer für Ränder und unbebaute Lücken. Zurück kommen Name, Kommune, Start, Ende, Zahl der Teilnehmenden und Teams und Anteil gesäubert, private Challenges nie. Der Punkt wird nirgends gespeichert: keine Tabelle, kein Log, Aufruf als POST mit dem Punkt im Body (`rpc` ohne `get: true`), nie in der URL. Die App rundet ihn vorher auf zwei Nachkommastellen (rund 1 km), das reicht für die Suche. Aufrufbar schon vor der anonymen Anmeldung (Rolle `anon`), damit niemand ein Konto bekommt, nur um nachzusehen.
   - **Postleitzahl oder Ort zu Challenges:** eine statische Tabelle `place` (Postleitzahl, Ort, Gemeindeschlüssel, Mittelpunkt oder Fläche) für die Vorschläge beim Tippen und dieselbe Suche für einen Ort statt eines Punkts. Eine Postleitzahl kann mehrere Orte haben, ein Ort viele Postleitzahlen. Als Quelle kommen in Frage: Postleitzahlgebiete aus OpenStreetMap (ODbL wie die Kachelliste), die Postleitzahlen von GeoNames (CC BY 4.0) und für Gemeindenamen und Gemeindeschlüssel das Gemeindeverzeichnis des Statistischen Bundesamts. Die Postleitdaten der Deutschen Post sind kostenpflichtig. Lizenzen vor dem Einbau prüfen (ungeprüft).
   - **Kommune an der Challenge:** `challenge` hat heute nur Name und Gebiet, für Anzeige und Ortssuche braucht sie Name und Gemeindeschlüssel der Kommune.
   - **Vormerken im Leerzustand:** je Konto und Gemeindeschlüssel eine Zeile ohne Standort, oder nur ein Zähler. Ob eine Mitteilung dazukommt (APNs), ist im Konzept offen.

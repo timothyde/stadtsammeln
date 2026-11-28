@@ -65,7 +65,7 @@ struct HeaderView: View {
         Spacer()
         VStack(alignment: .trailing, spacing: 2) {
           Text("\(Int((h?.caredPercent ?? 0).rounded())) %").font(.title3.bold().monospacedDigit())
-          Text("gepflegt").font(.caption).opacity(0.75)
+          Text("gesäubert").font(.caption).opacity(0.75)
         }
       }
       if let e = app.lastError {
@@ -200,7 +200,7 @@ struct TileSheet: View {
     let owner = team?.ownerName ?? pub?.teamName
     switch state {
     case "strong":
-      if team?.ownerIsOpen == true || owner == nil { return "Gepflegt, frisch gesammelt." }
+      if team?.ownerIsOpen == true || owner == nil { return "Gesäubert, frisch gesammelt." }
       return team?.ours == true ? "In eurer Farbe, frisch gesammelt." : "In der Farbe von \(owner!)."
     case "pale":
       if let at = pub?.openAt { return "Verblasst, ab \(Format.time(at)) wieder offen." }

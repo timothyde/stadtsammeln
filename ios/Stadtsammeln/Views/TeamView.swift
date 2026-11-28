@@ -72,7 +72,7 @@ struct TeamView: View {
     VStack(alignment: .leading, spacing: 16) {
       VStack(alignment: .leading, spacing: 8) {
         Text("Du bist im offenen Team").font(.title3.bold())
-        Text("Was du sammelst, zählt für dich und färbt Kacheln grau („gepflegt“). Mit einem eigenen Team spielt ihr um Farbe und Platz.")
+        Text("Was du sammelst, zählt für dich und färbt Kacheln grau („gesäubert“). Mit einem eigenen Team spielt ihr um Farbe und Platz.")
           .foregroundStyle(Palette.muted)
       }
       .card()

@@ -1,6 +1,6 @@
 # Stadtsammeln
 
-Arbeitstitel für die Mitmach-Challenge, entstanden auf dem AI for Good Retreat (27.–29.11.2026): wie das Stadtradeln, nur fürs Müllsammeln. Teams sammeln in Sechseck-Kacheln Punkte, wer dorthin geht, wo lange niemand war, bekommt mehr, und Kommunen vergleichen, wie viel ihres bebauten Gebiets gepflegt ist. Kostenlos und Open Source unter AGPL, zuerst als native iOS-App mit Supabase, danach Android.
+Arbeitstitel für die Mitmach-Challenge, entstanden auf dem AI for Good Retreat (27.–29.11.2026): wie das Stadtradeln, nur fürs Müllsammeln. Teams sammeln in Sechseck-Kacheln Punkte, wer dorthin geht, wo lange niemand war, bekommt mehr, und Kommunen vergleichen, wie viel ihres bebauten Gebiets gesäubert ist. Kostenlos und Open Source unter AGPL, zuerst als native iOS-App mit Supabase, danach Android.
 
 **Stand:** 28.11.2026, Kurztest gebaut
 
