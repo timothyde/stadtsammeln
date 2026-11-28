@@ -254,7 +254,7 @@ struct HeaderCard: View {
       Button(action: onTeam) {
         HStack(spacing: 8) {
           HexBadge(fill: Color(hex: h?.teamColorPale ?? (h?.teamIsOpen == true ? Palette.tileCared : "#AFA9EC")), width: 20)
-          Text(h?.teamName ?? c?.teamName ?? "Offenes Team")
+          Text(h?.teamName ?? c?.teamName ?? "Ohne Team")
             .font(.system(size: 19, weight: .semibold))
             .lineLimit(1)
           Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold))
@@ -339,27 +339,58 @@ struct HeaderCard: View {
 
 // MARK: Legende
 
+/// Legende unter der Karte in zwei Zeilen: oben die Teams, unten die Zustände der Kacheln. Gemischt in einer
+/// Zeile lasen sich „gesäubert“ oder „offen“ wie Teamnamen.
 struct MapLegend: View {
   @Environment(AppModel.self) private var app
 
+  struct Item: Identifiable {
+    let label: String
+    let color: String
+    var contested = false
+    var own = false
+    var id: String { label }
+  }
+
   var body: some View {
-    FlowLayout(hSpacing: 14, vSpacing: 6) {
-      ForEach(items, id: \.0) { item in
-        HStack(spacing: 5) {
-          HexShape().fill(Color(hex: item.1)).frame(width: 10, height: 11)
-          Text(item.0)
-        }
-      }
+    let teams = teamItems
+    VStack(alignment: .leading, spacing: 7) {
+      if !teams.isEmpty { row("Teams", teams) }
+      row("Kacheln", tileItems)
     }
     .font(.system(size: 11))
     .foregroundStyle(Palette.muted)
   }
 
-  /// Nur Einträge, die gerade auf der Karte vorkommen, dazu immer „offen“.
-  private var items: [(String, String)] {
-    var out: [(String, String)] = []
+  private func row(_ title: String, _ items: [Item]) -> some View {
+    HStack(alignment: .top, spacing: 10) {
+      Text(title).foregroundStyle(Palette.placeholder).frame(width: 44, alignment: .leading)
+      FlowLayout(hSpacing: 14, vSpacing: 6) {
+        ForEach(items) { item in
+          HStack(spacing: 5) {
+            Group {
+              if item.contested {
+                ContestedHex(fill: Color(hex: item.color))
+              } else {
+                HexShape().fill(Color(hex: item.color))
+              }
+            }
+            .frame(width: 12, height: 14)
+            Text(item.label)
+              .fontWeight(item.own ? .medium : .regular)
+              .foregroundStyle(item.own ? Palette.text : Palette.muted)
+          }
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+  }
+
+  /// Das eigene Team und alle fremden Teams mit Kacheln auf der Karte.
+  private var teamItems: [Item] {
+    var out: [Item] = []
     let h = app.header
-    if h?.teamIsOpen == false, let color = h?.teamColor { out.append(("ihr", color)) }
+    if h?.teamIsOpen == false, let color = h?.teamColor { out.append(Item(label: "ihr", color: color, own: true)) }
     // Alle fremden Teams mit Kacheln, die größten Reviere zuerst. Vorher waren es nur die
     // ersten zwei nach Alphabet, in einer Stadt mit fünf Teams fehlten dann Farben auf der Karte.
     var rivals: [String: (color: String, tiles: Int)] = [:]
@@ -371,18 +402,84 @@ struct MapLegend: View {
       if let n = t.ownerName, let c = t.ownerColor, rivals[n] == nil { rivals[n] = (c, 0) }
     }
     let ranked = rivals.sorted { $0.value.tiles != $1.value.tiles ? $0.value.tiles > $1.value.tiles : $0.key < $1.key }
-    for (n, v) in ranked.prefix(8) { out.append((n, v.color)) }
-    if app.mapTeam.values.contains(where: { $0.contested == true }) { out.append(("umkämpft", Palette.tileContested)) }
-    if app.outlines.keys.contains(where: { app.look($0).fill == Palette.tileCared }) {
-      out.append(("gesäubert", Palette.tileCared))
+    for (n, v) in ranked.prefix(8) { out.append(Item(label: n, color: v.color)) }
+    return out
+  }
+
+  /// Nur Zustände, die gerade auf der Karte vorkommen, dazu immer „offen“.
+  private var tileItems: [Item] {
+    var out: [Item] = []
+    let h = app.header
+    // Umkämpft sieht aus wie auf der Karte: Teamfarbe mit Streifen und Rand in Amber.
+    if let key = app.mapTeam.filter({ $0.value.contested == true }).keys.min() {
+      let own = h?.teamIsOpen == false ? h?.teamColor : nil
+      out.append(Item(label: "umkämpft", color: own ?? app.look(key).fill, contested: true))
+    }
+    // Verblasst in der blassen Farbe des eigenen Teams, sonst in einer, die auf der Karte vorkommt.
+    let pale = app.outlines.keys.filter { (app.mapTeam[$0]?.state ?? app.mapPublic[$0]?.state) == "pale" }
+    if !pale.isEmpty {
+      let own = pale.first { app.mapTeam[$0]?.ours == true }
+      let color = own.map { app.look($0).fill } ?? pale.map { app.look($0).fill }.min() ?? Palette.tileCaredPale
+      out.append(Item(label: "verblasst", color: color))
     }
     // Beide Topfstufen färben die Karte amber, die Legende nennt die kräftigste, die vorkommt.
     let pot = app.mapPublic.values.filter { $0.state != "strong" && $0.state != "pale" }.map { $0.potLevel ?? 0 }.max() ?? 0
     if pot >= 1 {
-      out.append(("lange niemand da", pot >= 2 ? Palette.tilePotHigh : Palette.tilePotLow))
+      out.append(Item(label: "lange niemand da", color: pot >= 2 ? Palette.tilePotHigh : Palette.tilePotLow))
     }
-    out.append(("offen", Palette.tileOpen))
+    if app.outlines.keys.contains(where: { app.look($0).fill == Palette.tileCared }) {
+      out.append(Item(label: "gesäubert", color: Palette.tileCared))
+    }
+    out.append(Item(label: "offen", color: Palette.tileOpen))
     return out
+  }
+}
+
+/// Legendenzeichen für umkämpfte Kacheln: Teamfarbe, Streifen und Rand in Amber wie auf der Karte.
+/// Die Streifen wandern wie dort, bei „Bewegung reduzieren“ stehen sie still.
+struct ContestedHex: View {
+  let fill: Color
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var phase: CGFloat = 0
+
+  var body: some View {
+    let amber = Color(hex: Palette.tileContested)
+    ZStack {
+      HexShape().fill(fill)
+      StripeBands(phase: phase).fill(amber.opacity(0.8))
+      HexShape().stroke(amber, lineWidth: 2.4)
+    }
+    .clipShape(HexShape())
+    .onAppear {
+      guard !reduceMotion else { return }
+      withAnimation(.linear(duration: 1.6).repeatForever(autoreverses: false)) { phase = 1 }
+    }
+  }
+}
+
+/// Diagonale Bänder wie `Stripes` auf der Karte (entlang x + y = c), um `phase` Perioden nach rechts verschoben.
+/// Eine volle Periode sieht aus wie keine, deshalb läuft die Animation ohne Sprung im Kreis.
+private struct StripeBands: Shape {
+  var phase: CGFloat
+  var period: CGFloat = 4.5
+  var band: CGFloat = 1.9
+
+  var animatableData: CGFloat {
+    get { phase }
+    set { phase = newValue }
+  }
+
+  func path(in r: CGRect) -> Path {
+    var p = Path()
+    let h = r.height
+    var c = r.minX - h - period + phase * period
+    while c < r.maxX + period {
+      p.addLines([CGPoint(x: c + h, y: r.minY), CGPoint(x: c + h + band, y: r.minY),
+                  CGPoint(x: c + band, y: r.maxY), CGPoint(x: c, y: r.maxY)])
+      p.closeSubpath()
+      c += period
+    }
+    return p
   }
 }
 

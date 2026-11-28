@@ -29,19 +29,22 @@ create function pg_temp.demo_rand(p text) returns double precision
 language sql immutable
 as $$ select ('x' || lpad(substr(md5(p), 1, 12), 16, '0'))::bit(64)::bigint / 281474976710656.0 $$;
 
--- Altersbereiche der Runden in Tagen vor jetzt. Mit den Regeln aus supabase/demo/rules.json
--- (kräftig 3 Tage, offen nach 7, Topf 1 je Tag ab 15, Fenster 7 Tage) ergibt das:
+-- Altersbereiche der Runden in Tagen vor jetzt. Gewählt für die früheren Demo-Regeln (kräftig 3 Tage,
+-- offen nach 7, Fenster 7 Tage):
 --   strong  0,1–2,2  kräftige Teamfarbe
 --   pale    3,6–6,2  blasse Teamfarbe, und mit strong zusammen im Fenster für „umkämpft“
 --   small   7,8–10,5 wieder offen, kleiner Topf (unter 40 % von pot_max)
 --   early  10,6–13,2 erste Runde nach dem Start, danach offen mit kleinem bis mittlerem Topf
+-- Seit 28.11.2026 gelten die Regeln der Kommune (kräftig 7 Tage, offen nach 15, Topf 2 je Tag ab 15,
+-- Fenster 15 Tage). Dann sind strong und pale kräftig, small und early blass, und nach zwei Wochen
+-- ist keine Kachel eines Reviers wieder offen, wie in einer echten Challenge nach zwei Wochen.
 -- Wer abends oder nachts läge, rückt auf den frühen Abend davor, höchstens 0,6 Tage; die
 -- Bereiche halten dafür Abstand zu den Grenzen.
 create temp table demo_bucket (bucket text primary key, ord integer, lo double precision, hi double precision) on commit drop;
 insert into demo_bucket values
   ('early', 1, 10.6, 13.2), ('small', 2, 7.8, 10.5), ('pale', 3, 3.6, 6.2), ('strong', 4, 0.1, 2.2);
 
--- Heimat eines Teams (home_no 1–5) oder einer einzelnen Person im offenen Team (6–9).
+-- Heimat eines Teams (home_no 1–5) oder einer einzelnen Person ohne Team (6–9).
 create temp table demo_home (home_no integer primary key, team_id uuid, scale double precision,
                              member_user uuid, home extensions.geography, tiles integer) on commit drop;
 create temp table demo_member (team_id uuid, user_id uuid, n integer, cnt integer) on commit drop;
@@ -74,12 +77,14 @@ declare
   v_min double precision;
   v_round_min double precision;
   v_daily double precision;
+  v_scale double precision;
   v_cap double precision;
   v_secs double precision;
   v_day date;
   v_count integer;
   v_scores integer := 0;
   v_hour double precision;
+  v_delay double precision;
   v_home extensions.geography;
   r record;
   v_prev_user uuid;
@@ -115,6 +120,10 @@ begin
   v_min := (v_rules ->> 'min_tile_seconds')::double precision;
   v_round_min := (v_rules ->> 'round_min')::double precision;
   v_daily := (v_rules ->> 'daily_max_seconds')::double precision;
+  -- Die Minuten der Besuche (3c) sind für 3 Minuten Mindestzeit gewählt; bei längerer Mindestzeit
+  -- (Kommune: 10 Minuten) wachsen sie mit, damit Wertungen und „nur Teamminuten“ erhalten bleiben.
+  v_scale := greatest(1, v_min / 180);
+  v_delay := coalesce((v_ch.rules ->> 'foreign_delay')::double precision, 0);
 
   for v_key in select tile_key from game.tile where challenge_id = v_ch.id and playable order by tile_key loop
     perform game.recompute_tile(v_ch.id, v_key);
@@ -210,7 +219,7 @@ begin
   where not exists (select 1 from demo_tile t where t.tile_key = dd.tile_key);
 
   -- Art der Kachel:
-  --   cared      um die Heimat einer einzelnen Person, nur das offene Team → „gesäubert“
+  --   cared      um die Heimat einer einzelnen Person, nur das Sammelteam („ohne Team“) → „gesäubert“
   --   contested  nahe der Grenze zweier Reviere, beide Teams im Fenster → „umkämpft“
   --   core       Kern des Reviers → kräftig
   --   mid        um den Kern → blass
@@ -330,7 +339,7 @@ begin
   select s.sid,
          (row_number() over (partition by s.sid order by o.rn))::integer,
          o.tile_key,
-         round(v.minutes * 60 + 25 * pg_temp.demo_rand('j' || o.tile_key || o.bucket || o.lane || o.home_no)),
+         round(v.minutes * 60 * v_scale + 25 * pg_temp.demo_rand('j' || o.tile_key || o.bucket || o.lane || o.home_no)),
          round(40 + 80 * pg_temp.demo_rand('g' || o.tile_key || o.bucket || o.lane || o.home_no))
   from demo_order o
   join demo_visit v on v.vid = o.vid
@@ -369,7 +378,7 @@ begin
   end loop;
 
   -- Eine Person sammelt nie an zwei Orten zugleich: Überschneidungen rücken hinter die vorige Runde,
-  -- und wo das zu nah an jetzt käme, davor.
+  -- und wo das nach 19 Uhr enden oder zu nah an jetzt käme (nicht länger als foreign_delay her), davor.
   v_prev_user := null;
   for r in select sid, user_id, start_at, duration from demo_session order by user_id, start_at, sid loop
     if r.user_id is distinct from v_prev_user then
@@ -381,7 +390,9 @@ begin
     v_start := r.start_at;
     if v_start < v_prev_end + interval '15 minutes' then
       v_start := v_prev_end + interval '15 minutes';
-      if v_start + r.duration > v_now - interval '10 minutes' then
+      if v_start + r.duration > v_now - make_interval(secs => v_delay + 600)
+         or extract(epoch from ((v_start + r.duration) at time zone v_ch.timezone)::time) / 3600.0 > 19
+         or (v_start + r.duration) at time zone v_ch.timezone >= (v_start at time zone v_ch.timezone)::date + 1 then
         v_start := v_prev_start - r.duration - interval '15 minutes';
       end if;
       update demo_session set start_at = v_start where sid = r.sid;

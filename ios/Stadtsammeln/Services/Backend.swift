@@ -285,13 +285,30 @@ final class Backend: @unchecked Sendable {
     try await rows("challenge_team_colors", challenge: challenge, order: "sort")
   }
 
-  func createTeam(_ challenge: UUID, name: String, color: String) async throws {
+  func createTeam(_ challenge: UUID, name: String, color: String, joinWithoutCode: Bool) async throws {
     try await rpcIgnoringResult("create_team", ["p_challenge": .string(challenge.lower), "p_name": .string(name),
-                                                "p_color": .string(color)])
+                                                "p_color": .string(color),
+                                                "p_join_without_code": .bool(joinWithoutCode)])
   }
 
   func joinTeam(code: String) async throws {
     try await rpcIgnoringResult("join_team", ["p_code": .string(code)])
+  }
+
+  /// Offene und (ab der Mindestgröße) geschlossene Teams der Challenge, offene zuerst.
+  func challengeTeams(_ challenge: UUID) async throws -> [ChallengeTeam] {
+    try await rpc("challenge_teams", ["p_challenge": .string(challenge.lower)])
+  }
+
+  /// Beitritt ohne Code in ein offenes Team.
+  func joinOpenTeam(_ team: UUID) async throws -> JoinedChallenge {
+    try await rpc("join_open_team", ["p_team": .string(team.lower)])
+  }
+
+  /// Offen oder nur mit Code, nur für die Person, die das Team gegründet hat.
+  func setTeamAccess(_ team: UUID, joinWithoutCode: Bool) async throws {
+    try await rpcIgnoringResult("set_team_access", ["p_team": .string(team.lower),
+                                                    "p_join_without_code": .bool(joinWithoutCode)])
   }
 
   func leaveTeam(_ challenge: UUID) async throws {
@@ -358,6 +375,8 @@ final class Backend: @unchecked Sendable {
   // MARK: Realtime
 
   /// Lauscht auf `team:<id>` bzw. `challenge:<id>` und ruft bei jeder Nachricht `onEvent`.
+  /// Das Abonnieren läuft nebenher: Lehnt der Server den Kanal ab oder ist Realtime nicht
+  /// erreichbar, versucht der Client es immer wieder, und das darf das Laden nicht aufhalten.
   func listen(topic: String, onEvent: @escaping @Sendable () async -> Void) async -> RealtimeChannelV2 {
     let channel = client.channel(topic) { $0.isPrivate = true }
     for event in ["tile", "score"] {
@@ -366,7 +385,7 @@ final class Backend: @unchecked Sendable {
         for await _ in stream { await onEvent() }
       }
     }
-    await channel.subscribe()
+    Task { await channel.subscribe() }
     return channel
   }
 

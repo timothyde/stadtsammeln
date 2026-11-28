@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Team wie im Prototyp: dunkler Kopf mit Sechseck und vier Werten, Liste „Im Team“,
-/// „Bring jemanden mit“ mit Code. Im offenen Team die drei Wege aus dem Erststart.
+/// „Bring jemanden mit“ mit Code und Zugang. Ohne Team die Teamliste und die drei Wege aus dem Erststart.
 struct TeamView: View {
   enum Form: String, Identifiable {
     case join, create
@@ -47,7 +47,7 @@ struct TeamView: View {
     .confirmationDialog("Team verlassen?", isPresented: $confirmLeave, titleVisibility: .visible) {
       Button("Verlassen", role: .destructive) { Task { await leave() } }
     } message: {
-      Text("Du landest wieder im offenen Team. Eure bisherigen Punkte bleiben beim Team.")
+      Text("Du sammelst dann ohne Team weiter. Eure bisherigen Punkte bleiben beim Team.")
     }
   }
 
@@ -110,6 +110,7 @@ struct TeamView: View {
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Palette.border))
 
         if let code = t.code { invite(code, team: t.name) }
+        accessCard(t)
 
         Text("Wer im Team welche Kachel gewertet hat, sieht niemand.")
           .bodyText(12).padding(.top, 12).padding(.horizontal, 2)
@@ -149,14 +150,53 @@ struct TeamView: View {
     .padding(.top, 16)
   }
 
-  // MARK: Offenes Team
+  // MARK: Zugang
+
+  private func accessCard(_ t: MyTeam) -> some View {
+    let open = t.joinWithoutCode == true
+    return VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: 8) {
+        Image(systemName: open ? "door.left.hand.open" : "lock.fill")
+          .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.teamDark)
+        Text(open ? "Offenes Team" : "Nur mit Code").font(.system(size: 15, weight: .semibold))
+      }
+      Text(open ? "Jede*r aus der Challenge kann ohne Code beitreten. Eure Teamkarte zeigt nur den Stand, den alle sehen."
+                : "Beitreten kann nur, wer euren Code hat. In der Teamliste steht ihr ab \(app.rules?.publicTeamMin ?? 5) Mitgliedern, mit Schloss.")
+        .bodyText(13).lineSpacing(3).padding(.top, 4)
+      if t.role == "founder" {
+        Button(open ? "Auf „nur mit Code“ stellen" : "Für alle öffnen") {
+          Task { await setAccess(t, open: !open) }
+        }
+        .buttonStyle(SecondaryButtonStyle(height: 44))
+        .disabled(busy)
+        .padding(.top, 12)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .card()
+    .padding(.top, 16)
+  }
+
+  private func setAccess(_ t: MyTeam, open: Bool) async {
+    busy = true
+    defer { busy = false }
+    error = nil
+    do {
+      try await app.backend.setTeamAccess(t.id, joinWithoutCode: open)
+      try? await app.reload()
+    } catch {
+      self.error = AppError.wrap(error).message
+    }
+  }
+
+  // MARK: Ohne Team
 
   private func openTeam() -> some View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 14) {
         HexShape().fill(Color(hex: Palette.tileCared)).frame(width: 44, height: 51)
         VStack(alignment: .leading, spacing: 3) {
-          Text("Du bist im offenen Team").font(.system(size: 20, weight: .semibold))
+          Text("Du sammelst ohne Team").font(.system(size: 20, weight: .semibold))
           Text(app.current?.municipality.map { "Außer Konkurrenz in \($0)" } ?? "Außer Konkurrenz")
             .bodyText(13)
         }
@@ -164,6 +204,10 @@ struct TeamView: View {
       .padding(.top, 12)
       Text("Was du sammelst, zählt voll und färbt Kacheln grau, also „gesäubert“. Mit einem eigenen Team spielt ihr um Farbe und Platz.")
         .bodyText().lineSpacing(3).padding(.top, 14)
+      if let id = app.currentId {
+        TeamList(challengeId: id, onCode: { form = .join }) { _ in done() }
+          .padding(.top, 18)
+      }
       TeamOptions(municipality: app.current?.municipality, onJoin: { form = .join }, onCreate: { form = .create })
         .padding(.top, 18)
       Text(ChallengeTexts.teamNote(app.rules)).bodyText(12).padding(.top, 12).padding(.horizontal, 2)

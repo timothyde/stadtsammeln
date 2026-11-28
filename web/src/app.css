@@ -67,7 +67,28 @@ p { margin: 0; }
 .eyebrow.violet { color: var(--violet); letter-spacing: 0.08em; }
 .page { padding-top: 36px; padding-bottom: 72px; }
 
-.hex { clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); display: inline-block; flex: none; }
+/* Sechseck mit Spitze oben und leicht gerundeten Ecken, Radius 2px wie HexShape in der App, bei jeder Größe.
+   Jede Ecke ist eine Kurve zwischen zwei Punkten 1,15px (2px / √3) davor und dahinter. Browser ohne shape()
+   bekommen spitze Ecken. Für alle Sechsecke: clip-path: var(--hex). */
+:root { --hex: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+@supports (clip-path: shape(from 0 0, curve to 1px 1px with 1px 0)) {
+  :root {
+    --hex: shape(from calc(50% - 1px) 0.58px,
+      curve to calc(50% + 1px) 0.58px with 50% 0,
+      line to calc(100% - 1px) calc(25% - 0.58px),
+      curve to 100% calc(25% + 1.15px) with 100% 25%,
+      line to 100% calc(75% - 1.15px),
+      curve to calc(100% - 1px) calc(75% + 0.58px) with 100% 75%,
+      line to calc(50% + 1px) calc(100% - 0.58px),
+      curve to calc(50% - 1px) calc(100% - 0.58px) with 50% 100%,
+      line to 1px calc(75% + 0.58px),
+      curve to 0 calc(75% - 1.15px) with 0 75%,
+      line to 0 calc(25% + 1.15px),
+      curve to 1px calc(25% - 0.58px) with 0 25%,
+      close);
+  }
+}
+.hex { clip-path: var(--hex); display: inline-block; flex: none; }
 
 .card {
   background: var(--card);
@@ -207,7 +228,7 @@ details > summary { cursor: pointer; font-weight: 600; }
 .progress { height: 8px; border-radius: 4px; background: var(--soft); overflow: hidden; }
 .progress > span { display: block; height: 100%; background: var(--violet-2); }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--ink-2); }
-.legend i { display: inline-block; width: 12px; height: 14px; margin-right: 6px; vertical-align: -2px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.legend i { display: inline-block; width: 12px; height: 14px; margin-right: 6px; vertical-align: -2px; clip-path: var(--hex); }
 .timeline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .timeline li { display: grid; grid-template-columns: 8px 1fr; gap: 12px; }
 .timeline li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #c9c6bc; margin-top: 7px; }

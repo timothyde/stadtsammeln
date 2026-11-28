@@ -213,11 +213,18 @@ struct TeamChoiceScreen: View {
       H1("Mit wem sammelst du?", top: 4)
       Text("Teams sammeln gemeinsam und färben Kacheln in ihrer Farbe. Für die Kommune zählt jede Kachel, egal in welchem Team.")
         .bodyText().padding(.top, 8)
+      if let id = app.currentId {
+        TeamList(challengeId: id, onCode: { flow.go(.beitreten) }) { name in
+          flow.teamLabel = name
+          flow.go(.name)
+        }
+        .padding(.top, 18)
+      }
       TeamOptions(municipality: c?.municipality ?? flow.chosen?.municipality,
                   onJoin: { flow.go(.beitreten) },
                   onCreate: { flow.go(.gruenden) },
                   onOpen: {
-                    flow.teamLabel = "Offenes Team"
+                    flow.teamLabel = "Ohne Team"
                     flow.go(.name)
                   })
         .padding(.top, 18)
@@ -228,7 +235,126 @@ struct TeamChoiceScreen: View {
   }
 }
 
-/// Drei gleichrangige Wege: beitreten, gründen, offenes Team.
+/// Teams der Challenge: offene mit „Beitreten“ (ohne Code), geschlossene mit Schloss, die zum Code führen.
+/// Geschlossene stehen erst ab der Mindestgröße hier, ab der Name und Farbe ohnehin öffentlich sind.
+struct TeamList: View {
+  @Environment(AppModel.self) private var app
+  let challengeId: UUID
+  let onCode: () -> Void
+  let onJoined: (String) -> Void
+
+  @State private var teams: [ChallengeTeam] = []
+  @State private var joining: UUID?
+  @State private var error: String?
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      if !teams.isEmpty {
+        HStack(alignment: .firstTextBaseline) {
+          Text("Teams in dieser Challenge").font(.system(size: 15, weight: .semibold))
+          Spacer()
+          Text(summary).font(.system(size: 11)).foregroundStyle(Palette.muted)
+        }
+        .padding(.horizontal, 2)
+        .padding(.bottom, 8)
+        VStack(spacing: 0) {
+          ForEach(Array(teams.enumerated()), id: \.element.id) { i, t in
+            row(t)
+            if i < teams.count - 1 { Rectangle().fill(Palette.divider).frame(height: 1) }
+          }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 2)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Palette.border))
+        ErrorText(text: error)
+      }
+    }
+    .task(id: challengeId) { await load() }
+  }
+
+  private var summary: String {
+    let open = teams.filter(\.joinWithoutCode).count
+    let closed = teams.count - open
+    return [open > 0 ? "\(open) offen" : nil, closed > 0 ? "\(closed) nur mit Code" : nil]
+      .compactMap { $0 }.joined(separator: " · ")
+  }
+
+  private func sub(_ t: ChallengeTeam) -> String {
+    let n = t.members ?? 0
+    let people = n == 0 ? "noch leer" : (n == 1 ? "1 Mitglied" : "\(n) Mitglieder")
+    return "\(people) · \(t.joinWithoutCode ? "offen" : "nur mit Code")"
+  }
+
+  private func row(_ t: ChallengeTeam) -> some View {
+    HStack(spacing: 12) {
+      HexBadge(fill: Color(hex: t.color ?? Palette.teamLightHex), width: 24)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(t.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.text).lineLimit(1)
+        Text(sub(t)).font(.system(size: 12)).foregroundStyle(Palette.muted)
+      }
+      Spacer(minLength: 8)
+      if t.isMine == true {
+        Text("dein Team").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.muted)
+      } else if t.joinWithoutCode {
+        Button {
+          Task { await join(t) }
+        } label: {
+          ZStack {
+            Text("Beitreten").opacity(joining == t.id ? 0 : 1)
+            if joining == t.id { ProgressView().tint(.white) }
+          }
+          .font(.system(size: 13, weight: .semibold))
+          .foregroundStyle(.white)
+          .padding(.horizontal, 14)
+          .frame(height: 34)
+          .background(Palette.team, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(joining != nil)
+        .accessibilityLabel("\(t.name) beitreten")
+      } else {
+        Button(action: onCode) {
+          Label("Code", systemImage: "lock.fill")
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(Palette.teamDark)
+            .padding(.horizontal, 12)
+            .frame(height: 34)
+            .overlay(Capsule().stroke(Palette.inputBorder))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(t.name): nur mit Code, Code eingeben")
+      }
+    }
+    .padding(.vertical, 10)
+    .frame(minHeight: 58)
+  }
+
+  private func load() async {
+    teams = (try? await app.backend.challengeTeams(challengeId)) ?? teams
+  }
+
+  private func join(_ t: ChallengeTeam) async {
+    joining = t.id
+    defer { joining = nil }
+    error = nil
+    do {
+      _ = try await app.backend.joinOpenTeam(t.id)
+      try await app.loadAccount()
+      onJoined(t.name)
+    } catch {
+      let e = AppError.wrap(error)
+      if e.hint == "code_required" {
+        self.error = "„\(t.name)“ nimmt inzwischen nur noch mit Code auf."
+        await load()
+      } else {
+        self.error = e.message
+      }
+    }
+  }
+}
+
+/// Drei gleichrangige Wege: mit Code beitreten, gründen, ohne Team.
 struct TeamOptions: View {
   let municipality: String?
   let onJoin: () -> Void
@@ -237,12 +363,12 @@ struct TeamOptions: View {
 
   var body: some View {
     VStack(spacing: 10) {
-      option(color: Palette.teamLight, icon: "person.2.fill", title: "Einem Team beitreten",
+      option(color: Palette.teamLight, icon: "lock.fill", title: "Mit Code beitreten",
              sub: "Code eingeben oder Einladungslink einfügen", action: onJoin)
       option(color: Palette.rival, icon: "plus", title: "Team gründen",
              sub: "Für Verein, Büro, WG oder Freundeskreis, ab zwei Personen", action: onCreate)
       if let onOpen {
-        option(color: Color(hex: Palette.tileCared), icon: nil, title: "Im offenen Team starten",
+        option(color: Color(hex: Palette.tileCared), icon: nil, title: "Ohne Team starten",
                sub: ChallengeTexts.openTeamSub(municipality), action: onOpen)
       }
     }
@@ -304,7 +430,7 @@ struct TeamCreateScreen: View {
 }
 
 /// Beitritt mit Teamcode oder Einladungslink. Der Code wird vorab geprüft, damit der Knopf
-/// das Team nennt. Die Suche nach Teamnamen ist im Konzept noch offen.
+/// das Team nennt. Offene Teams stehen ohne Code in der Teamliste (TeamList).
 struct TeamJoinForm: View {
   @Environment(AppModel.self) private var app
   let challengeId: UUID
@@ -359,13 +485,13 @@ struct TeamJoinForm: View {
           .background(Palette.lavender, in: RoundedRectangle(cornerRadius: 12))
         } else {
           HStack(alignment: .top, spacing: 8) {
-            Text("Teams nach Namen suchen").font(.system(size: 14, weight: .semibold))
+            Image(systemName: "lock.fill").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted)
+            Text("Nur mit Code").font(.system(size: 14, weight: .semibold))
             Spacer(minLength: 0)
-            ComingSoonTag()
           }
           .padding(.horizontal, 8)
           .padding(.top, 10)
-          Text("Bis dahin trittst du mit dem Code oder Einladungslink des Teams bei.")
+          Text("Geschlossene Teams nehmen auf, wer ihren Code oder Einladungslink hat. Offenen Teams trittst du in der Teamliste ohne Code bei.")
             .bodyText(13)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 8)
@@ -474,6 +600,7 @@ struct TeamCreateForm: View {
   @State private var name = ""
   @State private var colors: [TeamColorOption] = []
   @State private var color: String?
+  @State private var joinWithoutCode = false
   @State private var error: String?
   @State private var busy = false
 
@@ -501,13 +628,17 @@ struct TeamCreateForm: View {
               .contentShape(Rectangle())
           }
           .buttonStyle(.plain)
-          .disabled(c.taken == true)
-          .opacity(c.taken == true ? 0.3 : 1)
+          .disabled(c.taken == true && !allTaken)
+          .opacity(c.taken == true && !allTaken ? 0.3 : 1)
           .accessibilityLabel("Farbe \(c.name)")
           .accessibilityAddTraits(on ? .isSelected : [])
         }
       }
       .padding(.top, 4)
+      if allTaken {
+        Text("Alle Farben haben schon Teams. Eure Farbe teilt ihr euch dann mit einem anderen Team.")
+          .bodyText(12).padding(.top, 4).padding(.horizontal, 2)
+      }
       HStack {
         Text("Heimatkommune")
         Spacer()
@@ -519,7 +650,20 @@ struct TeamCreateForm: View {
       .background(Palette.card, in: RoundedRectangle(cornerRadius: 14))
       .overlay(RoundedRectangle(cornerRadius: 14).stroke(Palette.border))
       .padding(.top, 14)
-      Text("Den Code zum Einladen findest du danach unter Team.").bodyText(12).padding(.top, 10).padding(.horizontal, 2)
+      Text("Wer darf beitreten?").font(.system(size: 13, weight: .medium)).padding(.top, 18)
+      VStack(spacing: 0) {
+        access(false, title: "Nur mit Code",
+               sub: "Ihr ladet ein, wen ihr wollt. In der Teamliste steht ihr erst ab \(app.rules?.publicTeamMin ?? 5) Mitgliedern, mit Schloss.")
+        Rectangle().fill(Palette.divider).frame(height: 1)
+        access(true, title: "Offen",
+               sub: "Jede*r aus der Challenge tritt ohne Code bei. Eure Teamkarte zeigt dann nur den Stand, den alle sehen.")
+      }
+      .padding(.horizontal, 14)
+      .background(Palette.card, in: RoundedRectangle(cornerRadius: 14))
+      .overlay(RoundedRectangle(cornerRadius: 14).stroke(Palette.border))
+      .padding(.top, 6)
+      Text("Den Code zum Einladen findest du danach unter Team. Ändern kannst du den Zugang dort auch.")
+        .bodyText(12).padding(.top, 10).padding(.horizontal, 2)
       ErrorText(text: error)
     } footer: {
       Button {
@@ -532,8 +676,34 @@ struct TeamCreateForm: View {
     }
     .task {
       colors = (try? await app.backend.teamColors(challengeId)) ?? []
-      if color == nil { color = colors.first { $0.taken != true }?.key }
+      if let c = color, colors.first(where: { $0.key == c })?.taken == true, !allTaken { color = nil }
+      if color == nil { color = (colors.first { $0.taken != true } ?? colors.first)?.key }
     }
+  }
+
+  private var allTaken: Bool { !colors.isEmpty && colors.allSatisfy { $0.taken == true } }
+
+  private func access(_ open: Bool, title: String, sub: String) -> some View {
+    let on = joinWithoutCode == open
+    return Button { joinWithoutCode = open } label: {
+      HStack(alignment: .top, spacing: 12) {
+        ZStack {
+          Circle().stroke(on ? Palette.team : Palette.inputBorder, lineWidth: 2).frame(width: 20, height: 20)
+          if on { Circle().fill(Palette.team).frame(width: 10, height: 10) }
+        }
+        .padding(.top, 1)
+        VStack(alignment: .leading, spacing: 3) {
+          Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.text)
+          Text(sub).font(.system(size: 12)).foregroundStyle(Palette.muted).lineSpacing(2)
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        }
+        Spacer(minLength: 0)
+      }
+      .padding(.vertical, 12)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityAddTraits(on ? .isSelected : [])
   }
 
   private func create() async {
@@ -549,7 +719,7 @@ struct TeamCreateForm: View {
     busy = true
     defer { busy = false }
     do {
-      try await app.backend.createTeam(challengeId, name: n, color: color)
+      try await app.backend.createTeam(challengeId, name: n, color: color, joinWithoutCode: joinWithoutCode)
       try await app.loadAccount()
       onCreated(n)
     } catch {

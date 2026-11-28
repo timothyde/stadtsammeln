@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Demo-Challenge „AI For Good Retreat Challenge“ (bis 28.11.2026 „Demo Werne“) in der Cloud: ganz Werne (Stadtgrenze, nur bebaute Kacheln) mit
-# einer Karte, die nach laufendem Spiel aussieht, fünf ausgedachten Teams und Einzelnen im offenen
-# Team (Demo-Konten).
+# einer Karte, die nach laufendem Spiel aussieht, fünf ausgedachten Teams und Einzelnen ohne Team
+# (Demo-Konten). Regeln wie eine Challenge der Kommune (Vorlage kommune_21), nur Dauer und bebaute
+# Kacheln aus supabase/demo/rules.json.
 #
 #   scripts/demo.sh anlegen [--von CODE | --lage BREITE,LÄNGE] [--ags SCHLÜSSEL]
 #       Legt 31 Demo-Konten an (Admin-API), merkt sich den Treffpunkt (Mittelpunkt der Challenge
-#       mit dem Einladungscode CODE, Standard FDZASM, oder --lage), legt die Challenge für die
+#       mit dem Einladungscode CODE, Standard FDZASM, oder --lage; gibt es die Challenge nicht mehr,
+#       bleibt der Treffpunkt, den demo-leitung schon hat), legt die Challenge für die
 #       Kommune mit dem Gemeindeschlüssel an (Standard Werne, 05978040, über
 #       scripts/stadt-challenge.ts), dazu Teams und Mitgliedschaften (supabase/demo/setup.sql),
 #       und frischt auf.
@@ -203,7 +205,8 @@ refresh() {
 
 show_codes() {
   local id=$1
-  sql "select case when t.is_open then 'Offenes Team, Einladungscode' else t.name end as team,
+  sql "select case when t.is_open then 'Ohne Team, Einladungscode' when t.join_without_code then t.name || ' (offen)'
+                   else t.name end as team,
               case when t.is_open then c.invite_code else t.code end as code,
               (select count(*) from game.team_member m where m.team_id = t.id and m.until is null) as members
        from game.team t join game.challenge c on c.id = t.challenge_id
@@ -256,6 +259,14 @@ case "$cmd" in
       from="from game.challenge c where c.invite_code = '$SOURCE_CODE' and"
       origin="$SOURCE_CODE"
       [[ "$SOURCE_CODE" =~ ^[A-Z0-9-]+$ ]] || { echo "--von braucht einen Einladungscode." >&2; exit 1; }
+      # Die Sonntags-Challenge (FDZASM) ist seit 28.11.2026 gelöscht: Dann bleibt der Treffpunkt,
+      # den demo-leitung schon hat (fehlt nach „löschen“, dann --lage).
+      if [[ -z "$(sql "select 1 as x from game.challenge where invite_code = '$SOURCE_CODE'" | rows x)" ]] \
+         && [[ -n "$(sql "select 1 as x from auth.users where email = '$LEADER_EMAIL' and raw_app_meta_data ? 'meeting_point'" | rows x)" ]]; then
+        point="u.raw_app_meta_data -> 'meeting_point'"
+        from=""
+        origin="dem gespeicherten Treffpunkt von demo-leitung"
+      fi
     fi
     set_point="update auth.users u set raw_app_meta_data = coalesce(u.raw_app_meta_data, '{}'::jsonb)
                  || jsonb_build_object('meeting_point', $point)
@@ -274,7 +285,7 @@ now = datetime.now(timezone.utc).replace(microsecond=0)
 print(json.dumps({
   "name": os.environ["NAME"],
   "ags": os.environ["AGS"],
-  "template": "kurztest",
+  "template": "kommune_21",
   "visibility": "public",
   "overrides": json.load(open("supabase/demo/rules.json")),
   "starts_at": (now - timedelta(days=14)).isoformat(),
