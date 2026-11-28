@@ -1,14 +1,14 @@
 // Ablauf des Telefon-Mockups: Selbstlauf als kleine Regie, Eingaben per Tippen, Ziehen und Pfeiltasten.
-// Alles läuft im Browser mit ausgedachten Daten, nichts geht an den Server.
+// Alles läuft im Browser mit ausgedachten Teams und Punkten, nichts geht an den Server.
 
 import {
-  A, B, COLS, OPEN_TEAM, R, RIVALS, ROWS, S, START_POINTS, W,
+  A, B, CAM, COLS, OPEN_TEAM, R, RIVALS, ROWS, S, START_POINTS, W,
   fillOf, hexAt, hexPoints, resetTiles, tileAt, tiles, valueOf, type Tile,
 } from "./city";
 
 const SPEED = 150;            // Zeitraffer: zehn Minuten in vier Sekunden
 const NEED = 600;             // Mindestzeit der Vorlage „Kommune“, hier nur zum Anzeigen
-const CAM_K = 1.45, DOT_X = 195, DOT_Y = 330;
+const { k: CAM_K, x: DOT_X, y: DOT_Y } = CAM;
 const ROUTE = [A, B];
 const RING = 276.5;
 
@@ -92,7 +92,7 @@ export function startDemo(root: HTMLElement): () => void {
 
   function renderHome() {
     const s = standing(st.points);
-    setText("ad-place", "Platz " + s.rank + " von 5 in Musterstadt · 18 % gesäubert");
+    setText("ad-place", "Platz " + s.rank + " von 5 in Werne · 18 % gesäubert");
     setText("ad-big", fmt(st.points) + " Punkte");
     setText("ad-cap", s.rank === 1 ? "Platz 1 · ihr führt" : "noch " + fmt(s.gap) + " Punkte bis Platz 1 · " + s.first.name);
     $("ad-bar").style.width = (s.rank === 1 ? 100 : (st.points / s.first.p) * 100).toFixed(1) + "%";

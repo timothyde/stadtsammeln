@@ -15,6 +15,8 @@
 .ad-steps button[aria-current="step"] { background: rgba(127, 119, 221, .22); }
 .ad-steps button[aria-current="step"] .ad-num { background: var(--gold); color: #412402; }
 .ad-demo-ctl { display: flex; flex-direction: column; gap: 10px; font-size: 13px; color: #B9B5E8; line-height: 1.45; }
+.ad-credit { font-size: 12px; color: #B9B5E8; line-height: 1.45; }
+.ad-credit a { color: inherit; }
 .ad-play { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 14px; font-weight: 600; color: #FFFFFF; background: transparent; border: 1.5px solid var(--violet-2); border-radius: 999px; padding: 7px 14px 7px 10px; cursor: pointer; min-height: 38px; }
 .ad-play:hover { background: rgba(127, 119, 221, .18); }
 .ad-play svg { width: 18px; height: 18px; }
@@ -60,7 +62,7 @@
 .ad-sec-h { display: flex; justify-content: space-between; align-items: baseline; margin: 22px 2px 10px; }
 .ad-sec-h h3, .ad-sec-t { margin: 0; font-family: var(--text); font-size: 17px; font-weight: 600; }
 .ad-sec-h span { font-size: 12px; color: var(--muted); }
-.ad-minimap { position: relative; height: 230px; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: #EFEDE6; }
+.ad-minimap { position: relative; height: 230px; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: #F2F2EE; }
 .ad-minimap svg { display: block; width: 100%; height: 100%; }
 .ad-legend { display: flex; flex-direction: column; gap: 5px; margin: 8px 2px 0; font-size: 11px; color: var(--muted); }
 .ad-legend div { display: flex; flex-wrap: wrap; gap: 4px 12px; }
@@ -82,7 +84,7 @@
 
 /* Runde */
 .ad-scr-round { background: #141325; color: var(--violet-5); }
-.ad-rmap { position: absolute; left: 0; right: 0; top: 0; height: 600px; overflow: hidden; background: #1E1C33; touch-action: pan-y; cursor: crosshair; }
+.ad-rmap { position: absolute; left: 0; right: 0; top: 0; height: 600px; overflow: hidden; background: #16151F; touch-action: pan-y; cursor: crosshair; }
 .ad-rmap svg { display: block; width: 390px; height: 600px; }
 .ad-rmap:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 .ad-rtop { position: absolute; left: 0; right: 0; top: 0; padding: 54px 20px 14px; background: rgba(20, 19, 37, .9); pointer-events: none; }

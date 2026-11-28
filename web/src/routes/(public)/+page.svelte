@@ -1,6 +1,6 @@
 <script lang="ts">
   // Landingpage für Kommunen, Vereine und Schulen, Ansprache mit „Sie“. Im Kopf läuft die App im Kleinen
-  // (AppDemo) mit einer ausgedachten Musterstadt; die Challenges darunter kommen echt aus der Datenbank.
+  // (AppDemo) mit einer Beispielkarte von Werne; die Challenges darunter kommen echt aus der Datenbank.
   import { page } from "$app/state";
   import AppDemo from "$lib/components/AppDemo.svelte";
   import ChallengeCard from "$lib/components/ChallengeCard.svelte";

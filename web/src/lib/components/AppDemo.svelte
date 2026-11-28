@@ -1,6 +1,6 @@
 <script lang="ts">
   // Telefon mit der App im Kleinen: läuft von selbst und lässt sich mit Finger, Maus und Pfeiltasten bedienen.
-  // Stadt, Teams und Punkte sind ausgedacht (lib/demo/city.ts), nichts davon kommt vom Server oder aus echten Daten.
+  // Die Karte zeigt Werne aus OpenStreetMap (lib/demo/city.ts), Teams und Punkte sind ausgedacht; nichts kommt vom Server.
   import { flushSync, onMount } from "svelte";
   import "$lib/demo/demo.css";
   import { OPEN_TEAM, RIVALS, S, START_POINTS, mapSvg, resetTiles, tiles, valueOf } from "$lib/demo/city";
@@ -33,7 +33,7 @@
 </script>
 
 <figure class="ad-demo" id="ad-demo" aria-labelledby="ad-demo-cap" bind:this={root}>
-  <figcaption id="ad-demo-cap" class="sr-only">Vorschau der App in einer ausgedachten Musterstadt: Eine Runde starten, zehn Minuten in einem Sechseck sammeln, bis es die Teamfarbe trägt, ein Sackfoto machen und die Punkte in der Rangliste sehen. Die Vorschau läuft von selbst und lässt sich mit Tastatur, Maus oder Finger bedienen.</figcaption>
+  <figcaption id="ad-demo-cap" class="sr-only">Vorschau der App am Beispiel der Altstadt von Werne mit ausgedachten Teams und Punkten: Eine Runde starten, zehn Minuten in einem Sechseck sammeln, bis es die Teamfarbe trägt, ein Sackfoto machen und die Punkte in der Rangliste sehen. Die Vorschau läuft von selbst und lässt sich mit Tastatur, Maus oder Finger bedienen.</figcaption>
   <div class="ad-phone">
     <div class="ad-screen-box">
       <div class="ad-screen" id="ad-screen">
@@ -50,10 +50,10 @@
         <section class="ad-scr ad-scr-home on" data-scene="home" aria-label="Startbildschirm">
           <div class="ad-home-body">
             <div class="ad-hcard">
-              <div class="ad-hc-top"><span>Mitmach-Challenge Musterstadt · noch 12 Tage</span>
+              <div class="ad-hc-top"><span>Beispiel-Challenge Werne · noch 12 Tage</span>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/></svg></div>
               <div class="ad-hc-team"><span class="ad-hx" style="width:20px;height:23px;background:#AFA9EC"></span>Zangenbande<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#CECBF6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></div>
-              <div class="ad-hc-place" id="ad-place">Platz 2 von 5 in Musterstadt · 18 % gesäubert</div>
+              <div class="ad-hc-place" id="ad-place">Platz 2 von 5 in Werne · 18 % gesäubert</div>
               <div class="ad-hc-big" id="ad-big">1.240 Punkte</div>
               <div class="ad-hc-cap" id="ad-cap">noch 28 Punkte bis Platz 1 · Grüne Füchse</div>
               <div class="ad-hc-bar"><span id="ad-bar" style="width:97.8%"></span></div>
@@ -162,7 +162,7 @@
         <!-- Ranglisten -->
         <section class="ad-scr ad-scr-rank" data-scene="ranking" aria-label="Ranglisten" inert>
           <h4>Ranglisten</h4>
-          <div class="ad-rk-sub">Mitmach-Challenge Musterstadt · Tag 9 von 21</div>
+          <div class="ad-rk-sub">Beispiel-Challenge Werne · Tag 9 von 21</div>
           <div class="ad-seg" aria-hidden="true"><span>Teams</span><span>Personen</span></div>
           <div class="ad-rk-list"><div class="ad-rk-rows" role="list">
             {#each rows as r, i (r.name)}
@@ -195,6 +195,7 @@
       <button class="ad-play" id="ad-play" type="button"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path id="ad-play-icon" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg><span id="ad-play-t">Pause</span></button>
       <p>Probieren Sie es aus: Sechseck antippen, Punkt ziehen oder Pfeiltasten. Im Zeitraffer, zehn Minuten dauern hier vier Sekunden.</p>
     </div>
+    <p class="ad-credit">Karte: Altstadt von Werne, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>. Teams und Punkte sind ausgedacht.</p>
   </div>
   <p class="sr-only" aria-live="polite" id="ad-say"></p>
 </figure>
