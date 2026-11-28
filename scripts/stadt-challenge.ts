@@ -19,8 +19,8 @@
 // admin_create_challenge) und SUPABASE_SERVICE_ROLE_KEY (Umrisse in den Speicher).
 // Ausgabe wie create_challenge, ohne Koordinaten: {id, invite_code, tiles, playable, named, ...}.
 
-import { HexGrid, type LatLon } from "../supabase/functions/_shared/grid.ts";
-import { buildTiles, distance, fetchOverpass, type OsmElement, overpassQuery, tilesGeoJson } from "../supabase/functions/_shared/osm.ts";
+import { areaGeoJson, areaTiles, fetchZone, findCenter, reach as areaReach } from "../supabase/functions/_shared/area.ts";
+import { tilesGeoJson } from "../supabase/functions/_shared/osm.ts";
 
 type Body = {
   name?: string;
@@ -63,97 +63,27 @@ const tplRes = await fetch(`${url}/rest/v1/rule_templates?key=eq.${encodeURIComp
 const tpl = (await tplRes.json()) as { key: string; rules: Record<string, unknown> }[];
 if (!tplRes.ok || !Array.isArray(tpl) || tpl.length !== 1) fail("Unbekannte Vorlage.");
 const rules = { ...tpl[0].rules, ...(body.overrides ?? {}) };
-const mode = rules.tiles === "built" ? "built" : "all";
 const osmDate = typeof rules.osm_date === "string" ? rules.osm_date : null;
 const edge = Number(rules.tile_edge_m);
 if (!Number.isFinite(edge) || edge < 30 || edge > 300) fail("Die Kantenlänge der Kacheln braucht 30 bis 300 m.");
-const date = osmDate ? `[date:"${osmDate}T00:00:00Z"]` : "";
 
-// Stadtgrenze: Relation mit dem Gemeindeschlüssel, Außen- und Innenringe aus den Wegen.
-const boundary = await fetchOverpass(
-  `[out:json][timeout:90]${date};
-relation["boundary"="administrative"]["de:amtlicher_gemeindeschluessel"="${ags}"];
-out geom;`,
-  120000,
-);
-if (boundary.length !== 1) fail(`Grenze zu ${ags}: ${boundary.length} Relationen statt einer.`);
-const relation = boundary[0];
-const city = relation.tags?.name ?? ags;
-
-type Ring = LatLon[];
-const same = (a: LatLon, b: LatLon) => Math.abs(a.lat - b.lat) < 1e-9 && Math.abs(a.lon - b.lon) < 1e-9;
-function rings(role: string): Ring[] {
-  const parts = (relation.members ?? [])
-    .filter((m) => m.type === "way" && m.role === role && m.geometry && m.geometry.length > 1)
-    .map((m) => m.geometry!.map((p) => ({ lat: p.lat, lon: p.lon })));
-  const out: Ring[] = [];
-  while (parts.length) {
-    let ring = parts.shift()!;
-    while (!same(ring[0], ring[ring.length - 1])) {
-      const end = ring[ring.length - 1];
-      const i = parts.findIndex((g) => same(g[0], end) || same(g[g.length - 1], end));
-      if (i < 0) fail(`Grenze von ${city} ist nicht geschlossen.`);
-      const g = parts.splice(i, 1)[0];
-      ring = ring.concat(same(g[0], end) ? g.slice(1) : g.reverse().slice(1));
-    }
-    out.push(ring);
-  }
-  return out;
+// Stadtgrenze und Mittelpunkt wie im Anlege-Job der Web-App (supabase/functions/_shared/area.ts).
+let zone;
+try {
+  zone = await fetchZone({ kind: "municipality", ags, name: "" }, osmDate);
+} catch (e) {
+  fail((e as Error).message);
 }
-const outer = rings("outer");
-const inner = rings("inner");
-if (!outer.length) fail(`Grenze von ${city} hat keine Außenringe.`);
+const city = zone.name;
+const { center, place } = await findCenter(zone.area, city, osmDate);
+const reach = areaReach(center, zone.area);
 
-function inRing(p: LatLon, ring: Ring): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i], b = ring[j];
-    if ((a.lat > p.lat) !== (b.lat > p.lat) && p.lon < ((b.lon - a.lon) * (p.lat - a.lat)) / (b.lat - a.lat) + a.lon) {
-      inside = !inside;
-    }
-  }
-  return inside;
-}
-const inArea = (p: LatLon) => outer.some((r) => inRing(p, r)) && !inner.some((r) => inRing(p, r));
-
-const all = outer.flat();
-const box: [number, number, number, number] = [
-  Math.min(...all.map((p) => p.lat)),
-  Math.min(...all.map((p) => p.lon)),
-  Math.max(...all.map((p) => p.lat)),
-  Math.max(...all.map((p) => p.lon)),
-];
-const pad = 0.002; // gut 150 m, damit Straßen und Flächen am Rand vollständig sind
-const bb: [number, number, number, number] = [box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad];
-
-// Mittelpunkt: der Ort mit dem Namen der Kommune, sonst die Mitte der Grenze.
-const places = await fetchOverpass(
-  `[out:json][timeout:60]${date};
-node["place"~"^(city|town|village)$"]["name"="${city.replace(/"/g, '\\"')}"](${bb.map((x) => x.toFixed(6)).join(",")});
-out;`,
-  90000,
-);
-const mid = { lat: (box[0] + box[2]) / 2, lon: (box[1] + box[3]) / 2 };
-const place = places.filter((e) => e.lat !== undefined && inArea({ lat: e.lat!, lon: e.lon! }))
-  .sort((a, b) => distance(mid, { lat: a.lat!, lon: a.lon! }) - distance(mid, { lat: b.lat!, lon: b.lon! }))[0];
-const center: LatLon = place ? { lat: place.lat!, lon: place.lon! } : mid;
-const reach = Math.max(...all.map((p) => distance(center, p)));
-
-// Kacheln: Raster um den Mittelpunkt, nur mit Mittelpunkt in der Stadtgrenze.
-const grid = new HexGrid(center, edge);
-console.error(`${city}: Grenze mit ${all.length} Punkten, bis ${(reach / 1000).toFixed(1)} km vom Mittelpunkt (${place ? "Ort" : "Mitte der Grenze"}). Frage OpenStreetMap …`);
-const query = overpassQuery(bb, osmDate, mode === "built").replace("[timeout:25]", "[timeout:240]");
-const elements: OsmElement[] = await fetchOverpass(query, 300000);
-console.error(`${elements.length} Elemente aus OpenStreetMap, rechne Kacheln …`);
-const tiles = buildTiles(center, reach + edge, elements, mode, grid, inArea);
+console.error(`${city}: Grenze bis ${(reach / 1000).toFixed(1)} km vom Mittelpunkt (${place ? "Ort" : "Mitte der Grenze"}). Frage OpenStreetMap …`);
+const { tiles, grid, elements } = await areaTiles(zone.area, center, rules);
+console.error(`${elements} Elemente aus OpenStreetMap, Kacheln gerechnet.`);
 const playable = tiles.filter((t) => t.playable);
 if (!playable.length) fail("Keine spielbaren Kacheln im Gebiet.");
-
-// GeoJSON für die Fläche der Challenge, [lon, lat].
-const toGeo = (r: Ring) => r.map((p) => [p.lon, p.lat]);
-const area = outer.length === 1
-  ? { type: "Polygon", coordinates: [toGeo(outer[0]), ...inner.map(toGeo)] }
-  : { type: "MultiPolygon", coordinates: outer.map((o) => [toGeo(o), ...inner.filter((i) => inRing(i[0], o)).map(toGeo)]) };
+const area = areaGeoJson(zone.area);
 
 console.error(`${tiles.length} Kacheln, ${playable.length} spielbar.`);
 if (probe) {

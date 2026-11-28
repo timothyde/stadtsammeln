@@ -524,8 +524,9 @@ as $$
   where c.id = p_challenge
 $$;
 
--- Kacheln einer Challenge im öffentlichen Stand. Eine Definition für die Sicht map_public, die
--- Challenge-Seiten der Web-App und die Ansicht der Veranstalter. Prüft keine Rechte, das tun die Aufrufer.
+-- Kacheln einer Challenge im öffentlichen Stand für die Challenge-Seiten der Web-App und die Ansicht
+-- der Veranstalter, gerechnet wie die Sicht map_public der App (bei Änderungen beide anpassen).
+-- Prüft keine Rechte, das tun die Aufrufer.
 create or replace function game.public_tile_states(p_challenge uuid)
 returns table (
   challenge_id uuid, tile_key text, name text, factor numeric(3, 1), lat double precision, lon double precision,

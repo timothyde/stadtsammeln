@@ -136,7 +136,7 @@ end
 $$;
 
 -- Vorschau: p_preview {tiles, playable, named, reach_m, osm, osm_date, tile_edge_m}, p_tiles die
--- Kacheln wie für game.insert_challenge. Beendet die Arbeit.
+-- Kacheln wie für game.insert_challenge (leer, wenn das Gebiet zu groß ist). Beendet die Arbeit.
 create or replace function public.job_set_preview(p_request uuid, p_version timestamptz, p_preview jsonb, p_tiles jsonb)
 returns jsonb
 language plpgsql
@@ -158,10 +158,12 @@ begin
     raise exception 'Vorschau ungültig.' using errcode = '22023', hint = 'preview_invalid';
   end if;
   update game.challenge_request
-  set preview = p_preview || jsonb_build_object('computed_at', now(),
-                                                'tiles', jsonb_array_length(p_tiles),
-                                                'playable', (select count(*) from jsonb_array_elements(p_tiles) x
-                                                             where coalesce((x ->> 'playable')::boolean, true))),
+  -- Bei zu großen Gebieten schickt der Job nur die Zahlen (tiles, playable) und keine Kacheln.
+  set preview = p_preview || case when jsonb_array_length(p_tiles) = 0 then jsonb_build_object('computed_at', now())
+                                  else jsonb_build_object('computed_at', now(),
+                                                          'tiles', jsonb_array_length(p_tiles),
+                                                          'playable', (select count(*) from jsonb_array_elements(p_tiles) x
+                                                                       where coalesce((x ->> 'playable')::boolean, true))) end,
       preview_tiles = p_tiles,
       job_task = null, job_locked_until = null, job_attempts = 0, job_error = null
   where id = r.id;
