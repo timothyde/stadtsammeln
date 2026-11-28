@@ -2,7 +2,7 @@
 
 Arbeitstitel für die Mitmach-Challenge, entstanden auf dem AI for Good Retreat (27.–29.11.2026): wie das Stadtradeln, nur fürs Müllsammeln. Teams sammeln in Sechseck-Kacheln Punkte, wer dorthin geht, wo lange niemand war, bekommt mehr, und Kommunen vergleichen, wie viel ihres bebauten Gebiets gesäubert ist. Kostenlos und Open Source unter AGPL, zuerst als native iOS-App mit Supabase, danach Android.
 
-**Stand:** 28.11.2026, Kurztest gebaut, Web-App gebaut und an die Cloud angebunden (läuft noch auf keinem Server), Teams offen oder nur mit Code
+**Stand:** 28.11.2026, erste Version gebaut, Ziel ist jetzt eine Produktivversion statt eines Kurztests: Die Retreat-Challenge spielt mit den Regeln einer Kommune, die Sonntags-Challenge ist gelöscht. Web-App gebaut und an die Cloud angebunden (läuft noch auf keinem Server), Teams offen oder nur mit Code
 
 ## Inhalt
 
@@ -17,7 +17,7 @@ Arbeitstitel für die Mitmach-Challenge, entstanden auf dem AI for Good Retreat 
 | `ios/` | SwiftUI-App (XcodeGen-Projekt `project.yml`, erzeugtes `Stadtsammeln.xcodeproj`) |
 | `scripts/` | `ios-config.sh` (Verbindung für die App), `admin-setzen.sh` (Admin-Rolle), `demo.sh` (Demo-Challenge anlegen, auffrischen, prüfen, löschen), `stadt-challenge.ts` (Challenge für eine ganze Kommune, Stadtgrenze aus OpenStreetMap) |
 
-Wie gebaut wird und was für den Kurztest steht: [technisches Konzept](unterlagen/technik.md), Abschnitt „Gebaut für den Kurztest“.
+Wie gebaut wird, was steht und was bis zur ersten öffentlichen Challenge fehlt: [technisches Konzept](unterlagen/technik.md), Abschnitte „Gebaut für die erste Version“ und „Fahrplan“.
 
 **Vor dem Veröffentlichen prüfen,** ob `unterlagen/` mit ins öffentliche Repository soll. Konzept und Protokoll sind Arbeitsstände und nennen Timothy mit Namen.
 
@@ -39,14 +39,14 @@ Für jedes iPhone (auch die der anderen):
 
 ## Demo-Challenge
 
-„AI For Good Retreat Challenge“ (bis 28.11.2026 „Demo Werne“) ist eine öffentliche Challenge über ganz Werne (Stadtgrenze, nur bebaute Kacheln), die der Erststart per Standort und unter „Werne“ findet, mit fünf ausgedachten Teams und zwei Wochen Spiel, damit die Karte nach der Verteilung nicht leer ist, dazu drei leere Teams für echte Teilnehmende (Türkise Tüten, Kippenjäger, Pfandpiraten). Die drei leeren Teams, Zangenbande und Sack & Pack sind offen: Neue stehen in der Teamliste der App und treten ohne Code bei. Die übrigen drei Teams nehmen nur mit Code auf. Zwei Reviere liegen am Treffpunkt, dem Landhaus. Beitreten mit dem Einladungscode, direkt in ein Team mit dessen Teamcode:
+„AI For Good Retreat Challenge“ (bis 28.11.2026 „Demo Werne“) ist eine öffentliche Challenge über ganz Werne (Stadtgrenze, nur bebaute Kacheln), die der Erststart per Standort und unter „Werne“ findet, mit fünf ausgedachten Teams und zwei Wochen Spiel, damit die Karte nach der Verteilung nicht leer ist, dazu drei leere Teams für echte Teilnehmende (Türkise Tüten, Kippenjäger, Pfandpiraten). Seit 28.11.2026 abends gelten die Regeln einer Kommune: 10 Minuten je Kachel, fremde Wertungen erst nach Rundenende und frühestens nach 30 Minuten, Farbe und Name nur bei Teams ab fünf Mitgliedern, simulierte Standorte zählen nicht. Die drei leeren Teams, Grüne Füchse und Krümelkommando sind offen: Sie stehen in der Teamliste der App, und man tritt ohne Code bei. Zangenbande, Sack & Pack und Lippe-Libellen nehmen nur mit Code auf. Zwei Reviere liegen am Treffpunkt, dem Landhaus. Beitreten mit dem Einladungscode, direkt in ein Team mit dessen Teamcode:
 
 ```
 scripts/demo.sh codes          # Einladungscode und Teamcodes
 scripts/demo.sh auffrischen    # direkt vor dem Spielen: zwei Wochen bis jetzt neu nachspielen
 scripts/demo.sh prüfen         # Sichten wie die App lesen und Regeln nachrechnen
 scripts/demo.sh löschen        # Challenge und alle Demo-Konten entfernen
-scripts/demo.sh anlegen        # neu anlegen (Deno), Treffpunkt aus der Sonntags-Challenge oder --lage BREITE,LÄNGE
+scripts/demo.sh anlegen        # neu anlegen (Deno), Treffpunkt von demo-leitung oder --lage BREITE,LÄNGE
 ```
 
 Auffrischen löscht auch Runden echter Konten in der Demo-Challenge, Teams und Mitgliedschaften bleiben. Einzelheiten im [technischen Konzept](unterlagen/technik.md#demo-challenge).
