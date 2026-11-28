@@ -20,3 +20,7 @@ ios/Config/Secrets.xcconfig
 
 # Hosting: Grundkarte (mehrere GB), liegt nur auf dem Server
 hosting/karte/
+
+# OSM: aufbereitete Tabellen für ganz Deutschland (zusammen gut 250 MB), liegen nur lokal und auf
+# dem Server; osm/daten/stand sagt, welcher Auszug es ist (osm/README.md)
+osm/daten/*.tsv.gz

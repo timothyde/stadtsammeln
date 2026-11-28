@@ -1,5 +1,5 @@
 stand=2026-11-27
-region=nordrhein-westfalen
-quelle=Geofabrik germany-latest.osm.pbf vom 27.11.2026, NRW mit 3 km Rand ausgeschnitten
-kacheln=1827399
-grenzen=3953
+region=germany
+quelle=Geofabrik germany-latest.osm.pbf vom 27.11.2026
+kacheln=14556567
+grenzen=41101
