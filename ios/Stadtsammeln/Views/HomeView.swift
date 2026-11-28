@@ -671,8 +671,9 @@ struct Move {
   ///
   /// Ohne Standort im Gebiet (`near` nil) die wertvollste Kachel der Challenge und die umkämpfte mit dem
   /// kleinsten Rückstand. Mit Standort zählt der Weg mit: Kacheln nach Punkten je Minute Aufwand, also
-  /// `value_now` geteilt durch Fußweg plus Mindestzeit (`min_tile_seconds`); umkämpfte nach Fußweg plus
-  /// Rückstand in Teamminuten. Die App sortiert nur, Werte und Mindestzeit kommen vom Server.
+  /// dem Wert für einen selbst (`map_for_me`, wie auf der Karte) geteilt durch Fußweg plus Mindestzeit
+  /// (`min_tile_seconds`); umkämpfte nach Fußweg plus Rückstand in Teamminuten. Die App sortiert nur, Werte
+  /// und Mindestzeit kommen vom Server.
   @MainActor
   static func pick(_ app: AppModel, near me: CLLocation?) -> [Move] {
     var out: [Move] = []
@@ -693,11 +694,12 @@ struct Move {
     } else {
       // Stabil sortiert: Bei gleichem Wert je Minute bleibt die Reihenfolge von rankedTiles.
       ranked = app.rankedTiles.enumerated()
-        .map { (row: $0.element, score: Double($0.element.valueNow ?? 0) / (walk($0.element) + stay), index: $0.offset) }
+        .map { (row: $0.element, score: Double(app.pointsNow($0.element.tileKey) ?? 0) / (walk($0.element) + stay),
+                index: $0.offset) }
         .sorted { ($0.score, $1.index) > ($1.score, $0.index) }
         .map(\.row)
     }
-    if let best = ranked.first, let value = best.valueNow {
+    if let best = ranked.first, let value = app.pointsNow(best.tileKey) {
       let since = best.lastScoredAt.map { Format.ago($0).replacingOccurrences(of: "vor ", with: "seit ") + " niemand da" }
         ?? "noch nie gesammelt"
       out.append(Move(key: best.tileKey, title: best.name, sub: [distance(best), since].compactMap { $0 }.joined(separator: " · "),
@@ -721,7 +723,7 @@ struct Move {
                       right: "Zurückholen", rightColor: Palette.team, rightSize: 14, look: app.look(t.tileKey)))
     }
     if out.count < 2, ranked.count > 1, let second = ranked.dropFirst().first(where: { $0.tileKey != out.last?.key }),
-       let value = second.valueNow {
+       let value = app.pointsNow(second.tileKey) {
       let paleSoon = second.openAt.flatMap { at -> String? in
         second.state == "open" ? nil : "verblasst " + Format.left(until: at).replacingOccurrences(of: "noch ", with: "in ")
       }
@@ -818,7 +820,8 @@ struct PendingRoundBanner: View {
   }
 }
 
-/// Kachelblatt wie im Prototyp: Sechseck, Name, Zustand, drei Werte, Erklärung, Runde starten.
+/// Kachelblatt wie im Prototyp: Sechseck, Name, Zustand, zwei Werte (der zweite „Für dich“ mit Rechnung), Erklärung,
+/// Runde starten. Bis 28.11.2026 abends stand dazwischen „Topf“, das ließ sich ohne den Grundwert nicht nachrechnen.
 struct TileSheet: View {
   @Environment(AppModel.self) private var app
   let tileKey: String
@@ -830,7 +833,6 @@ struct TileSheet: View {
 
   var body: some View {
     let pub = app.mapPublic[tileKey]
-    let tm = app.mapTeam[tileKey]
     let look = app.look(tileKey)
     let info = TileText(app: app, key: tileKey)
     ScrollView {
@@ -850,9 +852,9 @@ struct TileSheet: View {
         }
         HStack(spacing: 8) {
           fact(info.firstLabel, info.firstValue)
-          fact("Topf", potText(pub))
-          fact("Für dich", "+\(tm?.valueNow ?? pub?.valueNow ?? 0)", coin: true)
+          fact("Für dich", forMe.text, coin: forMe.coin, parts: forMe.parts)
         }
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.top, 16)
         Text(info.text).bodyText(14, color: Palette.body2).padding(.top, 14)
         if let td = app.today[tileKey] {
@@ -891,19 +893,41 @@ struct TileSheet: View {
     .presentationDetents([.height(height + 12)])
   }
 
-  private func potText(_ pub: MapPublicRow?) -> String {
-    let pot = Format.number(pub?.pot ?? 0, digits: 0)
-    if let f = pub?.factor, f > 1 { return "\(pot) × \(Format.number(f))" }
-    return pot
+  /// „Für dich“ wie auf der Karte, fertig vom Server (`map_for_me`), darunter benannt, woraus die Zahl besteht,
+  /// mit denselben Wörtern wie die Abrechnung nach der Runde: „5 Grundwert“ und „12 Topf“, mit Lagefaktor
+  /// „44 Topf (22 × 2, belebt)“. Grundwert und Topfpunkte kommen vom Server und ergeben zusammen genau den Wert.
+  /// Den Topf in der Klammer zeigt die App als Topfpunkte geteilt durch den Faktor mit höchstens einer
+  /// Nachkommastelle, damit die Rechnung aufgeht (bei Faktor 1,5 bis auf die Rundung der Wertung); der echte
+  /// Topf mit zwei Nachkommastellen ergäbe bei gerundeter Anzeige oft einen Punkt Unterschied. Haken ohne
+  /// Rechnung, wenn heute schon gewertet, „–“ außerhalb laufender Challenges. Bis 28.11.2026 abends stand dort
+  /// nur „5 + 12“, das sagte nicht, woher die Zahlen kommen.
+  private var forMe: (text: String, coin: Bool, parts: [String]) {
+    guard let v = app.pointsNow(tileKey) else { return ("–", false, []) }
+    if app.scoredToday(tileKey) { return ("✓", false, []) }
+    guard let row = app.mapForMe[tileKey], let base = row.basePoints, let pot = row.potPointsForMe else {
+      return ("+\(v)", true, [])
+    }
+    let f = row.factor ?? 1
+    var potLine = "\(pot) Topf"
+    if f > 1 {
+      // Geschützte Leerzeichen: Wird es eng, rutscht die Klammer als Ganzes in die nächste Zeile, statt nach „×“
+      // umzubrechen.
+      let place = TileText.place(f).map { ",\u{00A0}" + $0 } ?? ""
+      potLine += " (\(Format.number(Double(pot) / f, digits: 1))\u{00A0}×\u{00A0}\(Format.number(f))\(place))"
+    }
+    return ("+\(v)", true, ["\(base) Grundwert", potLine])
   }
 
-  private func fact(_ label: String, _ value: String, coin: Bool = false) -> some View {
+  private func fact(_ label: String, _ value: String, coin: Bool = false, parts: [String] = []) -> some View {
     VStack(alignment: .leading, spacing: 3) {
       Text(label).font(.system(size: 11)).foregroundStyle(Palette.muted)
       (coin ? Text.points(value, size: 14) : Text(value))
         .font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+      ForEach(parts, id: \.self) { line in
+        Text(line).font(.system(size: 12)).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+      }
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .padding(10)
     .background(Palette.soft, in: RoundedRectangle(cornerRadius: 12))
   }
@@ -971,7 +995,13 @@ struct TileText {
       firstValue = pub?.lastScoredAt.map { Format.ago($0, from: now) } ?? "noch nie"
       text = "Je länger niemand hier war, desto mehr bringt sie."
     }
-    if let f = pub?.factor, f > 1 { chip += f >= 2 ? " · belebt" : " · gemischt" }
+    if let place = Self.place(pub?.factor) { chip += " · " + place }
+  }
+
+  /// Name der Lage zum Lagefaktor, wie im Zustand des Kachelblatts und in der Rechnung unter „Für dich“.
+  static func place(_ factor: Double?) -> String? {
+    guard let f = factor, f > 1 else { return nil }
+    return f >= 2 ? "belebt" : "gemischt"
   }
 }
 

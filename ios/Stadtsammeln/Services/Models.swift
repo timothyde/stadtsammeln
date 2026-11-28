@@ -179,6 +179,25 @@ struct TodayRow: Decodable, Equatable {
   let scored: Bool?
 }
 
+/// Was man in einer Kachel jetzt bekäme, fertig vom Server (`map_for_me`): 0 mit `scoredToday`, wenn man sie
+/// heute schon gewertet hat. Sonst gilt `basePoints + potPointsForMe = valueForMe`, Topfpunkte wie in der
+/// Wertung gerundet (Topf × `factor`). Nur in laufenden Challenges.
+struct MapForMeRow: Decodable, Equatable {
+  let tileKey: String
+  let scoredToday: Bool?
+  let valueForMe: Int?
+  let basePoints: Int?
+  let potPointsForMe: Int?
+  let factor: Double?
+}
+
+/// Tag der Challenge (`challenge_day`): `secondsLeft` bis zur Tagesgrenze, gezählt ab der Abfrage.
+struct ChallengeDay: Decodable, Equatable {
+  let challengeId: UUID
+  let day: String?
+  let secondsLeft: Int?
+}
+
 struct RoundInfo: Decodable, Equatable, Identifiable {
   let id: UUID
   let challengeId: UUID
