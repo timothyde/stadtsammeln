@@ -1,4 +1,4 @@
-# Ein Server mit Caddy, Web-App, Anlege-Job und Supabase (unterlagen/umzug-hetzner.md).
+# Ein Server mit Caddy, Web-App, Anlege-Job und Supabase (unterlagen/intern/umzug-hetzner.md).
 # Supabase nach dem offiziellen Compose (supabase/supabase, docker/, Stand 28.11.2026), gekürzt:
 # ohne Analytics, Vector, Imgproxy, Supavisor und Test-Mailserver; Studio und Meta nur mit dem
 # Profil „studio“, erreichbar nur über einen SSH-Tunnel. Versionen stehen fest, Updates siehe README.
@@ -161,7 +161,7 @@ services:
       GOTRUE_JWT_SECRET: ${JWT_SECRET}
       GOTRUE_JWT_ISSUER: https://${API_DOMAIN}/auth/v1
 
-      # Anmeldung wie in der Cloud (unterlagen/umzug-hetzner.md, „Auth und Mail“).
+      # Anmeldung wie in der Cloud (unterlagen/intern/umzug-hetzner.md, „Auth und Mail“).
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
       GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "true"
       GOTRUE_EXTERNAL_PHONE_ENABLED: "false"

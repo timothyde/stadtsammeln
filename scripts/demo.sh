@@ -29,7 +29,7 @@
 #   scripts/demo.sh --cloud <befehl> …
 #       Dasselbe gegen das alte Projekt in der Supabase Cloud (bis 28.11.2026 der Betrieb).
 #
-# Ohne Schalter gilt Supabase auf dem Hetzner-Server (unterlagen/umzug-hetzner.md): SQL per ssh
+# Ohne Schalter gilt Supabase auf dem Hetzner-Server (unterlagen/intern/umzug-hetzner.md): SQL per ssh
 # und psql im Container stadtsammeln-db-1, Schlüssel aus /opt/stadtsammeln/hosting/.env, API unter
 # https://api.stadtsammeln.timothy.de.
 #

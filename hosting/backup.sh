@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Nächtliche Sicherung auf dem Server (unterlagen/umzug-hetzner.md, „Backups“): Datenbank als
+# Nächtliche Sicherung auf dem Server (unterlagen/intern/umzug-hetzner.md, „Backups“): Datenbank als
 # pg_dump im Format custom, ohne die Zeilen in osm.* (kommen aus den Deutschland-Tabellen wieder),
 # ohne das Protokoll von pg_cron und von Auth und ohne flüchtige Realtime-Nachrichten, dazu der
 # Speicherordner (Sackfotos, Umrisse). Aufbewahrung 7 Tage, nur für root lesbar. Gestartet vom

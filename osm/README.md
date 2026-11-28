@@ -1,6 +1,6 @@
 # Daten aus OpenStreetMap
 
-**Stand:** 28.11.2026, in `main`. Ganz Deutschland (Auszug vom 27.11.2026) liegt auf dem Hetzner-Server, eingespielt in 328 s, Datenbank dort 1,54 GB; `supabase/checks/osm.sql` 28 von 28. Die fertigen Tabellen sind seit 28.11.2026 nicht mehr im Repository, nur `osm/daten/stand` (entschieden, `unterlagen/umzug-hetzner.md`). Vorher lag nur Nordrhein-Westfalen in der Supabase Cloud (221 MB, passte in Free), siehe „Bis 28.11.2026 in der Cloud“.
+**Stand:** 28.11.2026, in `main`. Ganz Deutschland (Auszug vom 27.11.2026) liegt auf dem Hetzner-Server, eingespielt in 328 s, Datenbank dort 1,54 GB; `supabase/checks/osm.sql` 28 von 28. Die fertigen Tabellen sind seit 28.11.2026 nicht mehr im Repository, nur `osm/daten/stand` (entschieden, `unterlagen/intern/umzug-hetzner.md`). Vorher lag nur Nordrhein-Westfalen in der Supabase Cloud (221 MB, passte in Free), siehe „Bis 28.11.2026 in der Cloud“.
 
 Seit 28.11.2026 fragt Stadtsammeln keinen fremden Dienst mehr nach Daten aus OpenStreetMap (vorher Overpass). Einmal im Monat bereitet ein Skript am Mac den Auszug für ganz Deutschland von Geofabrik auf, legt die fertigen Tabellen gepackt in `osm/daten/` ab (nicht im Repository, nur `stand`) und spielt sie auf dem Server in Postgres ein. Gespeichert werden keine Rohdaten von OpenStreetMap, nur drei Dinge:
 
