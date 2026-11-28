@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Baut die iOS-App gegen die Cloud und lädt sie zu TestFlight hoch, wie die Factory:
+# Baut die iOS-App gegen Supabase auf dem Hetzner-Server und lädt sie zu TestFlight hoch, wie die Factory:
 # xcodebuild archive und -exportArchive mit Ziel „upload“, signiert über den
 # API-Schlüssel von App Store Connect.
 #
@@ -21,11 +21,11 @@ probe=0
 work="$PWD/.build-ios/testflight"
 asc() { python3 -I scripts/asc.py "$@"; }
 
-# 1. Verbindung: nur die Cloud über https, nie lokal.
+# 1. Verbindung: nur der Server über https, nie lokal.
 [[ -f ios/Config/Secrets.xcconfig ]] || scripts/ios-config.sh
 grep -q '^SUPABASE_SCHEME = https$' ios/Config/Secrets.xcconfig \
-  && grep -q '^SUPABASE_HOST = [a-z0-9]*\.supabase\.co$' ios/Config/Secrets.xcconfig \
-  || { echo "Secrets.xcconfig zeigt nicht auf die Cloud: scripts/ios-config.sh ausführen." >&2; exit 1; }
+  && grep -q '^SUPABASE_HOST = api\.stadtsammeln\.timothy\.de$' ios/Config/Secrets.xcconfig \
+  || { echo "Secrets.xcconfig zeigt nicht auf den Server: scripts/ios-config.sh ausführen." >&2; exit 1; }
 
 # 2. App-Eintrag und Build-Nummer aus App Store Connect.
 app_id=$(asc app "$bundle")
@@ -51,7 +51,7 @@ xcodebuild -project ios/Stadtsammeln.xcodeproj -scheme Stadtsammeln -configurati
   archive DEVELOPMENT_TEAM="$team" MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build" \
   -allowProvisioningUpdates "${auth[@]}" -quiet 2>&1 | mask
 
-# 4. Archiv prüfen: Bundle-ID, Version, Build, Cloud-Adresse, keine ATS-Ausnahmen, Manifest.
+# 4. Archiv prüfen: Bundle-ID, Version, Build, Server-Adresse, keine ATS-Ausnahmen, Manifest.
 app="$work/Stadtsammeln.xcarchive/Products/Applications/Stadtsammeln.app"
 python3 -I - "$app" "$bundle" "$version" "$build" <<'PY'
 import plistlib, sys, os, re
@@ -64,8 +64,8 @@ expect("CFBundleIdentifier", bundle)
 expect("CFBundleShortVersionString", version)
 expect("CFBundleVersion", build)
 expect("ITSAppUsesNonExemptEncryption", False)
-if not re.fullmatch(r"https://[a-z0-9]+\.supabase\.co", info.get("SupabaseURL", "")):
-    problems.append("SupabaseURL zeigt nicht auf die Cloud")
+if info.get("SupabaseURL", "") != "https://api.stadtsammeln.timothy.de":
+    problems.append("SupabaseURL zeigt nicht auf den Server")
 if not info.get("SupabaseAnonKey"): problems.append("SupabaseAnonKey fehlt")
 if "NSAppTransportSecurity" in info: problems.append("NSAppTransportSecurity hat Ausnahmen")
 for key in ("NSLocationWhenInUseUsageDescription", "NSCameraUsageDescription"):

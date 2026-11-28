@@ -2,19 +2,26 @@
 # Schreibt ios/Config/Secrets.xcconfig mit Adresse und anon-Schlüssel von Supabase.
 # Der Schlüssel wird nicht ausgegeben; die Datei ist in .gitignore.
 #
-#   scripts/ios-config.sh          Cloud (Projekt aus supabase/.temp/project-ref)
+#   scripts/ios-config.sh          Supabase auf dem Hetzner-Server (api.stadtsammeln.timothy.de)
 #   scripts/ios-config.sh lokal    lokales Supabase (supabase start), für den Simulator
+#   scripts/ios-config.sh cloud    altes Projekt in der Supabase Cloud (supabase/.temp/project-ref)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=ios/Config/Secrets.xcconfig
-mode="${1:-cloud}"
+mode="${1:-hetzner}"
 
-if [[ "$mode" == "lokal" ]]; then
+if [[ "$mode" == "hetzner" ]]; then
+  # Der anon-Schlüssel steht in der .env auf dem Server (hosting/schluessel.sh).
+  key=$(ssh stadtsammeln "sed -n 's/^ANON_KEY=//p' /opt/stadtsammeln/hosting/.env")
+  [[ -n "$key" ]] || { echo "Schlüssel auf dem Server nicht gefunden." >&2; exit 1; }
+  scheme=https
+  host=api.stadtsammeln.timothy.de
+elif [[ "$mode" == "lokal" ]]; then
   key=$(supabase status -o env 2>/dev/null | sed -n 's/^ANON_KEY="\(.*\)"$/\1/p')
   [[ -n "$key" ]] || { echo "Lokales Supabase läuft nicht (supabase start)." >&2; exit 1; }
   scheme=http
   host=127.0.0.1:54321
-else
+elif [[ "$mode" == "cloud" ]]; then
   # In einem Worktree liegen supabase.key und der Projekt-Link nur im Hauptcheckout.
   main=$(cd "$(git rev-parse --git-common-dir)/.." && pwd)
   keyfile=supabase.key; [[ -f $keyfile ]] || keyfile="$main/supabase.key"
@@ -26,6 +33,9 @@ else
   [[ -n "$key" ]] || { echo "Schlüssel nicht gefunden." >&2; exit 1; }
   scheme=https
   host="$ref.supabase.co"
+else
+  echo "Aufruf: scripts/ios-config.sh [hetzner|lokal|cloud]" >&2
+  exit 1
 fi
 
 umask 077

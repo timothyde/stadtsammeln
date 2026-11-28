@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Demo-Challenge „AI For Good Retreat Challenge“ (bis 28.11.2026 „Demo Werne“) in der Cloud: ganz Werne (Stadtgrenze, nur bebaute Kacheln) mit
-# einer Karte, die nach laufendem Spiel aussieht, fünf ausgedachten Teams und Einzelnen ohne Team
+# Demo-Challenge „AI For Good Retreat Challenge“ (bis 28.11.2026 „Demo Werne“) auf dem
+# Hetzner-Server: ganz Werne (Stadtgrenze, nur bebaute Kacheln) mit einer Karte, die nach
+# laufendem Spiel aussieht, fünf ausgedachten Teams und Einzelnen ohne Team
 # (Demo-Konten). Regeln wie eine Challenge der Kommune (Vorlage kommune_21), nur Dauer und bebaute
 # Kacheln aus supabase/demo/rules.json.
 #
@@ -25,11 +26,17 @@
 #       Dasselbe gegen das lokale Supabase (supabase start). Ohne --lage kommt der Treffpunkt
 #       dann aus der Cloud-Challenge mit dem Code von --von (Standard FDZASM), nur über eine
 #       Shell-Variable. „löschen“ braucht lokal die Edge Functions (supabase functions serve).
+#   scripts/demo.sh --cloud <befehl> …
+#       Dasselbe gegen das alte Projekt in der Supabase Cloud (bis 28.11.2026 der Betrieb).
+#
+# Ohne Schalter gilt Supabase auf dem Hetzner-Server (unterlagen/umzug-hetzner.md): SQL per ssh
+# und psql im Container stadtsammeln-db-1, Schlüssel aus /opt/stadtsammeln/hosting/.env, API unter
+# https://api.stadtsammeln.timothy.de.
 #
 # Demo-Konten heißen demo-leitung@ und demo-01@ bis demo-30@demo.stadtsammeln.invalid, mit
 # app_metadata.demo. Der Treffpunkt steht nur in app_metadata.meeting_point von demo-leitung,
 # nie in einer Datei oder Ausgabe.
-# Der Dienstschlüssel kommt per CLI, steht nur in einer Shell-Variable und geht nur über
+# Der Dienstschlüssel kommt per ssh oder CLI, steht nur in einer Shell-Variable und geht nur über
 # Prozess-Substitution an curl, nie in eine Datei oder Ausgabe.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -42,34 +49,53 @@ AGS=05978040
 SOURCE_CODE=FDZASM
 LOCATION=""
 
+TARGET=hetzner
+case "${1:-}" in
+  --lokal) TARGET=lokal; shift ;;
+  --cloud) TARGET=cloud; shift ;;
+esac
 LOCAL=false
-if [[ "${1:-}" == "--lokal" ]]; then
-  LOCAL=true
-  shift
-fi
+[[ "$TARGET" == lokal ]] && LOCAL=true
+HETZNER_HOST=stadtsammeln
+HETZNER_ENV=/opt/stadtsammeln/hosting/.env
 
-if $LOCAL; then
-  DB_TARGET=--local
-  URL="http://127.0.0.1:54321"
-else
-  [[ -f supabase.key ]] || { echo "supabase.key fehlt." >&2; exit 1; }
-  export SUPABASE_ACCESS_TOKEN="$(cat supabase.key)"
-  REF=$(cat supabase/.temp/project-ref)
-  DB_TARGET=--linked
-  URL="https://$REF.supabase.co"
-fi
+case "$TARGET" in
+  lokal)
+    DB_TARGET=--local
+    URL="http://127.0.0.1:54321" ;;
+  cloud)
+    [[ -f supabase.key ]] || { echo "supabase.key fehlt." >&2; exit 1; }
+    export SUPABASE_ACCESS_TOKEN="$(cat supabase.key)"
+    REF=$(cat supabase/.temp/project-ref)
+    DB_TARGET=--linked
+    URL="https://$REF.supabase.co" ;;
+  hetzner)
+    DB_TARGET=""
+    URL="https://api.stadtsammeln.timothy.de" ;;
+esac
 ANON=""
 SERVICE=""
 
-# SQL in der Cloud bzw. lokal. Gibt das JSON der CLI aus, bricht bei Fehlern mit der Meldung ab.
+# psql im Container, SQL von stdin (nie in der Kommandozeile, auch nicht über ssh).
+psql_target() {
+  if [[ "$TARGET" == hetzner ]]; then
+    ssh "$HETZNER_HOST" docker exec -i stadtsammeln-db-1 psql -U postgres -d postgres -X -q -v ON_ERROR_STOP=1 --csv -f -
+  else
+    docker exec -i supabase_db_stadtsammeln psql -U postgres -d postgres -X -q -v ON_ERROR_STOP=1 --csv -f -
+  fi
+}
+
+# SQL lokal, auf dem Hetzner-Server oder in der Cloud. Gibt das JSON der CLI aus, bricht bei
+# Fehlern mit der Meldung ab.
 sql() {
-  local out err
+  local out err src
   # Lokal führt die CLI nur eine Anweisung je Aufruf aus. Dateien laufen dort über psql im
   # Container, das Ergebnis der letzten Abfrage kommt als dasselbe JSON zurück wie bei der CLI.
-  if $LOCAL && [[ "${1:-}" == "-f" ]]; then
+  # Auf dem Hetzner-Server läuft alles über psql.
+  if { $LOCAL && [[ "${1:-}" == "-f" ]]; } || [[ "$TARGET" == hetzner ]]; then
     err=$(mktemp)
-    if ! out=$(docker exec -i supabase_db_stadtsammeln \
-        psql -U postgres -d postgres -X -q -v ON_ERROR_STOP=1 --csv -f - <"$2" 2>"$err"); then
+    if [[ "${1:-}" == "-f" ]]; then src="$(cat "$2")"; else src="$1"; fi
+    if ! out=$(printf '%s\n' "$src" | psql_target 2>"$err"); then
       echo "SQL fehlgeschlagen:" >&2
       cat "$err" >&2
       rm -f "$err"
@@ -119,6 +145,12 @@ for r in json.loads(t[t.find("{"):]).get("rows") or []:
 
 load_keys() {
   local keys
+  if [[ "$TARGET" == hetzner ]]; then
+    ANON=$(ssh "$HETZNER_HOST" "sed -n 's/^ANON_KEY=//p' $HETZNER_ENV")
+    SERVICE=$(ssh "$HETZNER_HOST" "sed -n 's/^SERVICE_ROLE_KEY=//p' $HETZNER_ENV")
+    [[ -n "$ANON" && -n "$SERVICE" ]] || { echo "Schlüssel auf dem Server nicht gefunden." >&2; exit 1; }
+    return
+  fi
   if $LOCAL; then
     keys=$(supabase status -o json 2>/dev/null)
     ANON=$(printf '%s' "$keys" | python3 -c 'import json,sys; t=sys.stdin.read(); print(json.loads(t[t.find("{"):]).get("ANON_KEY", ""))')
