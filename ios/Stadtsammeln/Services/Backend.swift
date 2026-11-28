@@ -70,6 +70,11 @@ final class Backend: @unchecked Sendable {
     }
   }
 
+  /// Gibt es schon eine Sitzung im Schlüsselbund? Meldet nicht an.
+  func existingSession() -> UUID? {
+    client.auth.currentSession?.user.id
+  }
+
   // MARK: Hilfen
 
   func rpc<T: Decodable>(_ fn: String, _ params: [String: AnyJSON] = [:]) async throws -> T {
@@ -131,6 +136,40 @@ final class Backend: @unchecked Sendable {
 
   func joinChallenge(code: String) async throws -> JoinedChallenge {
     try await rpc("join_challenge", ["p_code": .string(code)])
+  }
+
+  func joinPublicChallenge(_ challenge: UUID) async throws -> JoinedChallenge {
+    try await rpc("join_public_challenge", ["p_challenge": .string(challenge.lower)])
+  }
+
+  // MARK: Erststart, auch ohne Konto
+
+  /// Öffentliche Challenges an einem Punkt. Der Punkt wird vorher auf zwei Nachkommastellen
+  /// (rund 1 km) gerundet und nur im Body eines POST geschickt, nie in der URL. Der Server
+  /// speichert ihn nicht, die App auch nicht.
+  func findChallenges(lat: Double, lon: Double) async throws -> [ChallengeCard] {
+    let rlat = (lat * 100).rounded() / 100
+    let rlon = (lon * 100).rounded() / 100
+    return try await rpc("find_challenges", ["p_lat": .double(rlat), "p_lon": .double(rlon)])
+  }
+
+  /// Ortssuche in den Namen öffentlicher Challenges und ihrer Kommunen.
+  func searchChallenges(_ query: String) async throws -> [ChallengeCard] {
+    try await rpc("search_challenges", ["p_query": .string(query)])
+  }
+
+  /// Einladungs- oder Teamcode vorab prüfen, ohne beizutreten.
+  func challengeByCode(_ code: String) async throws -> CodeLookup {
+    try await rpc("challenge_by_code", ["p_code": .string(code)])
+  }
+
+  func suggestPseudonym() async throws -> String {
+    try await rpc("suggest_pseudonym")
+  }
+
+  func adminSetMunicipality(_ challenge: UUID, _ name: String) async throws {
+    try await rpcIgnoringResult("admin_set_municipality", ["p_challenge": .string(challenge.lower),
+                                                           "p_municipality": .string(name)])
   }
 
   func myChallenges() async throws -> [MyChallenge] {

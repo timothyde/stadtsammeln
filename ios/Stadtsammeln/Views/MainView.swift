@@ -1,18 +1,20 @@
 import SwiftUI
 
-/// Leiste unten: Start, Team, Runde (Mitte), Ranglisten, Ich.
+/// Leiste unten wie im Prototyp: Start, Team, Runde (Mitte, angehoben), Ranglisten, Ich.
 struct MainView: View {
   enum Tab { case home, team, ranking, me }
 
   @Environment(AppModel.self) private var app
   @State private var tab: Tab = .home
+  @State private var showBriefing = false
+  @State private var showDenied = false
+  @AppStorage("briefingSeen") private var briefingSeen = false
 
   var body: some View {
-    @Bindable var round = app.round
     VStack(spacing: 0) {
       Group {
         switch tab {
-        case .home: HomeView()
+        case .home: HomeView(onTeam: { tab = .team }, onStart: { Task { await startRound() } })
         case .team: TeamView()
         case .ranking: RankingView()
         case .me: ProfileView()
@@ -23,15 +25,32 @@ struct MainView: View {
         Task { await startRound() }
       }
     }
+    .background(Palette.background.ignoresSafeArea())
     .fullScreenCover(isPresented: Binding(get: { app.round.isActive }, set: { if !$0 { app.round.close() } })) {
       RoundFlowView()
         .environment(app)
+    }
+    .sheet(isPresented: $showBriefing) {
+      BriefingSheet {
+        briefingSeen = true
+        showBriefing = false
+        Task { await begin() }
+      }
+      .environment(app)
     }
     .alert("Runde nicht gestartet", isPresented: Binding(get: { app.round.error != nil && !app.round.isActive },
                                                          set: { if !$0 { app.round.error = nil } })) {
       Button("OK", role: .cancel) {}
     } message: {
       Text(app.round.error ?? "")
+    }
+    .alert("Standort fehlt", isPresented: $showDenied) {
+      Button("Einstellungen öffnen") {
+        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+      }
+      Button("Abbrechen", role: .cancel) {}
+    } message: {
+      Text("Zum Sammeln braucht die App deinen Standort, sonst zählt keine Runde. Erlaube ihn in den Einstellungen unter Stadtsammeln.")
     }
     .task {
       // Fallback, falls ein Broadcast verloren geht.
@@ -42,14 +61,30 @@ struct MainView: View {
     }
   }
 
+  /// Vor der ersten Runde: Freigabe prüfen (iOS fragt nur einmal) und die Kurzfassung zeigen.
   private func startRound() async {
-    guard let id = app.currentId else { return }
-    app.location.requestPermission()
     if let pending = app.pendingRound {
       await app.round.resume(pending)
-    } else {
-      await app.round.start(challenge: id)
+      return
     }
+    if app.location.isDenied {
+      showDenied = true
+      return
+    }
+    guard await app.location.requestPermissionAndWait() else {
+      showDenied = true
+      return
+    }
+    if !briefingSeen {
+      showBriefing = true
+      return
+    }
+    await begin()
+  }
+
+  private func begin() async {
+    guard let id = app.currentId else { return }
+    await app.round.start(challenge: id)
   }
 }
 
@@ -58,39 +93,116 @@ struct TabBar: View {
   let onRound: () -> Void
 
   var body: some View {
-    HStack(alignment: .bottom) {
-      item(.home, "Start", "map")
-      item(.team, "Team", "person.3")
+    HStack(alignment: .top, spacing: 0) {
+      item(.home, "Start", "house")
+      item(.team, "Team", "person.2")
       Button(action: onRound) {
-        VStack(spacing: 4) {
+        VStack(spacing: 3) {
           ZStack {
-            Circle().fill(Palette.team).frame(width: 58, height: 58)
-              .shadow(color: Palette.team.opacity(0.35), radius: 8, y: 3)
-            Image(systemName: "hexagon.fill").font(.system(size: 24)).foregroundStyle(.white)
+            Circle().fill(Palette.team)
+            Image(systemName: "play.fill").font(.system(size: 22)).foregroundStyle(.white).offset(x: 2)
           }
-          Text("Runde").font(.caption2.bold()).foregroundStyle(Palette.team)
+          .frame(width: 62, height: 62)
+          .overlay(Circle().stroke(Palette.background, lineWidth: 4))
+          Text("Runde").font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.teamDark)
         }
+        .frame(width: 76)
       }
+      .buttonStyle(.plain)
+      .offset(y: -28)
       .frame(maxWidth: .infinity)
-      .offset(y: -8)
-      item(.ranking, "Ranglisten", "list.number")
-      item(.me, "Ich", "person.crop.circle")
+      .accessibilityLabel("Runde starten")
+      item(.ranking, "Ranglisten", "trophy")
+      item(.me, "Ich", "person")
     }
-    .padding(.horizontal, 8)
+    .frame(height: 50, alignment: .top)
     .padding(.top, 6)
-    .background(Palette.card.ignoresSafeArea(edges: .bottom))
-    .overlay(alignment: .top) { Rectangle().fill(Palette.border).frame(height: 1) }
+    // Trennlinie hinter dem angehobenen Runde-Knopf, sein Ring in Hintergrundfarbe deckt sie ab.
+    .background(alignment: .top) {
+      ZStack(alignment: .top) {
+        Palette.card.ignoresSafeArea(edges: .bottom)
+        Rectangle().fill(Palette.border).frame(height: 1)
+      }
+    }
   }
 
   private func item(_ t: MainView.Tab, _ title: String, _ icon: String) -> some View {
     Button { tab = t } label: {
-      VStack(spacing: 4) {
-        Image(systemName: icon).font(.system(size: 20))
-        Text(title).font(.caption2)
+      VStack(spacing: 3) {
+        Image(systemName: icon).font(.system(size: 20, weight: .regular)).frame(height: 24)
+        Text(title).font(.system(size: 11, weight: .medium))
       }
-      .foregroundStyle(tab == t ? Palette.team : Palette.muted)
-      .frame(maxWidth: .infinity)
-      .padding(.vertical, 6)
+      .foregroundStyle(tab == t ? Palette.team : Palette.tabInactive)
+      .frame(maxWidth: .infinity, minHeight: 48)
+      .contentShape(Rectangle())
     }
+    .buttonStyle(.plain)
+    .accessibilityAddTraits(tab == t ? .isSelected : [])
+  }
+}
+
+/// Kurzfassung vor der ersten Runde (konzept.md, Abschnitt 7): So geht's, Das brauchst du,
+/// Nicht anfassen, der Satz zur Strecke und „Verstanden“. Auch unter Ich erreichbar.
+struct BriefingSheet: View {
+  @Environment(AppModel.self) private var app
+  var onDone: (() -> Void)? = nil
+  /// Unter Ich: vorher die Spielregeln der Challenge, alles aus challenge.rules.
+  var withRules = false
+  @Environment(\.dismiss) private var dismiss
+
+  var body: some View {
+    let minutes = app.rules?.minTileSeconds.map { Format.span($0) } ?? "einige Minuten"
+    VStack(spacing: 0) {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 0) {
+          if withRules, let c = app.current {
+            H1("Spielregeln", top: 24)
+            Text(c.name).bodyText(13).padding(.top, 4)
+            RuleList(lines: ChallengeTexts.rules(c.rules, isPublic: c.visibility == "public",
+                                                 endsAt: c.endsAt, zone: Format.zone(c.timezone)))
+              .padding(.top, 14)
+          }
+          H1(withRules ? "Sicher sammeln" : "Bevor du losgehst", top: 24)
+          VStack(spacing: 10) {
+            block("1", "So geht’s", "Beutel mitnehmen, in einem Sechseck \(minutes) sammeln, den Beutel fotografieren und mit nach Hause nehmen.")
+            block("2", "Das brauchst du", "Beutel oder Sack, feste Handschuhe, möglichst eine Greifzange.")
+            block("3", "Nicht anfassen", "Spritzen und Kanülen nie anfassen, auch nicht mit der Zange, sondern dem Mängelmelder der Stadt melden. Scherben nur mit der Zange und in einem festen Behälter. Batterien, Chemikalien und Unbekanntes liegen lassen. Gesammelt wird auf Gehwegen, Plätzen und Grünflächen, nie auf der Fahrbahn.")
+          }
+          .padding(.top, 16)
+          SoftNote(icon: "location", text: "Während der Runde geht deine Strecke an unseren Server, damit sie zählt. Nach 7 Tagen löschen wir sie. Andere sehen nur Kacheln und Punkte, nie deine Strecke.")
+            .padding(.top, 14)
+          Text("App und Träger versichern niemanden. Wer allein sammelt, tut es auf eigene Verantwortung.")
+            .bodyText(12)
+            .padding(.top, 12)
+            .padding(.horizontal, 2)
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 16)
+      }
+      Button(onDone == nil ? "Schließen" : "Verstanden") {
+        if let onDone { onDone() } else { dismiss() }
+      }
+      .buttonStyle(PrimaryButtonStyle())
+      .padding(.horizontal, 20)
+      .padding(.vertical, 10)
+    }
+    .background(Palette.background)
+    .presentationDragIndicator(.visible)
+  }
+
+  private func block(_ n: String, _ title: String, _ text: String) -> some View {
+    HStack(alignment: .top, spacing: 12) {
+      ZStack {
+        HexShape().fill(Palette.teamLight)
+        Text(n).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+      }
+      .frame(width: 26, height: 30)
+      VStack(alignment: .leading, spacing: 3) {
+        Text(title).font(.system(size: 15, weight: .semibold))
+        Text(text).bodyText(13)
+      }
+      Spacer(minLength: 0)
+    }
+    .card(padding: 14)
   }
 }

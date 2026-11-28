@@ -28,19 +28,42 @@ final class LocationTracker: NSObject, CLLocationManagerDelegate {
     if authorization == .notDetermined { manager.requestWhenInUseAuthorization() }
   }
 
-  /// Ein einzelner aktueller Standort, z. B. für „Challenge anlegen“.
-  func currentLocation() async -> CLLocation? {
+  /// Fragt nach der Freigabe und wartet auf die Antwort im Dialog von iOS.
+  func requestPermissionAndWait() async -> Bool {
+    if authorization == .notDetermined {
+      manager.requestWhenInUseAuthorization()
+      for _ in 0..<1200 where authorization == .notDetermined {
+        try? await Task.sleep(for: .milliseconds(100))
+      }
+    }
+    return isAllowed
+  }
+
+  /// Ein einzelner aktueller Standort, z. B. für „Challenge anlegen“ oder die Suche beim Erststart.
+  /// Gibt nach `timeout` Sekunden ohne Standort nil zurück.
+  func currentLocation(timeout: Double = 15) async -> CLLocation? {
     requestPermission()
     if let last = lastLocation, last.timestamp.timeIntervalSinceNow > -30 { return last }
-    do {
-      for try await update in CLLocationUpdate.liveUpdates() {
-        if let loc = update.location {
-          lastLocation = loc
-          return loc
-        }
+    let found: CLLocation? = await withTaskGroup(of: CLLocation?.self) { group in
+      group.addTask {
+        do {
+          for try await update in CLLocationUpdate.liveUpdates() {
+            if Task.isCancelled { return nil }
+            if let loc = update.location { return loc }
+          }
+        } catch {}
+        return nil
       }
-    } catch {}
-    return nil
+      group.addTask {
+        try? await Task.sleep(for: .seconds(timeout))
+        return nil
+      }
+      let first = await group.next() ?? nil
+      group.cancelAll()
+      return first
+    }
+    if let found { lastLocation = found }
+    return found
   }
 
   /// Startet laufende Updates. `onLocation` bekommt jeden Punkt.

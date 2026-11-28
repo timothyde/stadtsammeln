@@ -25,6 +25,8 @@ final class RoundController {
   var scored: [ScoreItem] = []
   var summary: RoundSummary?
   var bags: Double?
+  /// Das zuletzt hochgeladene Sackfoto, nur im Speicher, damit „Zurück zum Foto“ es wieder zeigt.
+  var photo: UIImage?
   var error: String?
   var busy = false
 
@@ -243,10 +245,18 @@ final class RoundController {
     do {
       try await backend.uploadBagPhoto(challenge: r.challengeId, round: r.id, jpeg: jpeg)
       self.bags = bags
+      photo = image
       phase = .destination
     } catch {
       self.error = AppError.wrap(error).message
     }
+  }
+
+  /// Vom Wohin zurück zum Foto. Das Foto liegt schon im Speicher, ein neues ersetzt es (upsert).
+  func backToPhoto() {
+    guard phase == .destination else { return }
+    error = nil
+    phase = .photo
   }
 
   func finish(destination: String) async {
@@ -276,5 +286,7 @@ final class RoundController {
     summary = nil
     toast = nil
     error = nil
+    photo = nil
+    bags = nil
   }
 }

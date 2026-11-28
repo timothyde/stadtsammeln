@@ -23,6 +23,17 @@ struct Rules: Decodable, Equatable {
   let bagsHintMin: Double?
   let photoRequired: Bool?
   let durationSeconds: Int?
+  let potStart: Double?
+  let potStep: Double?
+  let potInterval: Int?
+  let potMax: Double?
+  let fadeStrong: Int?
+  let fadeOpen: Int?
+  let teamWindow: Int?
+  let teamChangesMax: Int?
+  let publicTeamMin: Int?
+  let tileEdgeM: Double?
+  let visibility: String?
 }
 
 struct MyChallenge: Decodable, Identifiable, Equatable {
@@ -50,6 +61,43 @@ struct MyChallenge: Decodable, Identifiable, Equatable {
   let teamRole: String?
   let joinedAt: Date?
   let playableTiles: Int?
+  let municipality: String?
+}
+
+/// Was der Erststart über eine Challenge zeigt (game.challenge_card): ohne Kacheln und Orte.
+struct ChallengeCard: Decodable, Identifiable, Equatable {
+  let id: UUID
+  let name: String
+  let municipality: String?
+  let status: String
+  let visibility: String?
+  let startsAt: Date
+  let endsAt: Date
+  let timezone: String?
+  let radiusM: Int?
+  let members: Int?
+  let teams: Int?
+  let playableTiles: Int?
+  let caredTiles: Int?
+  let caredPercent: Double?
+  let rules: Rules?
+
+  var isPublic: Bool { visibility == "public" }
+  var zone: TimeZone { Format.zone(timezone) }
+}
+
+/// Antwort von challenge_by_code: die Challenge und bei einem Teamcode das Team.
+struct CodeLookup: Decodable, Equatable {
+  struct Team: Decodable, Equatable {
+    let id: UUID
+    let name: String
+    let color: String?
+    let colorPale: String?
+    let members: Int?
+  }
+
+  let challenge: ChallengeCard
+  let team: Team?
 }
 
 struct ChallengeHeader: Decodable, Equatable {

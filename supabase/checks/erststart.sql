@@ -125,9 +125,13 @@ begin
   insert into _check (name, ok, detail) values ('Ungültiger Punkt wird abgewiesen', v_err = 'invalid_point', v_err);
 
   -- Ortssuche in den Namen von Challenges und Kommunen, ohne Umlaute und Großschreibung.
+  -- Andere öffentliche Challenges in Köln (lokale Testdaten, später die Cloud) dürfen mit auftauchen.
   res := public.search_challenges('koln');
   insert into _check (name, ok, detail) values
-    ('Ortssuche findet „Köln“ als „koln“', jsonb_array_length(res) = 1 and res -> 0 ->> 'id' = pub::text, res::text);
+    ('Ortssuche findet „Köln“ als „koln“',
+     exists (select 1 from jsonb_array_elements(res) e where e ->> 'id' = pub::text)
+     and not exists (select 1 from jsonb_array_elements(res) e where e ->> 'id' in (priv::text, draft::text)),
+     res::text);
   res := public.search_challenges('Prüfung');
   insert into _check (name, ok, detail) values
     ('Ortssuche nach Namen findet nur Öffentliches, das läuft oder geplant ist',
