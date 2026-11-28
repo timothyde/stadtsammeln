@@ -1,5 +1,7 @@
 -- Prüft Runde und Wertung mit simulierten Spuren, in einer Transaktion mit Rollback.
 -- Die Koordinaten sind künstlich (knapp neben 0° N, 0° O, im Atlantik), keine echten Spuren.
+-- Die Kacheln sind regelmäßige Sechsecke mit Spitze nach Norden und 75 m Kante wie im Raster
+-- der Edge Function (axiale Schlüssel „q,r“, Mitte „0,0“, Nachbar im Osten „1,0“).
 --
 --   lokal:  supabase db query --local -f supabase/checks/scoring.sql
 --   Cloud:  supabase db query --linked -f supabase/checks/scoring.sql
@@ -17,8 +19,9 @@ declare
   m double precision := 1.0 / 111320;   -- Grad je Meter am Äquator
   c_lat double precision := 0.01;
   c_lon double precision := 0.01;
-  center_h3 text := lpad(to_hex(104), 15, '0');
-  east_h3 text := lpad(to_hex(107), 15, '0');
+  center_key text := '0,0';
+  east_key text := '1,0';
+  edge double precision := 75;   -- Kante der Sechsecke in Metern, wie rules.tile_edge_m
   v_tiles jsonb;
   v_ch jsonb;
   ch uuid;
@@ -31,25 +34,27 @@ declare
   v_state game.tile_state;
   v_row record;
   v_err text;
+  v_keys text[];
 begin
   insert into auth.users (id, aud, role, is_anonymous, created_at, updated_at)
   values (a, 'authenticated', 'authenticated', true, now(), now()),
          (b, 'authenticated', 'authenticated', true, now(), now());
   update game.profile set role = 'admin' where user_id = a;
 
-  -- Admin legt eine Kurztest-Challenge mit 3 × 3 Kacheln an, die Mitte mit 4 Orten (Lagefaktor 1,5).
+  -- Admin legt eine Kurztest-Challenge mit 9 Sechsecken (hq und hr, die axialen q und r, von −1 bis 1) an, die Mitte mit 4 Orten
+  -- (Lagefaktor 1,5). Mittelpunkt: x = Kante · √3 · (q + r/2) nach Osten, y = Kante · 1,5 · r nach Norden.
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   perform public.confirm_age();
 
   select jsonb_agg(jsonb_build_object(
-           'h3', lpad(to_hex(100 + (x + 1) * 3 + (y + 1)), 15, '0'),
-           'lat', c_lat + y * 130 * m,
-           'lon', c_lon + x * 130 * m,
-           'name', 'Testkachel ' || x || '/' || y,
+           'tile_key', hq || ',' || hr,
+           'lat', c_lat + hr * edge * 1.5 * m,
+           'lon', c_lon + hq * edge * sqrt(3) * m + hr * edge * sqrt(3) / 2 * m,
+           'name', 'Testkachel ' || hq || '/' || hr,
            'playable', true,
-           'poi_count', case when x = 0 and y = 0 then 4 else 0 end))
+           'poi_count', case when hq = 0 and hr = 0 then 4 else 0 end))
   into v_tiles
-  from generate_series(-1, 1) as x, generate_series(-1, 1) as y;
+  from generate_series(-1, 1) as hq, generate_series(-1, 1) as hr;
 
   v_ch := public.admin_create_challenge(jsonb_build_object(
     'name', 'Prüfung Wertung',
@@ -63,11 +68,14 @@ begin
   ch := (v_ch ->> 'id')::uuid;
   insert into _check (name, ok, detail) values
     ('Challenge mit 9 Kacheln angelegt', (v_ch ->> 'tiles')::int = 9, v_ch::text);
+  insert into _check (name, ok, detail)
+  select 'Kantenlänge 75 m aus der Vorlage in den Regeln', (rules ->> 'tile_edge_m')::numeric = 75, rules ->> 'tile_edge_m'
+  from game.challenge where id = ch;
 
   -- Start vor 20 Minuten: Topf = 15 + 2 × 1200 / 600 = 19.
   perform public.admin_start_challenge(ch, now() - interval '20 minutes');
   insert into _check (name, ok, detail)
-  select 'Lagefaktor der Mitte 1,5', factor = 1.5, factor::text from game.tile where challenge_id = ch and h3 = center_h3;
+  select 'Lagefaktor der Mitte 1,5', factor = 1.5, factor::text from game.tile where challenge_id = ch and tile_key = center_key;
 
   v_team := public.create_team(ch, 'Testteam Lila', 'lila');
   insert into _check (name, ok, detail) values ('Team gegründet', v_team ->> 'code' like 'TES-%', v_team::text);
@@ -94,7 +102,7 @@ begin
   insert into _check (name, ok, detail) values
     ('Nach 100 Sekunden noch keine Wertung',
      jsonb_array_length(res -> 'scored') = 0 and (res -> 'tile' ->> 'seconds_today')::int = 100
-       and res -> 'tile' ->> 'h3' = center_h3,
+       and res -> 'tile' ->> 'tile_key' = center_key,
      (res -> 'tile')::text);
 
   select jsonb_agg(jsonb_build_object(
@@ -113,7 +121,7 @@ begin
        and (res -> 'scored' -> 0 ->> 'factor')::numeric = 1.5,
      (res -> 'scored')::text);
 
-  select * into v_state from game.tile_state where challenge_id = ch and h3 = center_h3;
+  select * into v_state from game.tile_state where challenge_id = ch and tile_key = center_key;
   insert into _check (name, ok, detail) values
     ('Topf leer, Kachel in Teamfarbe',
      v_state.pot_base = 0 and v_state.team_id = (v_team ->> 'id')::uuid and v_state.last_scored_at = now(),
@@ -147,8 +155,9 @@ begin
             v_row.cared_tiles, v_row.playable_tiles));
 
   -- B sammelt danach in derselben Kachel: Topf leer, nur der Grundwert.
-  -- Dann ein Sprung in die östliche Kachel (zu schnell, zählt nicht) und 5 Minuten Stillstand:
-  -- davon zählen 3 Minuten, die Kachel wird mit 5 + 19 = 24 gewertet.
+  -- Dann ein Sprung in die östliche Kachel (zu schnell, zählt nicht), 20 Sekunden gehen und 5 Minuten
+  -- Stillstand: davon zählen 3 Minuten, die Kachel wird mit 5 + 19 = 24 gewertet. Das Gehen davor gibt
+  -- Luft über der Mindestzeit, sonst entscheidet die letzte Nachkommastelle der Sekunden (real).
   perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
   r2 := (public.start_round(ch) ->> 'id')::uuid;
   update game.round set started_at = now() - interval '14 minutes' where id = r2;
@@ -162,22 +171,22 @@ begin
     union all
     select 100 + k, jsonb_build_object(
              't', t0 + make_interval(secs => 205 + k * 5), 'lat', c_lat,
-             'lon', c_lon + 130 * m, 'acc', 5, 'sim', true)
+             'lon', c_lon + (edge * sqrt(3) + least(k, 4) * 2.78) * m, 'acc', 5, 'sim', true)
     from generate_series(0, 60) as k
   ) s;
   res := public.send_track(r2, now(), pts);
   insert into _check (name, ok, detail) values
     ('B: Mitte nur Grundwert, Osten nach Stillstand 24',
      jsonb_array_length(res -> 'scored') = 2
-       and (select bool_and(case e ->> 'h3' when center_h3 then (e ->> 'points')::int = 5
-                                            when east_h3 then (e ->> 'points')::int = 24 end)
+       and (select bool_and(case e ->> 'tile_key' when center_key then (e ->> 'points')::int = 5
+                                                when east_key then (e ->> 'points')::int = 24 end)
             from jsonb_array_elements(res -> 'scored') e),
      (res -> 'scored')::text);
   insert into _check (name, ok, detail) values
-    ('B: Sammelzeit 200 + 180 Sekunden, Sprung zählt nicht',
-     (res -> 'round' ->> 'collect_seconds')::int = 380, (res -> 'round' ->> 'collect_seconds'));
+    ('B: Sammelzeit 200 + 20 + 180 Sekunden, Sprung zählt nicht',
+     (res -> 'round' ->> 'collect_seconds')::int = 400, (res -> 'round' ->> 'collect_seconds'));
 
-  select * into v_state from game.tile_state where challenge_id = ch and h3 = center_h3;
+  select * into v_state from game.tile_state where challenge_id = ch and tile_key = center_key;
   insert into _check (name, ok, detail) values
     ('Mitte bleibt in Teamfarbe (offenes Team färbt nicht um)', v_state.team_id = (v_team ->> 'id')::uuid,
      v_state.team_id::text);
@@ -187,7 +196,7 @@ begin
     ('Offenes Team außer Konkurrenz, Punkte erst mit Foto', v_row.rank is null and v_row.points = 0,
      format('rank=%s points=%s', v_row.rank, v_row.points));
 
-  select * into v_row from public.map_public where challenge_id = ch and h3 = center_h3;
+  select * into v_row from public.map_public where challenge_id = ch and tile_key = center_key;
   insert into _check (name, ok, detail) values
     ('Öffentliche Karte im Kurztest sofort', v_row.state = 'strong' and v_row.team_name = 'Testteam Lila',
      format('state=%s team=%s pot=%s', v_row.state, v_row.team_name, v_row.pot));
@@ -197,13 +206,47 @@ begin
   r2 := (public.start_round(ch) ->> 'id')::uuid;
   update game.round set started_at = now() - interval '2 minutes' where id = r2;
   select jsonb_agg(jsonb_build_object('t', now() - interval '100 seconds' + make_interval(secs => k * 5),
-                                      'lat', c_lat + 130 * m, 'lon', c_lon + (k * 2.78) * m, 'acc', 5, 'sim', true))
+                                      'lat', c_lat + edge * 1.5 * m, 'lon', c_lon + (k * 2.78) * m, 'acc', 5, 'sim', true))
   into pts from generate_series(0, 12) as k;
   perform public.send_track(r2, now(), pts);
   res := public.end_round(r2);
   insert into _check (name, ok, detail) values
     ('Runde unter 3 Minuten zählt nicht', res -> 'round' ->> 'status' = 'void'
        and res -> 'round' ->> 'void_reason' = 'too_short', (res -> 'round')::text);
+
+  -- Zuordnung nach dem Sechseck: Punkte knapp innerhalb und knapp außerhalb der Kanten von „0,0“.
+  -- Kanten: Ost bei 75 · √3 / 2 = 64,95 m (senkrecht), Nordspitze bei 75 m. Dazu ein Punkt weit außerhalb.
+  r2 := (public.start_round(ch) ->> 'id')::uuid;
+  update game.round set started_at = now() - interval '2 minutes' where id = r2;
+  t0 := now() - interval '60 seconds';
+  select jsonb_agg(jsonb_build_object('t', t0 + make_interval(secs => k), 'lat', c_lat + p.y * m,
+                                      'lon', c_lon + p.x * m, 'acc', 5, 'sim', true) order by k)
+  into pts
+  from (values (1, 64.0, 0.0), (2, 66.0, 0.0), (3, 0.0, 74.0), (4, 3.0, 78.0), (5, -3.0, 78.0), (6, 600.0, 0.0))
+       as p(k, x, y);
+  perform public.send_track(r2, now(), pts);
+  select array_agg(coalesce(tp.tile_key, '-') order by tp.server_time) into v_keys
+  from game.track_point tp where tp.round_id = r2;
+  insert into _check (name, ok, detail) values
+    ('Zuordnung am Rand: 64 m Ost 0,0 · 66 m Ost 1,0 · 74 m Nord 0,0 · knapp darüber 0,1 und -1,1 · weit weg keine',
+     v_keys = array['0,0', '1,0', '0,0', '0,1', '-1,1', '-'], array_to_string(v_keys, ' | '));
+  res := public.end_round(r2);
+
+  -- Schlüssel nur als „q,r“, keine H3-Indizes und kein Text.
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  begin
+    perform public.admin_create_challenge(jsonb_build_object(
+      'name', 'Prüfung Schlüssel', 'template', 'kurztest', 'center', jsonb_build_object('lat', c_lat, 'lon', c_lon),
+      'radius_m', 300, 'area', extensions.st_asgeojson(extensions.st_buffer(
+        extensions.st_setsrid(extensions.st_makepoint(c_lon, c_lat), 4326)::extensions.geography, 300
+      )::extensions.geometry)::jsonb,
+      'tiles', jsonb_build_array(jsonb_build_object('tile_key', '8a1f00000000fff', 'lat', c_lat, 'lon', c_lon,
+                                                    'name', 'x', 'playable', true))));
+    v_err := 'kein Fehler';
+  exception when check_violation then
+    v_err := 'check_violation';
+  end;
+  insert into _check (name, ok, detail) values ('Schlüssel nur als q,r', v_err = 'check_violation', v_err);
 
   -- Löschen räumt alles ab, sobald der Speicher leer ist.
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
