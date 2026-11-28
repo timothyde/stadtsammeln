@@ -1,6 +1,6 @@
 -- Richtet die Demo-Challenge ein, nachdem scripts/demo.sh sie über die Edge Function
 -- create_challenge angelegt hat: startet sie, gibt den Demo-Konten Pseudonym und Zustimmung,
--- gründet die Teams und lässt alle beitreten. Alles über dieselben Funktionen wie die App
+-- gründet die Teams und lässt alle beitreten, dazu drei leere offene Teams für den Retreat. Alles über dieselben Funktionen wie die App
 -- (confirm_age, set_profile, join_challenge, create_team, admin_start_challenge), jeweils mit der
 -- Nutzer-ID des Demo-Kontos in request.jwt.claims.
 --
@@ -87,7 +87,8 @@ begin
     perform public.join_challenge(v_ch.invite_code);
     if p.team is not null then
       if p.founder then
-        perform public.create_team(v_ch.id, p.team, p.color);
+        -- Zwei große Teams sind offen (Beitritt ohne Code), die übrigen nur mit Code.
+        perform public.create_team(v_ch.id, p.team, p.color, p.team in ('Zangenbande', 'Sack & Pack'));
       else
         select code into v_code from game.team where challenge_id = v_ch.id and name = p.team;
         perform public.join_challenge(v_code);
@@ -98,6 +99,13 @@ begin
 
   -- Das Anlegekonto spielt nicht mit (wie bei der Challenge für Sonntag).
   delete from game.team_member where challenge_id = v_ch.id and user_id = v_leader;
+
+  -- Drei leere offene Teams für die Teilnehmenden des Retreats. Gründen ginge nur mit Mitglied,
+  -- deshalb direkt angelegt; offen halten sie ihre Farbe auch ohne Mitglieder.
+  insert into game.team (challenge_id, name, color, code, join_without_code)
+  values (v_ch.id, 'Türkise Tüten', 'tuerkis', game.team_code('Türkise Tüten'), true),
+         (v_ch.id, 'Kippenjäger', 'schiefer', game.team_code('Kippenjäger'), true),
+         (v_ch.id, 'Pfandpiraten', 'rot', game.team_code('Pfandpiraten'), true);
 
   insert into demo_setup_out (team, code, members)
   select t.name, case when t.is_open then v_ch.invite_code else t.code end,

@@ -203,7 +203,8 @@ refresh() {
 
 show_codes() {
   local id=$1
-  sql "select case when t.is_open then 'Offenes Team, Einladungscode' else t.name end as team,
+  sql "select case when t.is_open then 'Ohne Team, Einladungscode' when t.join_without_code then t.name || ' (offen)'
+                   else t.name end as team,
               case when t.is_open then c.invite_code else t.code end as code,
               (select count(*) from game.team_member m where m.team_id = t.id and m.until is null) as members
        from game.team t join game.challenge c on c.id = t.challenge_id

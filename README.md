@@ -2,7 +2,7 @@
 
 Arbeitstitel für die Mitmach-Challenge, entstanden auf dem AI for Good Retreat (27.–29.11.2026): wie das Stadtradeln, nur fürs Müllsammeln. Teams sammeln in Sechseck-Kacheln Punkte, wer dorthin geht, wo lange niemand war, bekommt mehr, und Kommunen vergleichen, wie viel ihres bebauten Gebiets gesäubert ist. Kostenlos und Open Source unter AGPL, zuerst als native iOS-App mit Supabase, danach Android.
 
-**Stand:** 28.11.2026, Kurztest gebaut, Web-App gebaut und an die Cloud angebunden (läuft noch auf keinem Server)
+**Stand:** 28.11.2026, Kurztest gebaut, Web-App gebaut und an die Cloud angebunden (läuft noch auf keinem Server), Teams offen oder nur mit Code
 
 ## Inhalt
 
@@ -39,7 +39,7 @@ Für jedes iPhone (auch die der anderen):
 
 ## Demo-Challenge
 
-„AI For Good Retreat Challenge“ (bis 28.11.2026 „Demo Werne“) ist eine öffentliche Challenge über ganz Werne (Stadtgrenze, nur bebaute Kacheln), die der Erststart per Standort und unter „Werne“ findet, mit fünf ausgedachten Teams und zwei Wochen Spiel, damit die Karte nach der Verteilung nicht leer ist, dazu drei leere Teams für echte Teilnehmende (Türkise Tüten, Kippenjäger, Pfandpiraten). Zwei Reviere liegen am Treffpunkt, dem Landhaus. Beitreten mit dem Einladungscode, direkt in ein Team mit dessen Teamcode:
+„AI For Good Retreat Challenge“ (bis 28.11.2026 „Demo Werne“) ist eine öffentliche Challenge über ganz Werne (Stadtgrenze, nur bebaute Kacheln), die der Erststart per Standort und unter „Werne“ findet, mit fünf ausgedachten Teams und zwei Wochen Spiel, damit die Karte nach der Verteilung nicht leer ist, dazu drei leere Teams für echte Teilnehmende (Türkise Tüten, Kippenjäger, Pfandpiraten). Die drei leeren Teams, Zangenbande und Sack & Pack sind offen: Neue stehen in der Teamliste der App und treten ohne Code bei. Die übrigen drei Teams nehmen nur mit Code auf. Zwei Reviere liegen am Treffpunkt, dem Landhaus. Beitreten mit dem Einladungscode, direkt in ein Team mit dessen Teamcode:
 
 ```
 scripts/demo.sh codes          # Einladungscode und Teamcodes

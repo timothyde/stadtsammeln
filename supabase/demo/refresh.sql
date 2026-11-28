@@ -41,7 +41,7 @@ create temp table demo_bucket (bucket text primary key, ord integer, lo double p
 insert into demo_bucket values
   ('early', 1, 10.6, 13.2), ('small', 2, 7.8, 10.5), ('pale', 3, 3.6, 6.2), ('strong', 4, 0.1, 2.2);
 
--- Heimat eines Teams (home_no 1–5) oder einer einzelnen Person im offenen Team (6–9).
+-- Heimat eines Teams (home_no 1–5) oder einer einzelnen Person ohne Team (6–9).
 create temp table demo_home (home_no integer primary key, team_id uuid, scale double precision,
                              member_user uuid, home extensions.geography, tiles integer) on commit drop;
 create temp table demo_member (team_id uuid, user_id uuid, n integer, cnt integer) on commit drop;
@@ -210,7 +210,7 @@ begin
   where not exists (select 1 from demo_tile t where t.tile_key = dd.tile_key);
 
   -- Art der Kachel:
-  --   cared      um die Heimat einer einzelnen Person, nur das offene Team → „gesäubert“
+  --   cared      um die Heimat einer einzelnen Person, nur das Sammelteam („ohne Team“) → „gesäubert“
   --   contested  nahe der Grenze zweier Reviere, beide Teams im Fenster → „umkämpft“
   --   core       Kern des Reviers → kräftig
   --   mid        um den Kern → blass
