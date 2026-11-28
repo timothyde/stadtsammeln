@@ -19,6 +19,11 @@
 #   scripts/demo.sh löschen
 #       Löscht die Challenge über die Edge Function delete_challenge und alle Demo-Konten.
 #
+#   scripts/demo.sh --lokal <befehl> …
+#       Dasselbe gegen das lokale Supabase (supabase start). Ohne --lage kommt der Treffpunkt
+#       dann aus der Cloud-Challenge mit dem Code von --von (Standard FDZASM), nur über eine
+#       Shell-Variable. „löschen“ braucht lokal die Edge Functions (supabase functions serve).
+#
 # Demo-Konten heißen demo-leitung@ und demo-01@ bis demo-30@demo.stadtsammeln.invalid, mit
 # app_metadata.demo. Der Treffpunkt steht nur in app_metadata.meeting_point von demo-leitung,
 # nie in einer Datei oder Ausgabe.
@@ -35,17 +40,48 @@ AGS=05978040
 SOURCE_CODE=FDZASM
 LOCATION=""
 
-[[ -f supabase.key ]] || { echo "supabase.key fehlt." >&2; exit 1; }
-export SUPABASE_ACCESS_TOKEN="$(cat supabase.key)"
-REF=$(cat supabase/.temp/project-ref)
-URL="https://$REF.supabase.co"
+LOCAL=false
+if [[ "${1:-}" == "--lokal" ]]; then
+  LOCAL=true
+  shift
+fi
+
+if $LOCAL; then
+  DB_TARGET=--local
+  URL="http://127.0.0.1:54321"
+else
+  [[ -f supabase.key ]] || { echo "supabase.key fehlt." >&2; exit 1; }
+  export SUPABASE_ACCESS_TOKEN="$(cat supabase.key)"
+  REF=$(cat supabase/.temp/project-ref)
+  DB_TARGET=--linked
+  URL="https://$REF.supabase.co"
+fi
 ANON=""
 SERVICE=""
 
-# SQL in der Cloud. Gibt das JSON der CLI aus, bricht bei Fehlern mit der Meldung ab.
+# SQL in der Cloud bzw. lokal. Gibt das JSON der CLI aus, bricht bei Fehlern mit der Meldung ab.
 sql() {
-  local out
-  if ! out=$(supabase db query --linked "$@" 2>&1); then
+  local out err
+  # Lokal führt die CLI nur eine Anweisung je Aufruf aus. Dateien laufen dort über psql im
+  # Container, das Ergebnis der letzten Abfrage kommt als dasselbe JSON zurück wie bei der CLI.
+  if $LOCAL && [[ "${1:-}" == "-f" ]]; then
+    err=$(mktemp)
+    if ! out=$(docker exec -i supabase_db_stadtsammeln \
+        psql -U postgres -d postgres -X -q -v ON_ERROR_STOP=1 --csv -f - <"$2" 2>"$err"); then
+      echo "SQL fehlgeschlagen:" >&2
+      cat "$err" >&2
+      rm -f "$err"
+      exit 1
+    fi
+    rm -f "$err"
+    printf '%s\n' "$out" | python3 -c '
+import csv, io, json, sys
+rows = list(csv.DictReader(io.StringIO(sys.stdin.read())))
+conv = lambda v: {"t": True, "f": False}.get(v, None if v == "" else v)
+print(json.dumps({"rows": [{k: conv(v) for k, v in r.items()} for r in rows]}))'
+    return
+  fi
+  if ! out=$(supabase db query "$DB_TARGET" "$@" 2>&1); then
     echo "SQL fehlgeschlagen:" >&2
     printf '%s\n' "$out" | python3 -c '
 import json, sys
@@ -81,6 +117,13 @@ for r in json.loads(t[t.find("{"):]).get("rows") or []:
 
 load_keys() {
   local keys
+  if $LOCAL; then
+    keys=$(supabase status -o json 2>/dev/null)
+    ANON=$(printf '%s' "$keys" | python3 -c 'import json,sys; t=sys.stdin.read(); print(json.loads(t[t.find("{"):]).get("ANON_KEY", ""))')
+    SERVICE=$(printf '%s' "$keys" | python3 -c 'import json,sys; t=sys.stdin.read(); print(json.loads(t[t.find("{"):]).get("SERVICE_ROLE_KEY", ""))')
+    [[ -n "$ANON" && -n "$SERVICE" ]] || { echo "Lokales Supabase läuft nicht (supabase start)." >&2; exit 1; }
+    return
+  fi
   keys=$(supabase projects api-keys --project-ref "$REF" -o json 2>/dev/null)
   ANON=$(printf '%s' "$keys" | python3 -c 'import json,sys; print(next(k["api_key"] for k in json.load(sys.stdin) if k.get("name")=="anon"))')
   SERVICE=$(printf '%s' "$keys" | python3 -c 'import json,sys; print(next(k["api_key"] for k in json.load(sys.stdin) if k.get("name")=="service_role"))')
@@ -187,13 +230,27 @@ case "$cmd" in
     load_keys
     ensure_accounts
 
+    # Lokal gibt es die Sonntags-Challenge nicht: Treffpunkt aus der Cloud-Challenge holen, nur in
+    # eine Variable, nie in eine Datei oder Ausgabe.
+    if $LOCAL && [[ -z "$LOCATION" ]]; then
+      [[ -f supabase.key ]] || { echo "supabase.key fehlt, Treffpunkt mit --lage angeben." >&2; exit 1; }
+      [[ "$SOURCE_CODE" =~ ^[A-Z0-9-]+$ ]] || { echo "--von braucht einen Einladungscode." >&2; exit 1; }
+      LOCATION=$(SUPABASE_ACCESS_TOKEN="$(cat supabase.key)" supabase db query --linked \
+          "select extensions.st_y(c.center::extensions.geometry) as lat,
+                  extensions.st_x(c.center::extensions.geometry) as lon
+           from game.challenge c where c.invite_code = '$SOURCE_CODE'" 2>/dev/null \
+        | rows lat lon | tr '\t' ',')
+      [[ -n "$LOCATION" ]] || { echo "Challenge $SOURCE_CODE in der Cloud nicht gefunden, Treffpunkt mit --lage angeben." >&2; exit 1; }
+      ORIGIN="$SOURCE_CODE in der Cloud"
+    fi
+
     # Treffpunkt in app_metadata von demo-leitung, ohne Umweg über die Shell, wenn er aus einer
     # Challenge kommt.
     if [[ -n "$LOCATION" ]]; then
       [[ "$LOCATION" =~ ^-?[0-9]+(\.[0-9]+)?,-?[0-9]+(\.[0-9]+)?$ ]] || { echo "--lage braucht BREITE,LÄNGE." >&2; exit 1; }
       point="jsonb_build_object('lat', ${LOCATION%,*}::float8, 'lon', ${LOCATION#*,}::float8)"
       from=""
-      origin="--lage"
+      origin="${ORIGIN:---lage}"
     else
       point="jsonb_build_object('lat', extensions.st_y(c.center::extensions.geometry), 'lon', extensions.st_x(c.center::extensions.geometry))"
       from="from game.challenge c where c.invite_code = '$SOURCE_CODE' and"
@@ -218,6 +275,7 @@ print(json.dumps({
   "name": os.environ["NAME"],
   "ags": os.environ["AGS"],
   "template": "kurztest",
+  "visibility": "public",
   "overrides": json.load(open("supabase/demo/rules.json")),
   "starts_at": (now - timedelta(days=14)).isoformat(),
   "ends_at": (now + timedelta(days=21)).isoformat(),
