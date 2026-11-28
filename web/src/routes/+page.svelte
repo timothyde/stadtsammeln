@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from "$app/state";
   import ChallengeCard from "$lib/components/ChallengeCard.svelte";
   import { days, num } from "$lib/format";
 
@@ -35,6 +36,9 @@
   <meta name="description" content="Müllsammel-Challenge für Kommunen, Vereine und Schulen. Kostenlos, Open Source, ohne Tracker." />
 </svelte:head>
 
+{#if page.url.searchParams.get("konto") === "geloescht"}
+  <div class="wrap" style="padding-top: 16px"><p class="notice ok" role="status">Dein Konto ist gelöscht, mit Kontaktdaten und Anmeldung.</p></div>
+{/if}
 <section class="hero">
   <div class="wrap hero-in">
     <div class="stack-lg copy">

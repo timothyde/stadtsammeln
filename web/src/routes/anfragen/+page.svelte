@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
+  import { replaceState } from "$app/navigation";
   import { onMount } from "svelte";
   import { areaLabel, dateTime } from "$lib/format";
 
@@ -11,14 +12,13 @@
   onMount(() => {
     const m = /(?:^|[#&])ags=([0-9]{8})(?:&|$)/.exec(location.hash);
     try {
-      if (m) {
-        sessionStorage.setItem("anfragen.ags", m[1]);
-        history.replaceState(null, "", location.pathname + location.search);
-      }
+      if (m) sessionStorage.setItem("anfragen.ags", m[1]);
       ags = sessionStorage.getItem("anfragen.ags") ?? "";
     } catch {
       ags = m?.[1] ?? "";
     }
+    // Erst nach dem Start des Routers, sonst wirft replaceState.
+    if (m) setTimeout(() => replaceState(location.pathname + location.search, {}), 0);
   });
   function used() {
     try { sessionStorage.removeItem("anfragen.ags"); } catch { /* egal */ }

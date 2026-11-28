@@ -2,8 +2,9 @@
   import RequestItem from "$lib/components/RequestItem.svelte";
   let { data } = $props();
   const open = $derived(data.requests.filter((r) => ["draft", "submitted", "in_review", "approved"].includes(r.status)));
-  const created = $derived(data.requests.filter((r) => r.status === "created"));
-  const closed = $derived(data.requests.filter((r) => ["rejected", "withdrawn", "cancelled"].includes(r.status)));
+  // Angelegt, aber gelöscht (keine Challenge mehr) zählt zu „Abgeschlossen“.
+  const created = $derived(data.requests.filter((r) => r.status === "created" && r.challenge_status));
+  const closed = $derived(data.requests.filter((r) => ["rejected", "withdrawn", "cancelled"].includes(r.status) || (r.status === "created" && !r.challenge_status)));
 </script>
 
 <svelte:head><title>Meine Challenges · Stadtsammeln</title></svelte:head>

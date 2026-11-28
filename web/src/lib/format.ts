@@ -20,10 +20,14 @@ export function longDate(v: string | null | undefined): string {
   return new Intl.DateTimeFormat("de-DE", { timeZone: TZ, day: "numeric", month: "long", year: "numeric" }).format(new Date(v));
 }
 
-/** „16.11. bis 6.12.2026“, über Jahre hinweg mit beiden Jahren. */
+/** „16.11. bis 6.12.2026“, über Jahre hinweg mit beiden Jahren, an einem Tag mit Uhrzeiten. */
 export function period(from: string | null | undefined, to: string | null | undefined): string {
   if (!from || !to) return "Zeitraum offen";
   const y = (v: string) => new Intl.DateTimeFormat("de-DE", { timeZone: TZ, year: "numeric" }).format(new Date(v));
+  if (date(from) === date(to)) {
+    const t = (v: string) => new Intl.DateTimeFormat("de-DE", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }).format(new Date(v));
+    return `${date(from)}, ${t(from)} bis ${t(to)} Uhr`;
+  }
   return `${date(from, { year: y(from) !== y(to) })} bis ${date(to)}`;
 }
 
@@ -72,6 +76,13 @@ export function days(n: number | null | undefined): string {
   return n === 1 ? "1 Tag" : `${num(n)} Tage`;
 }
 
+/** „in 3 Tagen“, „morgen“ (Dativ, nicht „in 3 Tage“). */
+export function inDays(n: number | null | undefined): string {
+  if (n === null || n === undefined) return "";
+  if (n <= 0) return "heute";
+  return n === 1 ? "morgen" : `in ${num(n)} Tagen`;
+}
+
 // Status ---------------------------------------------------------------------------------------
 
 export const REQUEST_STATUS: Record<string, { label: string; tone: string }> = {
@@ -98,6 +109,8 @@ export function hostStatus(r: { status: string; challenge_status?: string | null
     return { scheduled: { label: "Geplant", tone: "violet" }, running: { label: "Läuft", tone: "ok" }, ended: { label: "Beendet", tone: "" }, draft: { label: "Geplant", tone: "violet" } }[r.challenge_status] ??
       { label: "Angelegt", tone: "ok" };
   }
+  // Angelegt, aber die Challenge gibt es nicht mehr (nach dem Ende gelöscht).
+  if (r.status === "created") return { label: "Gelöscht", tone: "" };
   if (r.status === "submitted" || r.status === "in_review") return { label: "Angefragt", tone: "violet" };
   return REQUEST_STATUS[r.status] ?? { label: r.status, tone: "" };
 }

@@ -354,6 +354,9 @@ begin
   perform pg_temp.als(org);
   select closed_reason into v_text from public.my_hosted_challenges where id = ch;
   perform pg_temp.ok('Veranstalterin sieht die Begründung', v_text = 'Sturmschäden im Gebiet', v_text);
+  select count(*) into n from public.my_requests
+  where challenge_id = ch and challenge_status = 'ended' and challenge_ends_at <= now() and challenge_ends_at < ends_at;
+  perform pg_temp.ok('Anfrage zeigt das tatsächliche Ende der Challenge', n = 1, n::text);
 
   perform pg_temp.als(adm, 'aal2');
   begin

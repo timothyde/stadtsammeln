@@ -12,7 +12,7 @@
 
   function changes(e: { before: Record<string, unknown> | null; after: Record<string, unknown> | null }): string {
     if (!e.after) return "";
-    return Object.keys(e.after).map((k) => {
+    return Object.keys(e.after).filter((k) => !e.before || JSON.stringify(e.before[k]) !== JSON.stringify(e.after?.[k])).map((k) => {
       const a = e.before?.[k];
       const b = e.after?.[k];
       const f = (x: unknown) => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}T/.test(x) ? dateTime(x) : typeof x === "object" ? JSON.stringify(x) : String(x ?? "–"));

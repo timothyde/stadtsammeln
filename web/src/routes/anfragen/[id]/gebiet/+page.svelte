@@ -137,7 +137,7 @@
               <li>
                 <span><b>{g.name}</b> <span class="small muted">{g.kreis}</span></span>
                 {#if art === "municipality"}
-                  <form method="post" action="?/hinzufuegen" use:enhance><input type="hidden" name="art" value="municipality" /><input type="hidden" name="ags" value={g.ags} /><button class="btn small" type="submit">{sameKind && r.zones.length ? "dazunehmen" : "wählen"}</button></form>
+                  <form method="post" action="?/hinzufuegen" use:enhance><input type="hidden" name="art" value="municipality" /><input type="hidden" name="ags" value={g.ags} /><button class="btn small" type="submit" aria-label="{g.name} {sameKind && r.zones.length ? 'dazunehmen' : 'wählen'}">{sameKind && r.zones.length ? "dazunehmen" : "wählen"}</button></form>
                 {:else}
                   <form method="post" action="?/stadtteile" use:enhance={() => async ({ update }) => update({ reset: false })}><input type="hidden" name="ags" value={g.ags} /><button class="btn small secondary" type="submit">Stadtteile zeigen</button></form>
                 {/if}
@@ -230,7 +230,7 @@
         {#if est.too_large}<p class="notice bad small">Zu groß: höchstens {num(est.tiles_max)} Kacheln. Wähle Stadtteile oder zeichne kleiner.</p>{/if}
         {#if !est.in_germany}<p class="notice bad small">Das Gebiet muss in Deutschland liegen.</p>{/if}
         <span class="tiny muted">Wie viele Kacheln spielbar sind, rechnet der Server nach dem Absenden.</span>
-      {:else}
+      {:else if !failed.length}
         <span class="small muted">Noch kein Gebiet gewählt.</span>
       {/if}
       {#if failed.length}<p class="notice warn small">Grenze nicht geladen: {failed.join(", ")}. Versuch es gleich noch einmal.</p>{/if}

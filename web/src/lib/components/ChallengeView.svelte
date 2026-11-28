@@ -41,7 +41,7 @@
     {#if c.notice}<p class="notice info">{c.notice}</p>{/if}
   </div>
 
-  {#if inviteCode}
+  {#if inviteCode && c.visibility === "invite"}
     <div class="code row">
       <div class="stack grow" style="gap: 2px"><span class="eyebrow">Einladungscode</span><span class="small muted">Privat: Nur wer den Code hat, kann in der App beitreten.</span></div>
       <b class="mono">{inviteCode}</b>

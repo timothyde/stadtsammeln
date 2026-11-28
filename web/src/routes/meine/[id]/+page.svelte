@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from "$app/state";
   import { enhance } from "$app/forms";
   import ChallengeView from "$lib/components/ChallengeView.svelte";
   import Map from "$lib/components/Map.svelte";
@@ -12,7 +13,7 @@
   const bar = ["Angefragt", "In Prüfung", "Freigegeben", "Geplant", "Läuft", "Beendet"];
   const at = $derived(
     r.status === "submitted" ? 0 : r.status === "in_review" ? 1 : r.status === "approved" ? 2
-      : r.status === "created" ? (r.challenge_status === "running" ? 4 : r.challenge_status === "ended" ? 5 : 3) : -1,
+      : r.status === "created" ? (r.challenge_status === "running" ? 4 : r.challenge_status === "ended" || !r.challenge_status ? 5 : 3) : -1,
   );
   const open = $derived(["submitted", "in_review"].includes(r.status));
   const FIELD: Record<string, string> = {
@@ -59,6 +60,7 @@
   {#if r.status === "cancelled"}<div class="notice bad"><b>Abgesagt</b>{r.closed_at ? ` am ${longDate(r.closed_at)}` : ""}. {r.closed_reason}</div>{/if}
   {#if r.status === "withdrawn"}<div class="notice">Zurückgezogen{r.decided_at ? ` am ${longDate(r.decided_at)}` : ""}.</div>{/if}
   {#if r.status === "created" && r.closed_reason}<div class="notice warn"><b>Vorzeitig beendet.</b> {r.closed_reason}</div>{/if}
+  {#if r.status === "created" && !r.challenge_status}<p class="notice">Die Challenge ist gelöscht, mit allen Runden und Ranglisten. Hier steht nur noch deine Anfrage.</p>{/if}
 
   {#if r.admin_changes && Object.keys(r.admin_changes).length}
     <div class="card stack" style="gap: 8px">
@@ -83,7 +85,7 @@
       {#if c.visibility === "invite"}
         <p>Gib den Einladungscode <b>{c.invite_code}</b> an alle weiter, die mitmachen sollen. In der App: „Mit Code beitreten“.</p>
       {:else}
-        <p>Link zur öffentlichen Seite: <a href="/challenge/{c.id}">/challenge/{c.id}</a></p>
+        <p>Link zur öffentlichen Seite: <a href="/challenge/{c.id}">{page.url.origin}/challenge/{c.id}</a></p>
       {/if}
       <p class="small muted">Änderungen nach der Freigabe bitte per Mail an uns.</p>
     </div>

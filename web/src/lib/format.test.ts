@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaLabel, fromLocalInput, hostStatus, km, localInput, period, rulesText, tileFill } from "./format";
+import { areaLabel, days, fromLocalInput, hostStatus, inDays, km, localInput, period, rulesText, tileFill } from "./format";
 import { stepOf } from "./steps";
 
 describe("Zeiten in Berliner Zeit", () => {
@@ -20,6 +20,7 @@ describe("Zeiten in Berliner Zeit", () => {
     expect(period("2026-11-16T08:00:00Z", "2026-12-06T08:00:00Z")).toBe("16.11. bis 6.12.2026");
     expect(period("2026-12-20T08:00:00Z", "2027-01-06T08:00:00Z")).toBe("20.12.2026 bis 6.1.2027");
     expect(period(null, null)).toBe("Zeitraum offen");
+    expect(period("2027-05-08T08:00:00Z", "2027-05-08T12:00:00Z")).toBe("8.5.2027, 10:00 bis 14:00 Uhr");
   });
 });
 
@@ -36,6 +37,7 @@ describe("Texte", () => {
   it("Status aus Sicht der Veranstalter", () => {
     expect(hostStatus({ status: "in_review" }).label).toBe("Angefragt");
     expect(hostStatus({ status: "created", challenge_status: "running" }).label).toBe("Läuft");
+    expect(hostStatus({ status: "created", challenge_status: null }).label).toBe("Gelöscht");
   });
   it("Regelwerte in Klartext", () => {
     const t = rulesText({ duration_seconds: 1814400, min_tile_seconds: 600, tiles: "built", tile_edge_m: 75, pot_start: 15, pot_interval: 86400, pot_step: 2, pot_max: 30, fade_strong: 604800, fade_open: 1296000, public_team_min: 5 });
@@ -53,5 +55,14 @@ describe("Texte", () => {
     expect(stepOf("visibility_missing")).toBe("sicht");
     expect(stepOf("terms_missing")).toBe("anlass");
     expect(stepOf("organizer_missing")).toBe("konto");
+  });
+});
+
+describe("Tage", () => {
+  it("Dauer und Abstand", () => {
+    expect(days(1)).toBe("1 Tag");
+    expect(days(21)).toBe("21 Tage");
+    expect(inDays(1)).toBe("morgen");
+    expect(inDays(98)).toBe("in 98 Tagen");
   });
 });

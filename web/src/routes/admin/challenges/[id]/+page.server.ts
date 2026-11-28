@@ -61,7 +61,9 @@ export const actions: Actions = {
     } catch (e) {
       return asFail(e);
     }
-    return { done: "Gespeichert. Die Veranstalter bekommen eine Mail." };
+    // Eine Mail gibt es nur für Änderungen, die Veranstalter betreffen (nicht für den Hinweis).
+    const mail = Object.keys(p).some((k) => k !== "notice") && !!c.request?.organizer;
+    return { done: mail ? "Gespeichert. Die Veranstalter bekommen eine Mail." : "Gespeichert." };
   },
   starten: async ({ request, locals, params }) => {
     const form = await request.formData();
@@ -96,7 +98,7 @@ export const actions: Actions = {
       }
       return asFail(new DbError(body.error ?? "Löschen hat nicht geklappt. Läuft die Edge Function?", body.hint ?? null, "P0001", null));
     }
-    void data;
-    redirect(303, "/admin/challenges");
+    const cancelled = (data as { action?: string } | null)?.action === "challenge_cancelled";
+    redirect(303, `/admin/challenges?geloescht=${cancelled ? "abgesagt" : "1"}`);
   },
 };

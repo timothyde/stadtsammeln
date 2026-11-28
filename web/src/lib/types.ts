@@ -28,6 +28,7 @@ export type MyRequest = {
   preview: { tiles?: number; playable?: number; reach_m?: number; area_km2?: number; too_large?: boolean } | null;
   center_name: string | null; preview_pending: boolean; errors: DbIssue[];
   challenge_id: string | null; challenge_name: string | null; challenge_status: string | null; created_at: string; updated_at: string;
+  challenge_starts_at: string | null; challenge_ends_at: string | null; challenge_visibility: string | null;
 };
 
 export type GeoJSONGeometry = { type: string; coordinates: unknown };

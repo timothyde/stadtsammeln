@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { CHALLENGE_STATUS, days, num, ORIGIN, period } from "$lib/format";
+  import { CHALLENGE_STATUS, days, inDays, num, ORIGIN, period } from "$lib/format";
 
   let { data, children } = $props();
   const qs = $derived(new URLSearchParams({ ...(data.filter !== "alle" ? { status: data.filter } : {}), ...(data.q ? { q: data.q } : {}) }).toString());
@@ -34,7 +34,7 @@
         <a class="item" href="/admin/challenges/{c.id}{qs ? `?${qs}` : ''}" aria-current={page.params.id === c.id ? "page" : undefined}>
           <span class="l1"><span>{c.name}</span><span class="badge {st.tone}">{st.label}</span></span>
           <span class="l2">{c.municipality ?? "ohne Kommune"} · {c.visibility === "invite" ? "privat" : "öffentlich"} · {c.request_id ? (c.organization ?? c.organizer_name ?? "Anfrage") : ORIGIN[c.origin] ?? c.origin}</span>
-          <span class="l3">{period(c.starts_at, c.ends_at)}{c.status === "running" ? ` · noch ${days(c.card.days_left)}` : c.card.days_to_start ? ` · in ${days(c.card.days_to_start)}` : ""} · {num(c.members)} dabei · {num(c.card.teams)} Teams · {num(c.card.cared_percent)} %</span>
+          <span class="l3">{period(c.starts_at, c.ends_at)}{c.status === "running" ? ` · noch ${days(c.card.days_left)}` : c.card.days_to_start ? ` · ${inDays(c.card.days_to_start)}` : ""} · {num(c.members)} dabei · {num(c.card.teams)} Teams · {num(c.card.cared_percent)} %</span>
         </a>
       {:else}
         <p class="empty">Keine Challenge passt zu Filter und Suche.</p>

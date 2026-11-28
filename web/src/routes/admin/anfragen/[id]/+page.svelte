@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
+  import { invalidate } from "$app/navigation";
   import Map from "$lib/components/Map.svelte";
   import { areaLabel, dateTime, km, localInput, longDate, num, ORG_KIND, period, REQUEST_STATUS, rulesText } from "$lib/format";
 
@@ -9,6 +10,17 @@
   const open = $derived(["submitted", "in_review"].includes(r.status));
   const v = $derived((form && "values" in form && form.values ? form.values : null) as Record<string, string> | null);
   const errorsNoPreview = $derived(r.errors.filter((e) => e.code !== "terms_missing"));
+  const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
+
+  // Das Öffnen setzt „In Prüfung“, die Liste daneben wurde parallel geladen: einmal nachladen.
+  let synced = "";
+  $effect(() => {
+    const item = data.list?.find((x) => x.id === r.id);
+    if (item && item.status !== r.status && synced !== r.id + r.status) {
+      synced = r.id + r.status;
+      invalidate("admin:anfragen");
+    }
+  });
   const mail = $derived(r.email ? `mailto:${r.email}?subject=${encodeURIComponent(`Deine Anfrage „${r.name ?? "Challenge"}“`)}` : null);
 </script>
 
@@ -62,7 +74,7 @@
       <section class="card stack">
         <h3>Anlass</h3>
         <p style="white-space: pre-line">{r.description ?? "–"}</p>
-        {#if r.organization}<p class="small muted">{r.host_public ? `Möchte öffentlich als Veranstalter genannt werden: ${r.organization}.` : "Möchte nicht öffentlich genannt werden."}</p>{/if}
+        {#if r.organization}<p class="small muted">{r.host_public ? `Möchte öffentlich als Veranstalter genannt werden: ${sentence(r.organization)}` : "Möchte nicht öffentlich genannt werden."}</p>{/if}
       </section>
 
       {#if open}
