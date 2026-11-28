@@ -99,16 +99,8 @@
           <div class="ad-frame" id="ad-frame">
             <div class="ad-dash"></div><div class="ad-frame-t" style="font-size:14px;color:#CECBF6">Beutel in den Rahmen</div>
             <div class="ad-bag">
-              <svg width="150" height="170" viewBox="0 0 150 170" aria-hidden="true">
-                <ellipse cx="75" cy="158" rx="52" ry="7" fill="#1A1830"/>
-                <path d="M38 52c-14 30-18 72-6 92 10 14 76 14 86 0 12-20 8-62-6-92-20-8-54-8-74 0z" fill="#3C3489"/>
-                <path d="M50 62c-8 26-9 58-2 76" stroke="#534AB7" stroke-width="7" stroke-linecap="round" fill="none"/>
-                <path d="M96 60c6 18 9 40 6 62" stroke="#2D2770" stroke-width="5" stroke-linecap="round" fill="none"/>
-                <path d="M58 52c4-10 30-10 34 0" fill="#3C3489"/>
-                <path d="M63 48c-6-12-18-16-24-12 8 0 14 6 16 14zM87 48c6-12 18-16 24-12-8 0-14 6-16 14z" fill="#534AB7"/>
-                <ellipse cx="75" cy="47" rx="10" ry="6" fill="#7F77DD"/>
-              </svg>
-              <div style="font-size:14px;color:#CECBF6">Foto aufgenommen</div>
+              <img src="/demo/sackfoto.webp" width="560" height="560" alt="Foto eines vollen Müllsacks mit gesammelten Flaschen, Dosen und Bechern" decoding="async" fetchpriority="low" />
+              <span>Foto aufgenommen</span>
             </div>
             <div class="ad-flash" id="ad-flash"></div>
           </div>
@@ -195,7 +187,7 @@
       <button class="ad-play" id="ad-play" type="button"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path id="ad-play-icon" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg><span id="ad-play-t">Pause</span></button>
       <p>Probieren Sie es aus: Sechseck antippen, Punkt ziehen oder Pfeiltasten. Im Zeitraffer, zehn Minuten dauern hier vier Sekunden.</p>
     </div>
-    <p class="ad-credit">Karte: Altstadt von Werne, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>. Teams und Punkte sind ausgedacht.</p>
+    <p class="ad-credit">Karte: Altstadt von Werne, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>. Teams und Punkte sind ausgedacht, das Sackfoto ist KI-generiert.</p>
   </div>
   <p class="sr-only" aria-live="polite" id="ad-say"></p>
 </figure>

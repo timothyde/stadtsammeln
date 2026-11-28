@@ -64,6 +64,10 @@
       </div>
       <p class="fine">Kostenlos, ohne Vertrag, ohne Werbung. Der Quellcode ist offen.</p>
     </div>
+    <div class="hero-photo">
+      <img src="/bilder/sammeln-1536.webp" srcset="/bilder/sammeln-768.webp 768w, /bilder/sammeln-1536.webp 1536w" sizes="(min-width: 1000px) and (max-width: 1279px) 620px, 100vw" width="1536" height="1024" alt="Vier Menschen sammeln mit Greifzangen und Säcken Müll an einer Straße mit Bäumen und Backsteinhäusern." decoding="async" />
+      <p>Bild: KI-generiert</p>
+    </div>
     <AppDemo />
   </div>
 </section>
@@ -157,10 +161,23 @@
 <style>
   /* Dunkler Kopf, in dem das Telefon die Hauptrolle spielt; darunter ruhige Abschnitte auf Papier. */
   .hero { background: var(--night); color: #fff; overflow: hidden; }
+  /* Sammelnde als Fotoband über die ganze Breite: auf dem Handy zwischen Text und Telefon, breit unter beiden.
+     Das Foto ist grau und nimmt über mix-blend-mode das Nachtblau an, oben und unten läuft es in den Grund aus. */
+  .hero-photo { position: relative; grid-column: 1 / -1; margin-inline: calc(50% - 50vw); height: clamp(260px, 30vw, 440px); }
+  .hero-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 62% 74%; mix-blend-mode: luminosity; opacity: 0.62; }
+  .hero-photo::after { content: ""; position: absolute; inset: -2px 0; background: linear-gradient(180deg, var(--night) 0%, rgb(38 33 92 / 0.82) 7%, rgb(38 33 92 / 0.5) 16%, rgb(38 33 92 / 0.2) 26%, rgb(38 33 92 / 0) 36%, rgb(38 33 92 / 0) 64%, rgb(38 33 92 / 0.2) 74%, rgb(38 33 92 / 0.5) 84%, rgb(38 33 92 / 0.82) 93%, var(--night) 100%); }
+  .hero-photo p { position: absolute; z-index: 1; right: var(--gutter); bottom: 10px; font-size: 11px; color: rgb(255 255 255 / 0.55); }
+  @media (min-width: 1000px) { .hero-photo { grid-row: 2; margin-top: -24px; margin-bottom: -80px; } .hero-photo::after { background: linear-gradient(180deg, var(--night) 0%, rgb(38 33 92 / 0.82) 7%, rgb(38 33 92 / 0.5) 16%, rgb(38 33 92 / 0.2) 26%, rgb(38 33 92 / 0) 38%); } }
   .hero-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 44px; padding-top: 44px; padding-bottom: 64px; align-items: center; }
   @media (min-width: 1000px) { .hero-in { grid-template-columns: minmax(0, 1fr) auto; gap: 56px; padding-top: 64px; padding-bottom: 80px; } }
   /* Bis 1279 px stehen die Schritte unter dem Telefon, die rechte Spalte wird hoch: Text oben ausrichten. */
-  @media (min-width: 1000px) and (max-width: 1279px) { .hero-in { align-items: start; } .copy { padding-top: 56px; } }
+  @media (min-width: 1000px) and (max-width: 1279px) {
+    .hero-in { align-items: start; } .copy { padding-top: 56px; }
+    /* Links unter dem Text ist Platz: Dort steht das Foto als Kachel, das Telefon reicht über beide Zeilen. */
+    .hero-in > :global(.ad-demo) { grid-row: 1 / span 2; }
+    .hero-photo { grid-column: 1; grid-row: 2; margin: 0; height: 340px; border-radius: var(--radius); overflow: hidden; }
+    .hero-photo::after { background: none; }
+  }
   .copy { display: flex; flex-direction: column; gap: 22px; max-width: 34rem; }
   .kicker { color: var(--violet-4); font-size: 15px; font-weight: 500; }
   .hero h1 { font-size: clamp(40px, 6.2vw, 64px); letter-spacing: -0.02em; line-height: 1.02; }
