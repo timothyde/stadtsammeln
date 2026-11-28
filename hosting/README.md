@@ -2,7 +2,7 @@
 
 Ein Server mit Docker Compose, ohne Coolify (`unterlagen/web.md`, „Betrieb“): Caddy für Zertifikate, Grundkarte und Reverse Proxy, die Web-App (`web/`), der Anlege-Job (`jobs/anlegen/`) und seit 28.11.2026 auch Supabase selbst (Postgres, Auth, PostgREST, Realtime, Storage, Edge Functions, Envoy als Gateway). Warum und mit welchen Entscheidungen: `unterlagen/umzug-hetzner.md`.
 
-**Stand:** 28.11.2026. Live unter https://stadtsammeln.timothy.de, Grundkarte vorerst von OpenFreeMap. Supabase läuft auf dem Server mit allen Migrationen, ganz Deutschland in `osm.*` (1,54 GB) und grünen Prüfungen (`supabase/checks/`, Ende-zu-Ende über das Gateway). Die nächtliche Sicherung läuft, die Probe-Rücksicherung ist grün. Seit 28.11.2026 abends (18:46 UTC) sprechen Web-App und Job mit Supabase auf diesem Server, die Daten der Cloud samt Retreat-Challenge sind umgezogen (`umzug-hetzner.md`, „Umzug der Daten“). Die iOS-App tut das ab dem nächsten TestFlight-Build, 0.1.0 (1) zeigt noch auf die Cloud. Mailversand über Lettermint läuft seit 28.11.2026 abends.
+**Stand:** 28.11.2026. Live unter https://stadtsammeln.timothy.de, Grundkarte vorerst von OpenFreeMap. Supabase läuft auf dem Server mit allen Migrationen, ganz Deutschland in `osm.*` (1,54 GB) und grünen Prüfungen (`supabase/checks/`, Ende-zu-Ende über das Gateway). Die nächtliche Sicherung läuft, die Probe-Rücksicherung ist grün. Seit 28.11.2026 abends (18:46 UTC) sprechen Web-App und Job mit Supabase auf diesem Server, die Daten der Cloud samt Retreat-Challenge sind umgezogen (`umzug-hetzner.md`, „Umzug der Daten“). Die iOS-App tut das seit TestFlight-Build 0.1.0 (2) vom 28.11.2026, 0.1.0 (1) zeigt noch auf die Cloud. Mailversand über Lettermint läuft seit 28.11.2026 abends.
 
 ## Server
 
