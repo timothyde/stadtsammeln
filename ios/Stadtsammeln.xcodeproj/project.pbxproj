@@ -27,6 +27,7 @@
 		B31BE3D4A33CF3FD103F836C /* MapLibre in Frameworks */ = {isa = PBXBuildFile; productRef = 8CC03797CB62CB35E4B32144 /* MapLibre */; };
 		B5F9E89588180C611AA8098B /* ErststartJoin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84054DA2D25879093D5A5616 /* ErststartJoin.swift */; };
 		B6B754F0ACAF9600CF8FAA49 /* RankingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D538950DB8DC08E096255AF /* RankingView.swift */; };
+		C38EBE22134DBDC8D312FD26 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 8F88B6E0F950412885F28006 /* PrivacyInfo.xcprivacy */; };
 		C771BF28717172CA0DA88F62 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A0DBD2602108E253AD319B0 /* Theme.swift */; };
 		E5FC21A68320DEE5C5A1F8AE /* ErststartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F67F9A8B48E23294018FF5DB /* ErststartView.swift */; };
 /* End PBXBuildFile section */
@@ -46,6 +47,7 @@
 		84054DA2D25879093D5A5616 /* ErststartJoin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErststartJoin.swift; sourceTree = "<group>"; };
 		86F214DA48553D5DB0522134 /* AdminView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminView.swift; sourceTree = "<group>"; };
 		8A0DBD2602108E253AD319B0 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		8F88B6E0F950412885F28006 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		969100D7AB94B20CC2002B9D /* TeamView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamView.swift; sourceTree = "<group>"; };
 		A15887C75123F24387DE0E38 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		A18058B49516A1C9452CD0C5 /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
@@ -139,6 +141,7 @@
 			children = (
 				60527B200252EFAC619F35B9 /* Assets.xcassets */,
 				A15887C75123F24387DE0E38 /* Info.plist */,
+				8F88B6E0F950412885F28006 /* PrivacyInfo.xcprivacy */,
 				FC1C11D1DA134A0BD1DCFB7E /* App */,
 				7C2AFC9E617ABC53ADD1C935 /* Services */,
 				A143F335E20C81B2DC25A88C /* Views */,
@@ -223,6 +226,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				8BFDC5ADA77CA139937AB027 /* Assets.xcassets in Resources */,
+				C38EBE22134DBDC8D312FD26 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
