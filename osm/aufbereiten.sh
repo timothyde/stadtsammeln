@@ -28,7 +28,14 @@ DENO=(deno run --allow-read --allow-write --v8-flags=--max-old-space-size=6144)
 
 laden_auszug() {
   mkdir -p "$OSM_DIR"
-  curl -sSL --fail -o "$PBF.part" "$URL"
+  # Geofabrik bricht lange Downloads gern ab: fortsetzen statt neu anfangen, bis zu 30 Versuche.
+  local i
+  for i in $(seq 1 30); do
+    curl -sSL --fail -C - --speed-limit 20000 --speed-time 60 --connect-timeout 30 -o "$PBF.part" "$URL" && break
+    [ "$i" -lt 30 ] || { echo "Download nach 30 Versuchen abgebrochen, $PBF.part bleibt zum Fortsetzen liegen." >&2; exit 1; }
+    echo "Download unterbrochen, Versuch $((i + 1)) setzt fort ($(du -h "$PBF.part" | cut -f1))" >&2
+    sleep 10
+  done
   curl -sSL --fail -o "$PBF.md5" "$URL.md5"
   local sum
   sum="$(md5 -q "$PBF.part" 2>/dev/null || md5sum "$PBF.part" | cut -d' ' -f1)"

@@ -1,6 +1,6 @@
 # Daten aus OpenStreetMap
 
-**Stand:** 28.11.2026, gebaut auf dem Branch `claude/osm-auszug`, lokal eingespielt, noch nicht in der Cloud.
+**Stand:** 28.11.2026, in `main`, lokal mit dem Auszug vom 27.11.2026 eingespielt (Zahlen unter „Erster Lauf“), noch nicht in der Cloud. Dort braucht es Supabase Pro (siehe „Größe“).
 
 Seit 28.11.2026 fragt Stadtsammeln keinen fremden Dienst mehr nach Daten aus OpenStreetMap (vorher Overpass). Einmal im Monat bereitet ein Skript am Mac den Deutschland-Auszug von Geofabrik auf und spielt das Ergebnis in Postgres ein. Gespeichert werden keine Rohdaten, nur drei Dinge:
 
@@ -51,9 +51,32 @@ osm/aufbereiten.sh einspielen     # in die lokale Datenbank, osm.take_over()
 3. **Kacheln:** `kacheln.ts teilen` rechnet die Merkmale in Meter der Ebene um und verteilt sie auf Blöcke von 25 × 25 km mit 1 km Rand, `kacheln.ts rechnen i/n` rechnet die Blöcke parallel (`TEILE`, Standard 8).
 4. **Einspielen:** Ladetabellen per `\copy`, dann `osm.take_over(stand, quelle)`. Gemeinden sind Grenzen mit achtstelligem Gemeindeschlüssel (kreisfreie Städte einmal, mit der feineren Stufe), ihr Mittelpunkt ist der Ort mit ihrem Namen darin, sonst die Mitte der Fläche. Stadtteile gehören zu der Gemeinde, in der ihr innerer Punkt liegt, Postleitzahlen zählen nur mit fünf Ziffern und innerhalb einer Gemeinde.
 
-**In die Cloud** nur mit Timothys OK: Migration wie üblich, dann die fertigen Tabellen aus der lokalen Datenbank übertragen, statt dort neu zu rechnen (`pg_dump --data-only --schema=osm` lokal, `psql` gegen die Cloud). Die Verbindung zur Cloud nie ins Log.
+**In die Cloud** nur mit Timothys OK und erst, wenn das Projekt auf Pro ist (siehe „Größe“): Migration wie üblich, dann die fertigen Tabellen aus der lokalen Datenbank übertragen, statt dort neu zu rechnen (`pg_dump --data-only --schema=osm` lokal, `psql` gegen die Cloud). Die Verbindung zur Cloud nie ins Log.
 
 > **Reihenfolge beachten:** Edge Functions (`create_challenge`), Anlege-Job und Web-App aus diesem Stand brauchen die Migration `20261128160000_osm.sql` und gefüllte Tabellen `osm.*`. Wer sie vorher aus `main` in die Cloud deployt, legt keine Challenge mehr an („Keine Daten aus OpenStreetMap geladen“) und die Suche im Formular bleibt leer. Also erst Migration, dann Daten, dann `osm_stand()` in der Cloud prüfen, erst danach Functions, Job und Web-App.
+
+## Erster Lauf
+
+Am 28.11.2026 mit dem Auszug vom 27.11.2026 auf dem MacBook, `TEILE` 8:
+
+| Schritt | Dauer | Ergebnis |
+|---|---|---|
+| Laden | gut 1,5 Stunden, mit Abbrüchen | 4,89 GB; `laden-auszug` setzt abgebrochene Downloads fort |
+| Filtern und Export | 257 s | 27,5 Mio. Merkmale, davon 19,3 Mio. in 701 Blöcken |
+| Kacheln und Grenzen | 332 s | 14.556.567 Kacheln, 41.101 Grenzen, 47.611 Orte |
+| Einspielen | 263 s | 10.936 Gemeinden, 20.287 Stadtteile, 8.171 Postleitzahlen |
+
+Der Arbeitsordner wächst dabei auf gut 15 GB (der GeoJSON-Export allein 12 GB), ein einzelner Prozess brauchte höchstens 3,6 GB Speicher.
+
+Stufen über ganz Deutschland: 7.493.277 Kacheln mit Stufe 2, davon 3.791.476 nur über einen Weg nahe der Bebauung, 5.317.652 mit Stufe 1, 1.745.638 mit Stufe 0 (die übrigen Kacheln haben keinen Eintrag). Werne (`05978040`) zum Vergleich mit der alten Demo über Overpass: 5.621 Kacheln im Gebiet, spielbar mit `built` 2.351 statt 1.566, mit `walkable` 2.526, mit `all` 5.211; am Stadtsee alle 11 Ufer-Kacheln statt 3 von 10. Grenze und Kacheln von Werne lesen dauert lokal zusammen unter 0,2 s.
+
+## Größe
+
+Das Schema `osm` belegt 1,52 GB: `osm.tile` 1,21 GB (davon 0,31 GB Index), `osm.boundary` 0,30 GB, der Rest wenige MB. Geometrie gibt es nur bei den Grenzen; eine Kachel ist nur ihr Schlüssel `q,r` mit Stufe, Zahl der Orte und Name, Mittelpunkt und Umriss rechnet `grid.ts`.
+
+- **Supabase Free** erlaubt 500 MB Datenbank, über der Grenze schaltet Supabase das Projekt auf nur lesen. Die Daten also erst einspielen, wenn das Projekt auf Pro ist (8 GB inklusive), oder auf dem eigenen Server (`hosting/`).
+- **Kleiner** ginge es mit einem Auszug nur für ein Land (etwa Nordrhein-Westfalen bei Geofabrik, grob ein Zehntel der Fläche, geschätzt 200 bis 250 MB), ohne Kacheln der Stufe 0 (12 % der Zeilen, dann fehlen nur bei `tiles = all` die Namen) oder mit Namen in einer eigenen Tabelle. Für Free reicht davon nur der Länderauszug.
+- `NAH=--nah` ist nicht nötig: Es speichert nur zusätzlich Kacheln ohne Eigenes nahe einer Straße für schönere Namen bei `tiles = all`.
 
 ## Lizenz
 
