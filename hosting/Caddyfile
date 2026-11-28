@@ -1,0 +1,47 @@
+# Caddy: Zertifikate, Grundkarte und Reverse Proxy für die Web-App.
+# Logs ohne volle IP-Adressen (IPv4 /24, IPv6 /48), ohne Cookies und Query, nach 7 Tagen gelöscht.
+{
+	email {$ACME_EMAIL}
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 50MiB
+			roll_keep_for 168h
+		}
+		format filter {
+			request>remote_ip ip_mask 24 48
+			request>client_ip ip_mask 24 48
+			request>uri regexp "\?.*$" ""
+			request>headers>Cookie delete
+			request>headers>Authorization delete
+			request>headers>Referer delete
+			resp_headers>Set-Cookie delete
+		}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		-Server
+	}
+
+	# Grundkarte: eine große Datei, MapLibre lädt per Range-Anfrage nur die nötigen Teile.
+	@karte path /karte/*.pmtiles
+	handle @karte {
+		root * /srv
+		header Cache-Control "public, max-age=86400"
+		file_server
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

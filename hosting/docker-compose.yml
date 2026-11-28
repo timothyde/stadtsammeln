@@ -1,0 +1,58 @@
+# Ein Server mit Caddy, Web-App und Anlege-Job (unterlagen/web.md, „Betrieb“). Supabase läuft
+# zunächst in der Cloud; ein Umzug tauscht nur Adresse und Schlüssel in .env.
+#
+#   cp .env.example .env    # Werte eintragen, chmod 600 .env
+#   docker compose up -d --build
+name: stadtsammeln
+
+services:
+  caddy:
+    image: caddy:2.11.1-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./karte:/srv/karte:ro          # Grundkarte als PMTiles, siehe README
+      - caddy_data:/data
+      - caddy_config:/config
+      - caddy_logs:/var/log/caddy
+    depends_on: [web]
+
+  web:
+    build: { context: .., dockerfile: web/Dockerfile }
+    restart: unless-stopped
+    environment:
+      ORIGIN: https://${DOMAIN}
+      PUBLIC_SUPABASE_URL: ${SUPABASE_URL}
+      PUBLIC_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY}
+      PUBLIC_APP_LINK: ${APP_LINK:-}
+      PUBLIC_SOURCE_URL: ${SOURCE_URL:-}
+      PUBLIC_BASEMAP: /karte/${BASEMAP_FILE:-deutschland.pmtiles}
+      # Hinter Caddy: echte Adresse und Protokoll aus den Kopfzeilen (nur für Cookies und Links).
+      PROTOCOL_HEADER: x-forwarded-proto
+      HOST_HEADER: x-forwarded-host
+      BODY_SIZE_LIMIT: 2M
+    expose: ["3000"]
+
+  job:
+    build: { context: .., dockerfile: jobs/anlegen/Dockerfile }
+    restart: unless-stopped
+    environment:
+      SUPABASE_URL: ${SUPABASE_URL}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+      WEB_URL: https://${DOMAIN}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      MAIL_FROM: ${MAIL_FROM:-}
+      JOB_INTERVAL_S: ${JOB_INTERVAL_S:-30}
+
+volumes:
+  caddy_data:
+  caddy_config:
+  caddy_logs:

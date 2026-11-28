@@ -1,0 +1,18 @@
+# Build-Kontext für web/Dockerfile und jobs/anlegen/Dockerfile ist das Repository.
+**/node_modules
+**/.DS_Store
+.git
+ios
+prototyp
+unterlagen
+scripts
+supabase/.temp
+supabase/.branches
+supabase/migrations
+supabase/checks
+web/build
+web/.svelte-kit
+web/static/karte/*.pmtiles
+**/.env
+**/.env.*
+*.key
