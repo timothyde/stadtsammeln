@@ -41,7 +41,6 @@ struct RunningView: View {
     let r = app.round
     let tile = r.tile
     let minSecs = tile?.minSeconds ?? r.round?.minTileSeconds ?? 180
-    let secs = tile?.secondsToday ?? 0
     ZStack(alignment: .top) {
       Palette.roundBackground.ignoresSafeArea()
       VStack(spacing: 16) {
@@ -60,11 +59,15 @@ struct RunningView: View {
         Text(titleText(r)).font(.title3.bold()).foregroundStyle(.white).multilineTextAlignment(.center)
           .padding(.horizontal, 20)
 
-        Ring(progress: minSecs > 0 ? Double(secs) / Double(minSecs) : 0,
-             done: tile?.pointsToday != nil,
-             center: Format.minutes(secs),
-             caption: "von \(Format.minutes(minSecs))")
-          .frame(width: saver ? 260 : 200, height: saver ? 260 : 200)
+        // Jede Sekunde neu: Serverstand plus Weiterzählen seit der letzten Antwort.
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+          let secs = r.tileSecondsShown(at: context.date)
+          Ring(progress: minSecs > 0 ? Double(secs) / Double(minSecs) : 0,
+               done: tile?.pointsToday != nil,
+               center: Format.minutes(secs),
+               caption: "von \(Format.minutes(minSecs))")
+        }
+        .frame(width: saver ? 260 : 200, height: saver ? 260 : 200)
 
         Text(hintText(r)).font(.callout).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center)
           .padding(.horizontal, 24)
@@ -79,10 +82,12 @@ struct RunningView: View {
           Spacer()
         }
 
-        HStack {
-          stat("\(r.round?.points ?? 0)", "Punkte")
-          stat("\(r.round?.tilesScored ?? 0)", "Kacheln")
-          stat(Format.minutes(r.round?.collectSeconds ?? 0), "gesammelt")
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+          HStack {
+            stat("\(r.round?.points ?? 0)", "Punkte")
+            stat("\(r.round?.tilesScored ?? 0)", "Kacheln")
+            stat(Format.minutes(r.collectSecondsShown(at: context.date)), "gesammelt")
+          }
         }
         .padding(.horizontal, 20)
 
@@ -160,7 +165,7 @@ struct Ring: View {
         .trim(from: 0, to: done ? 1 : min(1, max(0, progress)))
         .stroke(done ? Palette.toast : Palette.teamLight, style: StrokeStyle(lineWidth: 16, lineCap: .round))
         .rotationEffect(.degrees(-90))
-        .animation(.easeInOut(duration: 0.6), value: progress)
+        .animation(.linear(duration: 0.9), value: progress)
       VStack(spacing: 2) {
         Text(center).font(.system(size: 44, weight: .bold).monospacedDigit()).foregroundStyle(.white)
         Text(caption).font(.subheadline).foregroundStyle(.white.opacity(0.65))

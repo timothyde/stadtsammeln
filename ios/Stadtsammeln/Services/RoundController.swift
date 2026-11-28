@@ -4,7 +4,8 @@ import Observation
 import UIKit
 
 /// Ablauf einer Runde: Start, Spur senden, Ende, Sackfoto, Wohin, Ergebnis.
-/// Die App zählt selbst nichts. Ring, Wertung und Ende kommen aus send_track.
+/// Gezählt und gewertet wird nur auf dem Server, Ring, Wertung und Ende kommen aus send_track.
+/// Zwischen zwei Antworten zählt nur die Anzeige weiter, solange der Server zuletzt Zeit gutgeschrieben hat.
 @MainActor
 @Observable
 final class RoundController {
@@ -17,6 +18,8 @@ final class RoundController {
   var tile: TileInfo?
   var inside = true
   var lastSync: Date?
+  /// Hat der Server beim letzten Stapel Sammelzeit gutgeschrieben? Nur dann zählt die Anzeige weiter.
+  var counting = false
   var syncProblem: String?
   var toast: ScoreItem?
   var scored: [ScoreItem] = []
@@ -28,6 +31,7 @@ final class RoundController {
   private var buffer: [TrackPoint] = []
   private var loop: Task<Void, Never>?
   private var sending = false
+  private var interval = 15
   private let backend: Backend
   private let location: LocationTracker
   /// Wird nach jeder Wertung und am Ende aufgerufen, damit Karte und Kopfzeile nachziehen.
@@ -81,18 +85,20 @@ final class RoundController {
     round = r
     tile = nil
     inside = true
+    counting = false
     buffer = []
     phase = .running
     UIApplication.shared.isIdleTimerDisabled = true
     location.start { [weak self] loc in self?.append(loc) }
-    let interval = max(5, r.sendIntervalSeconds ?? 15)
+    interval = max(5, r.sendIntervalSeconds ?? 15)
     loop?.cancel()
     loop = Task { [weak self] in
       // Erster Stand nach wenigen Sekunden, damit der Ring schnell erscheint.
       try? await Task.sleep(for: .seconds(4))
       while !Task.isCancelled {
         await self?.flush()
-        try? await Task.sleep(for: .seconds(interval))
+        let wait = self?.nextDelay() ?? 15
+        try? await Task.sleep(for: .seconds(wait))
       }
     }
   }
@@ -115,11 +121,13 @@ final class RoundController {
     defer { sending = false }
     let points = buffer
     buffer.removeAll()
+    let before = r.collectSeconds ?? 0
     do {
       let resp = try await backend.sendTrack(round: r.id, points: points)
       round = resp.round
       tile = resp.tile
       inside = resp.inside ?? false
+      counting = inside && resp.tile?.playable == true && (resp.round.collectSeconds ?? 0) > before
       lastSync = Date()
       syncProblem = nil
       if let new = resp.scored, !new.isEmpty {
@@ -139,6 +147,39 @@ final class RoundController {
       buffer = points + buffer
       syncProblem = AppError.wrap(error).message
     }
+  }
+
+  // MARK: Anzeige zwischen zwei Antworten
+
+  /// Sekunden seit der letzten Antwort, um die die Anzeige weiterzählt. Höchstens bis kurz nach
+  /// der nächsten erwarteten Antwort, danach wartet sie auf den Server.
+  func extraSeconds(at now: Date) -> Int {
+    guard phase == .running, counting, let lastSync else { return 0 }
+    return Int(min(max(0, now.timeIntervalSince(lastSync)), Double(interval + 5)))
+  }
+
+  /// Sekunden in der aktuellen Kachel für den Ring. Vor der Wertung bleibt die Anzeige eine
+  /// Sekunde unter der Mindestzeit stehen, bis der Server die Wertung meldet.
+  func tileSecondsShown(at now: Date) -> Int {
+    let server = tile?.secondsToday ?? 0
+    var shown = server + extraSeconds(at: now)
+    if tile?.pointsToday == nil, let minSecs = tile?.minSeconds ?? round?.minTileSeconds {
+      shown = min(shown, max(server, minSecs - 1))
+    }
+    return shown
+  }
+
+  func collectSecondsShown(at now: Date) -> Int {
+    (round?.collectSeconds ?? 0) + extraSeconds(at: now)
+  }
+
+  /// Wartezeit bis zum nächsten Senden. Fehlen der Kachel nur noch wenige Sekunden bis zur
+  /// Mindestzeit, geht der nächste Stapel kurz danach raus statt erst im normalen Takt.
+  private func nextDelay() -> Int {
+    guard counting, let t = tile, t.pointsToday == nil,
+          let minSecs = t.minSeconds ?? round?.minTileSeconds else { return interval }
+    let missing = minSecs - (t.secondsToday ?? 0)
+    return missing > 0 && missing + 2 < interval ? max(2, missing + 2) : interval
   }
 
   /// Der Server hat die Runde beendet (Stillstand, Höchstdauer oder Challenge vorbei).

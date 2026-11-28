@@ -1,6 +1,6 @@
 # Mitmach-Challenge: Technisches Konzept
 
-**Stand:** 28.11.2026, Kurztest gebaut (Supabase in der Cloud, Edge Functions, iOS-App; siehe „Gebaut für den Kurztest“)
+**Stand:** 28.11.2026, Kurztest gebaut (Supabase in der Cloud, Edge Functions, iOS-App; siehe „Gebaut für den Kurztest“), Ring zählt zwischen den Antworten weiter
 
 Ergänzt das [Gamification-Konzept](konzept.md). Die Spielregeln stehen dort, hier steht, wie sie gebaut werden. Was sich durch die Technik am Gamification-Konzept ändert, steht unter „Abweichungen“. Alle Zahlen sind wie dort Startwerte.
 
@@ -144,6 +144,8 @@ Im Gamification-Konzept sieht man die eigenen Kacheln und die des eigenen Teams 
 
 - SwiftUI ab iOS 17 (wegen `CLLocationUpdate` und `CLBackgroundActivitySession`), Swift-6-Compiler im Sprachmodus 5. Das Projekt entsteht mit XcodeGen aus `ios/project.yml`, das erzeugte `Stadtsammeln.xcodeproj` liegt mit im Repository.
 - Pakete: `supabase-swift` (Auth, Datenbank, Realtime, Speicher, Functions) und MapLibre Native, Grundkarte im Kurztest der Stil „positron“ von OpenFreeMap. Kein H3 auf dem Gerät: Die Umrisse kommen als GeoJSON aus dem Speicher. Welche Kachel gerade zählt, sagt nur der Server in der Antwort von `send_track`, die App rechnet nichts nach.
+- **Ring zwischen zwei Antworten:** Damit die Uhr nicht im Sendetakt springt, zählt die Anzeige ab der letzten Antwort sekundenweise weiter. Das tut sie nur, wenn der Server beim letzten Stapel Sammelzeit gutgeschrieben hat (also nicht bei Stillstand, schlechter Genauigkeit oder außerhalb), höchstens bis kurz nach der nächsten erwarteten Antwort, und vor der Wertung bleibt sie eine Sekunde unter der Mindestzeit stehen. Jede Antwort setzt den Stand neu. Fehlen nur noch wenige Sekunden bis zur Mindestzeit, schickt die App den nächsten Stapel gleich danach statt erst im Takt, damit die Wertung ohne Wartezeit kommt. Gezählt und gewertet wird weiter nur auf dem Server.
+- **Kacheln auf der Karte** sind die echten H3-Zellen und deshalb nicht ganz regelmäßig: In Werne sind die Kanten 68 bis 75 m lang, die Innenwinkel 115° bis 124°, und die Zellen stehen schräg zur Nordrichtung. Das kommt von der Projektion auf das Ikosaeder, nicht von der Karte. Ideale Sechsecke zu zeichnen hieße, dass Grenze auf der Karte und Zuordnung auf dem Server nicht mehr übereinstimmen. Hervorgehobene Ränder (gewählt, umkämpft) liegen in einer eigenen Ebene über den weißen, damit Nachbarn sie nicht überdecken.
 - **Verbindung:** `scripts/ios-config.sh` schreibt Adresse und anon-Schlüssel in `ios/Config/Secrets.xcconfig` (nicht im Repository), mit `lokal` für das lokale Supabase.
 - `Info.plist`: `NSLocationWhenInUseUsageDescription`, `NSCameraUsageDescription` und der Hintergrundmodus `location`. Während der Runde zeigt iOS die blaue Standortanzeige.
 - **Kamera** nur in der App (`UIImagePickerController` mit Quelle Kamera), kein Zugriff auf die Fotomediathek. Das Bild wird auf 1.280 Pixel und höchstens 900 KB verkleinert und neu gezeichnet, damit keine Metadaten wie Ort oder Gerät mitgehen. Im Simulator gibt es ein Ersatzbild.

@@ -82,11 +82,18 @@ struct TileMapView: UIViewRepresentable {
       fill.fillOpacity = NSExpression(forConstantValue: parent.dark ? 0.75 : 0.62)
       style.addLayer(fill)
 
-      let line = MLNLineStyleLayer(identifier: "tiles-line", source: src)
-      line.lineColor = NSExpression(mglJSONObject: ["to-color", ["get", "stroke"]])
-      line.lineWidth = NSExpression(mglJSONObject: ["get", "sw"])
-      line.lineOpacity = NSExpression(forConstantValue: 0.95)
-      style.addLayer(line)
+      // Benachbarte Kacheln teilen sich ihre Kanten. Hervorgehobene Ränder (gewählt, umkämpft)
+      // liegen deshalb in einer eigenen Ebene obendrauf, sonst malt ein Nachbar seinen weißen
+      // Rand je nach Reihenfolge über einzelne Kanten.
+      for (id, predicate) in [("tiles-line", "sw <= 1"), ("tiles-line-top", "sw > 1")] {
+        let line = MLNLineStyleLayer(identifier: id, source: src)
+        line.predicate = NSPredicate(format: predicate)
+        line.lineColor = NSExpression(mglJSONObject: ["to-color", ["get", "stroke"]])
+        line.lineWidth = NSExpression(mglJSONObject: ["get", "sw"])
+        line.lineOpacity = NSExpression(forConstantValue: 0.95)
+        line.lineJoin = NSExpression(forConstantValue: "round")
+        style.addLayer(line)
+      }
 
       shown = []
       apply(parent.features)
