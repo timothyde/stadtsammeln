@@ -2,7 +2,7 @@
 //   deno test supabase/functions/_shared/grid_test.ts
 // Der Mittelpunkt ist erfunden, keine echte Spur.
 
-import { cellKey, HexGrid, parseKey } from "./grid.ts";
+import { cellKey, globalGrid, gridForTiles, HexGrid, parseKey } from "./grid.ts";
 
 const CENTER = { lat: 51.2, lon: 8.3 };
 const EDGE = 75;
@@ -128,3 +128,66 @@ function assertEquals(actual: unknown, expected: unknown) {
 function assertClose(actual: number, expected: number, tol: number) {
   if (!(Math.abs(actual - expected) <= tol)) throw new Error(`erwartet ${expected} ± ${tol}, bekommen ${actual}`);
 }
+
+// Globales Raster: Ecken in einigen Orten am Rand und in der Mitte Deutschlands (Rathausplätze,
+// keine Spuren). Kanten auf dem Boden 74,90 bis 75,00 m, innerhalb einer Stadt gleich lang.
+const PLACES = [
+  { name: "Werne", lat: 51.664, lon: 7.634 },
+  { name: "Aachen", lat: 50.776, lon: 6.084 },
+  { name: "Görlitz", lat: 51.153, lon: 14.987 },
+  { name: "Flensburg", lat: 54.784, lon: 9.436 },
+  { name: "Lörrach", lat: 47.615, lon: 7.661 },
+];
+
+// Kurze Entfernung auf dem Ellipsoid (WGS 84) über die Krümmungsradien, für 75 m auf weit unter
+// 1 mm genau. Haversine rechnet auf der Kugel und liegt in Deutschland je nach Richtung bis 0,3 % daneben.
+function ellipsoid(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const e2 = 0.00669437999014;
+  const phi = rad((a.lat + b.lat) / 2);
+  const w = 1 - e2 * Math.sin(phi) ** 2;
+  const m = (6378137 * (1 - e2)) / w ** 1.5;
+  const n = 6378137 / Math.sqrt(w);
+  return Math.hypot(rad(b.lat - a.lat) * m, rad(b.lon - a.lon) * n * Math.cos(phi));
+}
+
+Deno.test("Globales Raster: Kanten 74,90 bis 75,00 m in ganz Deutschland, in einer Stadt gleich", () => {
+  const grid = globalGrid();
+  for (const p of PLACES) {
+    const { all } = grid.cellsAround(p, 2000);
+    let min = Infinity, max = 0;
+    for (const c of all) {
+      const ring = grid.outline(c).map(([lon, lat]) => ({ lat, lon }));
+      for (let i = 0; i < 6; i++) {
+        const d = ellipsoid(ring[i], ring[i + 1]);
+        min = Math.min(min, d);
+        max = Math.max(max, d);
+      }
+    }
+    if (min < 74.9 || max > 75.001) throw new Error(`${p.name}: Kanten ${min.toFixed(3)} bis ${max.toFixed(3)} m`);
+    // Innerhalb von 2 km um den Ort ändert sich der Maßstab um weniger als 0,01 %.
+    if ((max - min) / min > 0.0001) throw new Error(`${p.name}: ungleich ${min.toFixed(3)} bis ${max.toFixed(3)} m`);
+  }
+});
+
+Deno.test("Globales Raster: Ort liegt in seiner Kachel, Schlüssel hin und zurück", () => {
+  const grid = globalGrid();
+  for (const p of PLACES) {
+    const c = grid.cellAt(p);
+    if (ellipsoid(grid.cellCenter(c), p) > 75.2) throw new Error(`${p.name}: Mittelpunkt zu weit`);
+    assertEquals(grid.keyAt(grid.cellCenter(c)), cellKey(c));
+  }
+});
+
+Deno.test("Raster erkennen: globale Kacheln und alte um den Mittelpunkt", () => {
+  const g = globalGrid();
+  const c = g.cellAt(PLACES[0]);
+  const p = g.cellCenter(c);
+  const center = PLACES[0];
+  const global = gridForTiles([{ tile_key: cellKey(c), lat: p.lat, lon: p.lon }], center, 75);
+  assertEquals(global.center.lat, 51);
+  const local = new HexGrid(center, 75);
+  const q = local.cellCenter({ q: 2, r: -1 });
+  const old = gridForTiles([{ tile_key: "2,-1", lat: q.lat, lon: q.lon }], center, 75);
+  assertEquals(old.center.lat, center.lat);
+});

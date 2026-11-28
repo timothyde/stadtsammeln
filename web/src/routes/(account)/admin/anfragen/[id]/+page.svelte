@@ -56,7 +56,7 @@
         {#if r.job_task === "preview"}Der Job rechnet die Vorschau{r.job_attempts ? `, Versuch ${r.job_attempts}` : ""}.{/if}
         {#if r.job_task === "create"}Der Job legt die Challenge an.{/if}
         {#if r.job_task === "tiles"}Der Job lädt die Umrisse hoch.{/if}
-        {#if r.preview?.osm === false}Ohne Daten aus OpenStreetMap gerechnet (zu groß).{/if}
+        {#if r.preview?.osm === false}Ohne Daten aus OpenStreetMap gerechnet (zu groß).{:else if r.preview?.osm_date}Daten aus OpenStreetMap, Stand {longDate(r.preview.osm_date)}.{/if}
       </p>
       {#if r.job_error}
         <div class="notice bad row" style="justify-content: space-between">

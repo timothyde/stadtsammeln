@@ -1,11 +1,13 @@
-// Gebiete statt Kreise: Grenzen aus OpenStreetMap (Kommune über den Gemeindeschlüssel, Stadtteil
-// über die Relation, Postleitzahl), gezeichnete Flächen und Kreise. Dazu Mittelpunkt, Reichweite
-// und die Kacheln. Genutzt vom Anlege-Job (jobs/anlegen) und von scripts/stadt-challenge.ts.
+// Gebiete statt Kreise: Grenzen aus den eigenen Daten aus OpenStreetMap (osm.boundary: Kommune über
+// den Gemeindeschlüssel, Stadtteil über die Relation, Postleitzahl), gezeichnete Flächen und Kreise.
+// Dazu Mittelpunkt, Reichweite und die Kacheln aus dem globalen Raster (tiles.ts). Genutzt vom
+// Anlege-Job (jobs/anlegen), von scripts/stadt-challenge.ts und der Web-App.
 //
 // Rechnet nur. Koordinaten gehen nie in Logs: Fehlermeldungen nennen Namen und Zahlen.
 
-import { HexGrid, type LatLon } from "./grid.ts";
-import { buildTiles, distance, fetchOverpass, type OsmElement, overpassQuery, type TileOut } from "./osm.ts";
+import { type Cell, globalGrid, type HexGrid, type LatLon, withRing } from "./grid.ts";
+import { distance, type TileOut } from "./osm.ts";
+import { checkEdge, fetchBaseTiles, finishTiles, type Rpc, tileMode } from "./tiles.ts";
 
 export type Ring = LatLon[];
 /** Ein Polygon mit Außenring und Löchern. Ein Gebiet sind ein oder mehrere davon. */
@@ -18,28 +20,6 @@ export type Zone =
   | { kind: "district"; relation: number; name: string; municipality?: string; ags?: string }
   | { kind: "postal_code"; postal_code: string; name?: string };
 
-const same = (a: LatLon, b: LatLon) => Math.abs(a.lat - b.lat) < 1e-9 && Math.abs(a.lon - b.lon) < 1e-9;
-
-/** Setzt Wege einer Relation (Rolle outer oder inner) zu geschlossenen Ringen zusammen. */
-export function assembleRings(members: OsmElement["members"], role: string, label: string): Ring[] {
-  const parts = (members ?? [])
-    .filter((m) => m.type === "way" && m.role === role && m.geometry && m.geometry.length > 1)
-    .map((m) => m.geometry!.map((p) => ({ lat: p.lat, lon: p.lon })));
-  const out: Ring[] = [];
-  while (parts.length) {
-    let ring = parts.shift()!;
-    while (!same(ring[0], ring[ring.length - 1])) {
-      const end = ring[ring.length - 1];
-      const i = parts.findIndex((g) => same(g[0], end) || same(g[g.length - 1], end));
-      if (i < 0) throw new Error(`Die Grenze von ${label} ist nicht geschlossen.`);
-      const g = parts.splice(i, 1)[0];
-      ring = ring.concat(same(g[0], end) ? g.slice(1) : g.reverse().slice(1));
-    }
-    out.push(ring);
-  }
-  return out;
-}
-
 export function inRing(p: LatLon, ring: Ring): boolean {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -49,17 +29,6 @@ export function inRing(p: LatLon, ring: Ring): boolean {
     }
   }
   return inside;
-}
-
-/** Ordnet Innenringe dem Außenring zu, in dem sie liegen. */
-export function polygonsFromRings(outer: Ring[], inner: Ring[]): Area {
-  return outer.map((o) => ({ outer: o, holes: inner.filter((i) => inRing(i[0], o)) }));
-}
-
-export function relationArea(relation: OsmElement, label: string): Area {
-  const outer = assembleRings(relation.members, "outer", label);
-  if (!outer.length) throw new Error(`Die Grenze von ${label} hat keine Außenringe.`);
-  return polygonsFromRings(outer, assembleRings(relation.members, "inner", label));
 }
 
 export function inArea(area: Area): (p: LatLon) => boolean {
@@ -155,76 +124,80 @@ export function middle(area: Area): LatLon {
   return best ?? r[0];
 }
 
-const dateFilter = (osmDate: string | null) => (osmDate ? `[date:"${osmDate}T00:00:00Z"]` : "");
-const quote = (s: string) => s.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+type ZoneRow = {
+  name: string;
+  ags: string | null;
+  relation: number;
+  center: LatLon | null;
+  geojson: { type: string; coordinates: unknown };
+};
 
-/** Grenze einer Zone aus OpenStreetMap. */
-export async function fetchZone(zone: Zone, osmDate: string | null): Promise<{ area: Area; name: string }> {
-  let selector: string;
-  let label: string;
+const zoneKey = (zone: Zone): { kind: string; key: string; label: string } => {
   if (zone.kind === "municipality") {
     if (!/^[0-9]{8}$/.test(zone.ags)) throw new Error("Der Gemeindeschlüssel braucht 8 Ziffern.");
-    selector = `relation["boundary"="administrative"]["de:amtlicher_gemeindeschluessel"="${zone.ags}"]`;
-    label = zone.name || zone.ags;
-  } else if (zone.kind === "district") {
+    return { kind: "municipality", key: zone.ags, label: zone.name || zone.ags };
+  }
+  if (zone.kind === "district") {
     if (!Number.isInteger(zone.relation) || zone.relation <= 0) throw new Error("Die Relation des Stadtteils fehlt.");
-    selector = `relation(${zone.relation})`;
-    label = zone.name;
-  } else {
-    if (!/^[0-9]{5}$/.test(zone.postal_code)) throw new Error("Postleitzahlen haben 5 Ziffern.");
-    selector = `relation["boundary"="postal_code"]["postal_code"="${zone.postal_code}"]`;
-    label = zone.postal_code;
+    return { kind: "district", key: String(zone.relation), label: zone.name };
   }
-  const found = await fetchOverpass(`[out:json][timeout:90]${dateFilter(osmDate)};\n${selector};\nout geom;`, 120000);
-  if (found.length !== 1) throw new Error(`Grenze von ${label}: ${found.length} Relationen statt einer.`);
-  return { area: relationArea(found[0], label), name: found[0].tags?.name ?? label };
+  if (!/^[0-9]{5}$/.test(zone.postal_code)) throw new Error("Postleitzahlen haben 5 Ziffern.");
+  return { kind: "postal_code", key: zone.postal_code, label: zone.postal_code };
+};
+
+/** Grenze einer Zone aus osm.boundary. `center` ist bei Kommunen der Ort mit ihrem Namen. */
+export async function fetchZone(rpc: Rpc, zone: Zone, simplify = false): Promise<{ area: Area; name: string; center: LatLon | null; ags: string | null }> {
+  const { kind, key, label } = zoneKey(zone);
+  const row = await rpc<ZoneRow | null>("osm_zone", { p_kind: kind, p_key: key, p_simplify: simplify });
+  if (!row?.geojson) throw new Error(`Keine Grenze für ${label} in den Daten aus OpenStreetMap.`);
+  return { area: areaFromGeoJson(row.geojson), name: row.name ?? label, center: row.center, ags: row.ags };
 }
 
-/** Mittelpunkt: der Ort mit dem Namen (place=city/town/village/suburb) im Gebiet, sonst die Mitte. */
-export async function findCenter(area: Area, name: string | null, osmDate: string | null): Promise<{ center: LatLon; place: boolean }> {
-  const fallback = middle(area);
-  if (!name) return { center: fallback, place: false };
-  const bb = padBox(areaBox(area));
-  let places: OsmElement[] = [];
-  try {
-    places = await fetchOverpass(
-      `[out:json][timeout:60]${dateFilter(osmDate)};
-node["place"~"^(city|town|village|suburb|quarter)$"]["name"="${quote(name)}"](${bb.map((x) => x.toFixed(6)).join(",")});
-out;`,
-      90000,
-    );
-  } catch {
-    return { center: fallback, place: false };
+/** Gitterzellen, deren Mittelpunkt im Gebiet liegt. */
+export function cellsInArea(grid: HexGrid, area: Area): Cell[] {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const poly of area) {
+    for (const p of poly.outer) {
+      const [x, y] = grid.toXY(p);
+      x0 = Math.min(x0, x);
+      y0 = Math.min(y0, y);
+      x1 = Math.max(x1, x);
+      y1 = Math.max(y1, y);
+    }
   }
+  if (!Number.isFinite(x0)) return [];
   const inside = inArea(area);
-  const place = places.filter((e) => e.lat !== undefined && inside({ lat: e.lat!, lon: e.lon! }))
-    .sort((a, b) => distance(fallback, { lat: a.lat!, lon: a.lon! }) - distance(fallback, { lat: b.lat!, lon: b.lon! }))[0];
-  return place ? { center: { lat: place.lat!, lon: place.lon! }, place: true } : { center: fallback, place: false };
+  const range = grid.cellRange(x0, y0, x1, y1);
+  const out: Cell[] = [];
+  for (let r = range.r0; r <= range.r1; r++) {
+    for (let q = range.q0; q <= range.q1; q++) {
+      const [x, y] = grid.cellXY({ q, r });
+      if (x < x0 - grid.edge || x > x1 + grid.edge || y < y0 - grid.edge || y > y1 + grid.edge) continue;
+      if (inside(grid.cellCenter({ q, r }))) out.push({ q, r });
+    }
+  }
+  return out;
 }
 
-/** Wie viele Kacheln samt Ring höchstens entstehen (schnell, ohne OpenStreetMap). */
-export function countCells(area: Area, center: LatLon, edge: number): { inner: number; all: number } {
-  const grid = new HexGrid(center, edge);
-  const inside = inArea(area);
-  const inner = grid.cellsWithin(reach(center, area) + edge).inner.filter((c) => inside(grid.cellCenter(c)));
-  const keys = new Set(inner.map((c) => `${c.q},${c.r}`));
-  for (const c of inner) for (const n of grid.neighbors(c)) keys.add(`${n.q},${n.r}`);
-  return { inner: inner.length, all: keys.size };
+/** Wie viele Kacheln samt Ring höchstens entstehen (schnell, ohne Datenbank). */
+export function countCells(area: Area): { inner: number; all: number } {
+  const grid = globalGrid();
+  const inner = cellsInArea(grid, area);
+  return { inner: inner.length, all: withRing(grid, inner).length };
 }
 
-/** Kacheln eines Gebiets mit Lage und Namen aus OpenStreetMap. */
+/** Kacheln eines Gebiets aus dem globalen Raster, mit Lage und Namen aus osm.tile. */
 export async function areaTiles(
+  rpc: Rpc,
   area: Area,
   center: LatLon,
   rules: Record<string, unknown>,
-): Promise<{ tiles: TileOut[]; grid: HexGrid; elements: number }> {
-  const edge = Number(rules.tile_edge_m);
-  if (!Number.isFinite(edge) || edge < 30 || edge > 300) throw new Error("Die Kantenlänge der Kacheln braucht 30 bis 300 m.");
-  const mode = rules.tiles === "built" ? "built" : "all";
-  const osmDate = typeof rules.osm_date === "string" ? rules.osm_date : null;
-  const grid = new HexGrid(center, edge);
-  const query = overpassQuery(padBox(areaBox(area)), osmDate, mode === "built").replace("[timeout:25]", "[timeout:240]");
-  const elements = await fetchOverpass(query, 300000);
-  const tiles = buildTiles(center, reach(center, area) + edge, elements, mode, grid, inArea(area));
-  return { tiles, grid, elements: elements.length };
+): Promise<{ tiles: TileOut[]; grid: HexGrid; stored: number }> {
+  checkEdge(rules);
+  const mode = tileMode(rules);
+  const grid = globalGrid();
+  const inner = cellsInArea(grid, area);
+  const all = withRing(grid, inner);
+  const base = await fetchBaseTiles(rpc, all);
+  return { tiles: finishTiles(grid, center, inner, all, base, mode), grid, stored: base.size };
 }

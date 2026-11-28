@@ -56,7 +56,6 @@
       <li><b>Hosting der Website:</b> <span class="placeholder">[HOSTER, SITZ]</span>, Server in der EU, mit Vertrag zur Auftragsverarbeitung.</li>
       <li><b>Datenbank und Anmeldung:</b> Supabase, Rechenzentrum in Irland, mit Vertrag zur Auftragsverarbeitung.</li>
       <li><b>Mailversand:</b> <span class="placeholder">[MAILDIENST, SITZ]</span> in der EU, mit Vertrag zur Auftragsverarbeitung.</li>
-      <li><b>OpenStreetMap:</b> Grenzen von Kommunen, Stadtteilen und Postleitzahlgebieten holt unser Server bei Overpass-Diensten. Dabei geht nur der Name oder Schlüssel der Zone dorthin, nie deine Daten oder ein gezeichnetes Gebiet.</li>
     </ul>
   </section>
 

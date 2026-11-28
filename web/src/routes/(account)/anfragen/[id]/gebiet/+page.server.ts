@@ -24,21 +24,21 @@ export const actions: Actions = {
     const form = await event.request.formData();
     const q = str(form, "q").slice(0, 80);
     const art = kindOf(str(form, "art"));
-    const results = searchMunicipalities(q);
+    const results = await searchMunicipalities(event.locals, q);
     return { search: { q, art, results } };
   },
 
   stadtteile: async (event) => {
     requireUser(event);
     const form = await event.request.formData();
-    const g = municipalityByAgs(str(form, "ags"));
+    const g = await municipalityByAgs(event.locals, str(form, "ags"));
     if (!g) return fail(400, { error: "Kommune nicht gefunden." });
     try {
-      const list = await districtsOf(g.ags);
+      const list = await districtsOf(event.locals, g.ags);
       return { districts: { gemeinde: g, list } };
     } catch (e) {
       console.error("Stadtteile:", (e as Error).message);
-      return fail(503, { error: "OpenStreetMap antwortet gerade nicht. Versuch es in einer Minute noch einmal." });
+      return fail(503, { error: "Die Stadtteile ließen sich gerade nicht laden. Versuch es in einer Minute noch einmal." });
     }
   },
 
@@ -49,11 +49,11 @@ export const actions: Actions = {
     const art = kindOf(str(form, "art"));
     let zone: Zone;
     if (art === "municipality") {
-      const g = municipalityByAgs(str(form, "ags"));
+      const g = await municipalityByAgs(event.locals, str(form, "ags"));
       if (!g) return fail(400, { error: "Kommune nicht gefunden." });
       zone = { ags: g.ags, name: g.name };
     } else if (art === "district") {
-      const g = municipalityByAgs(str(form, "ags"));
+      const g = await municipalityByAgs(event.locals, str(form, "ags"));
       const relation = Number(str(form, "relation"));
       if (!g || !Number.isInteger(relation) || relation <= 0) return fail(400, { error: "Stadtteil nicht gefunden." });
       zone = { relation, name: str(form, "name").slice(0, 80), ags: g.ags, municipality: g.name };

@@ -155,7 +155,7 @@ export function rulesText(r: Record<string, unknown> | null | undefined): { labe
   return [
     { label: "Dauer", value: minutes(n("duration_seconds")) },
     { label: "Mindestzeit je Kachel", value: minutes(n("min_tile_seconds")) },
-    { label: "Kacheln", value: r.tiles === "built" ? "nur bebautes Gebiet" : "das ganze Gebiet" },
+    { label: "Kacheln", value: r.tiles === "all" ? "das ganze Gebiet" : r.tiles === "built" ? "bebautes Gebiet mit Wegen am Rand" : "alle Kacheln mit Weg" },
     { label: "Kantenlänge", value: `${num(n("tile_edge_m"))} m` },
     { label: "Topf", value: `${num(n("pot_start"))} Punkte, wächst alle ${minutes(n("pot_interval"))} um ${num(n("pot_step"))} bis ${num(n("pot_max"))}` },
     { label: "Teamfarbe kräftig", value: minutes(n("fade_strong")) },

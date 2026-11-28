@@ -21,7 +21,7 @@ export const actions: Actions = {
     const form = await request.formData();
     // Verstecktes Feld gegen Bots: Menschen lassen es leer.
     if (str(form, "website")) return fail(400, { error: "Das hat nicht geklappt." });
-    const g = municipalityByAgs(str(form, "ags"));
+    const g = await municipalityByAgs(locals, str(form, "ags"));
     let id: string;
     try {
       const r = await rpc<MyRequest>(locals, "save_request", {

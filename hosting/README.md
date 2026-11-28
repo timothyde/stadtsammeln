@@ -21,7 +21,7 @@ Ein Server mit Docker Compose, ohne Coolify (`unterlagen/web.md`, „Betrieb“)
    ```
 
    Caddy liefert sie unter `/karte/deutschland.pmtiles` aus, Glyphen und Symbole bringt die Web-App mit.
-5. **Supabase Cloud:** Migrationen einspielen (`supabase db push`), in den Auth-Einstellungen die Site-URL `https://<Domain>` und die Weiterleitung `https://<Domain>/auth/callback` eintragen, SMTP des Mailversands hinterlegen und TOTP für MFA einschalten. Die Mailvorlage für den Magic Link sollte Link und Code (`{{ .Token }}`) enthalten.
+5. **Supabase Cloud:** Migrationen einspielen (`supabase db push`), die Daten aus OpenStreetMap einspielen (am Mac aufbereitet, `osm/README.md`; Server und Job brauchen dafür nichts). Sie sind gut 1,5 GB groß, das Projekt muss dafür auf Pro sein (Free erlaubt 500 MB). **Erst danach** Edge Functions, Job und Web-App deployen: Ohne Migration `20261128160000_osm.sql` und gefüllte Tabellen `osm.*` legen sie keine Challenge an und finden keine Kommune. Dann in den Auth-Einstellungen die Site-URL `https://<Domain>` und die Weiterleitung `https://<Domain>/auth/callback` eintragen, SMTP des Mailversands hinterlegen und TOTP für MFA einschalten. Die Mailvorlage für den Magic Link sollte Link und Code (`{{ .Token }}`) enthalten.
 6. **Starten:**
 
    ```bash
@@ -44,3 +44,4 @@ Ein Server mit Docker Compose, ohne Coolify (`unterlagen/web.md`, „Betrieb“)
 - Der Dienstschlüssel steht nur in `.env` und nur im Container `job`. Die Web-App bekommt den anon-Schlüssel.
 - Caddy kürzt IP-Adressen (IPv4 auf /24, IPv6 auf /48) und löscht Logs nach 7 Tagen. Web-App und Job schreiben keine Koordinaten, Flächen oder Kontaktdaten ins Log.
 - Images etwa monatlich neu bauen (`docker compose build --pull && docker compose up -d`).
+- Der Job fragt keinen fremden Dienst mehr: Grenzen und Kacheln liest er aus Postgres. Die Daten aus OpenStreetMap frischt Timothy etwa monatlich am Mac auf (`osm/README.md`).
