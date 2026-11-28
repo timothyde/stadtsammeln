@@ -256,16 +256,20 @@ final class AppModel {
       let l = look(tileKey)
       var stroke = Palette.tileStroke
       var width = 1.0
+      var contest: TileFeature.Contest?
       if l.contested {
         stroke = Palette.tileContested
         width = 2.5
+        // Wer führt, sagen die Teamminuten vom Server, wie im Kachelblatt.
+        let tm = mapTeam[tileKey]
+        contest = (tm?.ourMinutes ?? 0) >= (tm?.otherMinutes ?? 0) ? .leading : .trailing
       }
       if tileKey == selected {
         stroke = selectedStroke
         width = 3
       }
       return TileFeature(tileKey: tileKey, ring: ring, fill: l.fill, stroke: stroke, strokeWidth: width,
-                         mine: mapOwn[tileKey] != nil)
+                         mine: mapOwn[tileKey] != nil, contest: contest)
     }
   }
 
@@ -290,10 +294,14 @@ struct TileFeature: Equatable {
   let strokeWidth: Double
   let mine: Bool
   var fillOpacity: Double? = nil
+  /// Umkämpft: ob das eigene Team führt (Streifen langsam) oder ein anderes (schnell).
+  var contest: Contest? = nil
+
+  enum Contest: String, CaseIterable { case leading, trailing }
 
   static func == (a: TileFeature, b: TileFeature) -> Bool {
     a.tileKey == b.tileKey && a.fill == b.fill && a.stroke == b.stroke && a.strokeWidth == b.strokeWidth && a.mine == b.mine
-      && a.fillOpacity == b.fillOpacity && a.ring.count == b.ring.count
+      && a.fillOpacity == b.fillOpacity && a.contest == b.contest && a.ring.count == b.ring.count
       && zip(a.ring, b.ring).allSatisfy { $0.latitude == $1.latitude && $0.longitude == $1.longitude }
   }
 
