@@ -2,7 +2,7 @@
 
 Ein Server mit Docker Compose, ohne Coolify (`unterlagen/web.md`, „Betrieb“): Caddy für Zertifikate, Grundkarte und Reverse Proxy, die Web-App (`web/`) und der Anlege-Job (`jobs/anlegen/`). Supabase läuft zunächst in der Cloud.
 
-**Stand:** 28.11.2026. Live unter https://stadtsammeln.timothy.de: Caddy mit Zertifikat von Let's Encrypt, Web-App und Anlege-Job laufen gegen die Supabase Cloud, Grundkarte vorerst von OpenFreeMap. In Supabase stehen Site-URL und Weiterleitung auf der Domain. Der Mailversand über Lettermint ist im Job und in Supabase Auth eingetragen, mit deutschen Vorlagen mit Code und Link. Er läuft, sobald Lettermint das Konto geprüft hat und SMTP im Projekt eingeschaltet ist (am 28.11. lehnte Lettermint die Anmeldung deshalb noch ab). Bis dahin bleiben Mails des Jobs in der Warteschlange.
+**Stand:** 28.11.2026. Live unter https://stadtsammeln.timothy.de: Caddy mit Zertifikat von Let's Encrypt, Web-App und Anlege-Job laufen gegen die Supabase Cloud, Grundkarte vorerst von OpenFreeMap. In Supabase stehen Site-URL und Weiterleitung auf der Domain. Der Mailversand über Lettermint ist im Job und in Supabase Auth eingetragen, mit deutschen Vorlagen mit Code und Link. Seit 28.11.2026 abends läuft er: Konto von Lettermint geprüft, SMTP im Projekt eingeschaltet, Anmeldung vom Server angenommen und eine Mail mit Code über die Web-App im Posteingang angekommen.
 
 ## Server
 

@@ -327,7 +327,7 @@ Vor dem ersten fremden Veranstalter müssen Impressum, Datenschutzerklärung, Ve
 ## Offen
 
 - **Domain und Name:** `stadtsammeln` ist Arbeitstitel, die Domain hängt am Produktnamen (technisches Konzept, „Offen“).
-- **Vor dem Betrieb:** Server, Domain, Cloud, SMTP und Mailvorlagen sind seit 28.11.2026 eingerichtet (`hosting/README.md`). Es fehlen die Freigabe des Lettermint-Kontos, eine eigene Grundkarte statt OpenFreeMap, `PUBLIC_APP_LINK` (TestFlight), `PUBLIC_SOURCE_URL` und die Platzhalter in Impressum und Datenschutz.
+- **Vor dem Betrieb:** Server, Domain, Cloud, SMTP und Mailvorlagen sind seit 28.11.2026 eingerichtet (`hosting/README.md`). Der Mailversand über Lettermint läuft seit 28.11. abends. Es fehlen eine eigene Grundkarte statt OpenFreeMap, `PUBLIC_APP_LINK` (TestFlight), `PUBLIC_SOURCE_URL` und die Platzhalter in Impressum und Datenschutz.
 - **Mails ohne SMTP:** Supabase schickt Anmeldelinks dann nur an Adressen aus dem Team des Supabase-Projekts, höchstens zwei pro Stunde, und lässt die Vorlagen im kostenlosen Tarif nicht ändern (kein Code in der Mail). Für echte Veranstalter braucht es den Mailversand.
 - **Anlegen in der App** steht nicht im `admin_log`, nur Starten, Beenden und Löschen. `admin_create_challenge` müsste dafür `game.log_admin` aufrufen.
 - **Kreis und Zeichnung** sind gebaut, aber im Browser nur mit Kommunen von Ende zu Ende geprüft. Ob die App mit einer gelöschten Challenge zurechtkommt, ist weiter ungeprüft.
