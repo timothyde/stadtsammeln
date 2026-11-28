@@ -81,7 +81,7 @@ struct ProfileView: View {
   }
 
   private var subline: String {
-    let team = app.header?.teamIsOpen == true ? "Offenes Team" : (app.header?.teamName ?? app.current?.teamName)
+    let team = app.header?.teamIsOpen == true ? "Ohne Team" : (app.header?.teamName ?? app.current?.teamName)
     let since = app.profile?.ageConfirmedAt.map { "dabei seit \(Self.since($0))" }
     return [team, since].compactMap { $0 }.joined(separator: " · ")
   }

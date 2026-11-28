@@ -254,7 +254,7 @@ struct HeaderCard: View {
       Button(action: onTeam) {
         HStack(spacing: 8) {
           HexBadge(fill: Color(hex: h?.teamColorPale ?? (h?.teamIsOpen == true ? Palette.tileCared : "#AFA9EC")), width: 20)
-          Text(h?.teamName ?? c?.teamName ?? "Offenes Team")
+          Text(h?.teamName ?? c?.teamName ?? "Ohne Team")
             .font(.system(size: 19, weight: .semibold))
             .lineLimit(1)
           Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold))

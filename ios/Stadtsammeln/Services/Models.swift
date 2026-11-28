@@ -312,6 +312,23 @@ struct MyTeam: Decodable, Equatable {
   let teams: Int?
   let tilesInColor: Int?
   let gapToFirst: Int?
+  /// Offen: jede*r aus der Challenge tritt ohne Code bei. Sonst nur mit Teamcode.
+  let joinWithoutCode: Bool?
+}
+
+/// Ein Team aus der Teamliste einer Challenge (`challenge_teams`): offene Teams immer, geschlossene erst ab
+/// der Mindestgröße, das Sammelteam nie. Ohne Code.
+struct ChallengeTeam: Decodable, Identifiable, Equatable {
+  let id: UUID
+  let name: String
+  let colorKey: String?
+  let color: String?
+  let colorPale: String?
+  let joinWithoutCode: Bool
+  let members: Int?
+  let points: Int?
+  let rank: Int?
+  let isMine: Bool?
 }
 
 struct TeamColorOption: Decodable, Identifiable, Equatable {
