@@ -104,7 +104,7 @@ struct ProfileView: View {
   private var facts: some View {
     let h = app.header
     return HStack(spacing: 8) {
-      FactTile(label: "Punkte", value: Format.thousands(h?.myPoints ?? 0))
+      FactTile(label: "Punkte", value: Format.thousands(h?.myPoints ?? 0), coin: true)
       FactTile(label: "Kacheln", value: "\(h?.myTiles ?? 0)")
       FactTile(label: "Säcke", value: Format.number(h?.myBags ?? 0))
     }
@@ -192,7 +192,7 @@ struct ProfileView: View {
               Text(roundStatus(r)).font(.system(size: 12)).foregroundStyle(Palette.muted)
             }
             Spacer()
-            Text("+\(r.points ?? 0)").font(.system(size: 15, weight: .semibold)).monospacedDigit()
+            Text.points("+\(r.points ?? 0)", size: 15).font(.system(size: 15, weight: .semibold)).monospacedDigit()
           }
           .padding(.vertical, 10)
           .overlay(alignment: .bottom) {

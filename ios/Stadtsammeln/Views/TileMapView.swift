@@ -209,8 +209,9 @@ struct TileMapView: UIViewRepresentable {
     }
 
     /// Versuch: Punkte je Kachel als Bild über allem, auch über den Namen der Grundkarte, die ihnen ausweichen.
-    /// Erst ab 14,3 alle, dort ist eine Kachel gut 50 Punkte breit, ab 13 nur die wertvollsten (die Startkarte
-    /// steht bei etwa 13,5). Die Bilder
+    /// Erst ab 14,3 alle, dort ist eine Kachel gut 50 Punkte breit, ab 13 nur die wertvollsten und die mit
+    /// vollem Topf (die Startkarte steht bei etwa 13,5). Wo die sich herausgezoomt drängen, lässt MapLibre
+    /// die weniger wertvollen weg (`symbolSortKey`). Die Bilder
     /// liegen am Mittelpunkt der Kachel in einer eigenen Quelle, weil MapLibre Flächen an Kachelgrenzen der
     /// Grundkarte zerschneidet und sonst zwei Zahlen in eine Kachel setzen kann.
     private func addPointLayers(_ style: MLNStyle) {
@@ -224,7 +225,8 @@ struct TileMapView: UIViewRepresentable {
         layer.minimumZoomLevel = minZoom
         layer.iconImageName = NSExpression(forKeyPath: "img")
         layer.iconScale = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 13, 0.55, 14.3, 0.8, 16, 1])
-        layer.iconAllowsOverlap = NSExpression(forConstantValue: true)
+        layer.iconAllowsOverlap = NSExpression(forConstantValue: !early)
+        if early { layer.symbolSortKey = NSExpression(forKeyPath: "rank") }
         layer.iconIgnoresPlacement = NSExpression(forConstantValue: false)
         style.addLayer(layer)
       }
@@ -242,7 +244,7 @@ struct TileMapView: UIViewRepresentable {
         }
         let p = MLNPointFeature()
         p.coordinate = center
-        p.attributes = ["img": name, "early": label.early]
+        p.attributes = ["img": name, "early": label.early, "rank": label.rank]
         return p
       }
       pointSource.shape = MLNShapeCollectionFeature(shapes: points)

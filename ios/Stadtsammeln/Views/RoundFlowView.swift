@@ -114,7 +114,8 @@ struct RunningView: View {
         }
       }
       if let toast = r.toast {
-        ToastView(text: "Kachel gewertet · +\(toast.points)", background: Palette.toast, foreground: Palette.toastText)
+        ToastView(text: "Kachel gewertet · +\(toast.points)", background: Palette.toast, foreground: Palette.toastText,
+                  coin: true)
           .padding(.top, 110)
           .transition(.scale(scale: 0.9).combined(with: .opacity))
       }
@@ -187,7 +188,8 @@ struct RunningView: View {
       HStack(alignment: .center, spacing: 16) {
         RingView(state: s, size: 104, lineWidth: 10)
         VStack(alignment: .leading, spacing: 6) {
-          Text(s.big).font(.system(size: 40, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+          (s.scored ? Text.points(s.big, size: 40) : Text(s.big))
+            .font(.system(size: 40, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
           Text(s.small).font(.system(size: 13)).foregroundStyle(Palette.lavenderMuted)
         }
         Spacer(minLength: 0)
@@ -323,7 +325,8 @@ struct RingView: View {
           .rotationEffect(.degrees(state.scored && !flip ? -120 : 0))
           .scaleEffect(state.scored && !flip ? 0.2 : 1)
         if showText {
-          Text(state.big).font(.system(size: 50, weight: .semibold)).monospacedDigit().padding(.top, 10)
+          (state.scored ? Text.points(state.big, size: 50) : Text(state.big))
+            .font(.system(size: 50, weight: .semibold)).monospacedDigit().padding(.top, 10)
             .lineLimit(1).minimumScaleFactor(0.6)
           Text(state.small).font(.system(size: 13)).foregroundStyle(Palette.lavenderMuted)
             .multilineTextAlignment(.center).frame(maxWidth: 170).padding(.top, 8)
@@ -637,7 +640,7 @@ struct ResultView: View {
       .rotationEffect(.degrees(appear ? 0 : -120))
       .scaleEffect(appear ? 1 : 0.2)
       .frame(maxWidth: .infinity)
-    Text("+\(shown)").font(.system(size: 68, weight: .semibold)).monospacedDigit()
+    Text.points("+\(shown)", size: 68).font(.system(size: 68, weight: .semibold)).monospacedDigit()
       .frame(maxWidth: .infinity).padding(.top, 18)
     Text(teamOpen ? "Punkte für dich" : "Punkte für \(s?.team?.name ?? app.header?.teamName ?? "dein Team")")
       .font(.system(size: 14)).foregroundStyle(Palette.lavenderMuted).frame(maxWidth: .infinity).padding(.top, 8)
@@ -695,11 +698,12 @@ struct ResultView: View {
     return pot
   }
 
+  /// Zeile der Abrechnung, rechts eine Punktzahl mit Münze.
   private func darkRow(_ label: String, _ value: String, last: Bool) -> some View {
     HStack {
       Text(label)
       Spacer()
-      Text(value)
+      Text.points(value, size: 14)
     }
     .font(.system(size: 14))
     .padding(.vertical, 10)

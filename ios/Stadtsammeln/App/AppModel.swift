@@ -293,7 +293,8 @@ final class AppModel {
   }
 
   /// Beschriftung je Kachel für die gewählte Variante. Die wertvollsten sind das oberste Zehntel der Werte,
-  /// die gerade auf der Karte stehen; sind alle gleich, ist keine besonders wertvoll.
+  /// die gerade auf der Karte stehen; sind alle gleich, ist keine besonders wertvoll. Voller Topf heißt wie
+  /// in `look`: offene Kachel auf der oberen Topfstufe des Servers.
   private func tileLabels() -> [String: TileLabel] {
     guard tilePoints != .off else { return [:] }
     var values: [String: Int] = [:]
@@ -307,13 +308,17 @@ final class AppModel {
       return cut == high ? v == high : v > cut
     }
     var out: [String: TileLabel] = [:]
+    func isFull(_ key: String) -> Bool {
+      let state = mapTeam[key]?.state ?? mapPublic[key]?.state ?? "open"
+      return state != "strong" && state != "pale" && (mapPublic[key]?.potLevel ?? 0) >= 2
+    }
     for (key, v) in values {
-      let kind: TileLabel.Kind = v == 0 ? .done : (isTop(v) ? .top : .value)
+      let kind: TileLabel.Kind = v == 0 ? .done : isTop(v) ? .top : isFull(key) ? .full : .value
       switch tilePoints {
       case .off: break
-      case .number: out[key] = TileLabel(text: v == 0 ? "✓" : "\(v)", kind: kind, pill: false)
-      case .plus: out[key] = TileLabel(text: v == 0 ? "✓" : "+\(v)", kind: kind, pill: true)
-      case .top: if kind == .top { out[key] = TileLabel(text: "+\(v)", kind: kind, pill: true) }
+      case .number: out[key] = TileLabel(text: v == 0 ? "✓" : "\(v)", kind: kind, pill: false, value: v)
+      case .plus: out[key] = TileLabel(text: v == 0 ? "✓" : "+\(v)", kind: kind, pill: true, value: v)
+      case .top: if kind == .top || kind == .full { out[key] = TileLabel(text: "+\(v)", kind: kind, pill: true, value: v) }
       }
     }
     return out
