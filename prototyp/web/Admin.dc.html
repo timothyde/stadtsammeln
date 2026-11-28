@@ -31,7 +31,8 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 <div style="max-width: 1360px; margin: 0 auto; padding: 14px max(20px, env(safe-area-inset-right, 0px)) 14px max(20px, env(safe-area-inset-left, 0px)); display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px">
 <a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; color: #FFFFFF; text-decoration: none; font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 20px"><span class="hex" style="width: 24px; height: 28px; background: #7F77DD; display: block"></span>Stadtsammeln</a>
 <nav aria-label="Bereiche" style="display: flex; flex-wrap: wrap; gap: 4px 22px; flex: 1 1 auto; font-size: 15px; align-items: center">
-<span style="color: #FFFFFF; font-weight: 600; padding: 10px 0; border-bottom: 2px solid #7F77DD">Anfragen prüfen</span>
+<span aria-current="page" style="color: #FFFFFF; font-weight: 600; padding: 10px 0; border-bottom: 2px solid #7F77DD">Anfragen prüfen</span>
+<a href="Challenges.dc.html" style="color: #CECBF6; text-decoration: none; padding: 10px 0">Alle Challenges</a>
 <a href="Meine.dc.html" style="color: #CECBF6; text-decoration: none; padding: 10px 0">Meine Challenges</a>
 </nav>
 <span style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #CECBF6"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg>Super-Admin · zweiter Faktor aktiv</span>
@@ -225,7 +226,7 @@ class Component extends DCLogic {
         anlass: 'Ich möchte mit Nachbarn in der Innenstadt sammeln.',
         nennen: 'Keine Organisation, erscheint nicht öffentlich.',
         shape: { poly: [[160, 72], [330, 52], [420, 122], [402, 250], [282, 310], [150, 262], [120, 162]] }, towns: [[280, 180, 160]], overlapUntil: null,
-        decided: { by: 'Timothy', at: '24.11.2026, 08:30', reason: 'Für Dortmund ist im Mai schon eine öffentliche Challenge über die ganze Stadt geplant, 44135 liegt darin. Gerne dort als Team mitmachen, der Start ist am 1. Mai.' }, warnings: [] }
+        decided: { by: 'Timothy', at: '24.11.2026, 08:30', reason: 'Für die Dortmunder Innenstadt ist im Mai schon eine öffentliche Challenge geplant, 44135 liegt darin. Gerne dort als Team mitmachen, der Start ist am 1. Mai.' }, warnings: [] }
     ];
   }
 
@@ -334,7 +335,7 @@ class Component extends DCLogic {
     const changed = ['name', 'start', 'ende', 'vorlage', 'sicht'].some(k => v[k] !== r[k]) || v.min !== '' || v.team !== '';
     const overlap = r.overlapUntil && v.sicht === 'public' && v.start <= r.overlapUntil;
     const warnings = [];
-    if (overlap) warnings.push({ bg: '#FCEBEB', fg: '#A32D2D', text: 'Überschneidung: „Mitmach-Challenge Köln“ ist öffentlich und läuft vom 1.6. bis 21.6.2027 über die ganze Stadt, Ehrenfeld liegt darin.' });
+    if (overlap) warnings.push({ bg: '#FCEBEB', fg: '#A32D2D', text: 'Überschneidung: „Mitmach-Challenge Köln-West“ ist öffentlich und läuft vom 1.6. bis 21.6.2027 über Ehrenfeld, Lindenthal und Nippes.' });
     r.warnings.forEach(w => warnings.push({ bg: '#FAEEDA', fg: '#633806', text: w.text }));
     const decidable = st === 'neu' || st === 'pruefung';
     let decision = { bg: '#E1F5EE', fg: '#0F6E50', title: '', text: '', log: '' };
