@@ -78,16 +78,36 @@ extension UIColor {
 
 // MARK: Sechsecke
 
-/// Sechseck mit Spitze oben, wie `clip-path: polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)`.
+/// Sechseck mit Spitze oben, wie `clip-path: polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)`,
+/// mit leicht gerundeten Ecken. Der Radius ist fest in Punkten, damit kleine und große Sechsecke gleich
+/// weich wirken; die Web-App rundet mit demselben Wert (`--hex` in `web/src/app.css`).
 struct HexShape: Shape {
+  var cornerRadius: CGFloat = 2
+
   func path(in r: CGRect) -> Path {
+    let corners = [
+      CGPoint(x: r.midX, y: r.minY),
+      CGPoint(x: r.maxX, y: r.minY + r.height * 0.25),
+      CGPoint(x: r.maxX, y: r.minY + r.height * 0.75),
+      CGPoint(x: r.midX, y: r.maxY),
+      CGPoint(x: r.minX, y: r.minY + r.height * 0.75),
+      CGPoint(x: r.minX, y: r.minY + r.height * 0.25),
+    ]
+    // Bei 120° Innenwinkel liegt der Bogen 0,58 × Radius vor jeder Ecke. Bei winzigen Sechsecken
+    // höchstens bis zur halben Kante, sonst wird es rund.
+    let edge = min(r.width / 2, r.height / 2)
+    let radius = min(cornerRadius, edge * 0.5 * 3.squareRoot())
     var p = Path()
-    p.move(to: CGPoint(x: r.midX, y: r.minY))
-    p.addLine(to: CGPoint(x: r.maxX, y: r.minY + r.height * 0.25))
-    p.addLine(to: CGPoint(x: r.maxX, y: r.minY + r.height * 0.75))
-    p.addLine(to: CGPoint(x: r.midX, y: r.maxY))
-    p.addLine(to: CGPoint(x: r.minX, y: r.minY + r.height * 0.75))
-    p.addLine(to: CGPoint(x: r.minX, y: r.minY + r.height * 0.25))
+    guard radius > 0 else {
+      p.addLines(corners)
+      p.closeSubpath()
+      return p
+    }
+    let last = corners[corners.count - 1]
+    p.move(to: CGPoint(x: (last.x + corners[0].x) / 2, y: (last.y + corners[0].y) / 2))
+    for i in corners.indices {
+      p.addArc(tangent1End: corners[i], tangent2End: corners[(i + 1) % corners.count], radius: radius)
+    }
     p.closeSubpath()
     return p
   }
@@ -104,7 +124,8 @@ struct HexBadge: View {
     ZStack {
       HexShape().fill(rim ?? fill)
       if rim != nil {
-        HexShape().fill(fill).padding(inset)
+        // Innen etwas weniger rund, sonst wird der Rand an den Ecken breiter als an den Kanten.
+        HexShape(cornerRadius: 1).fill(fill).padding(inset)
       }
     }
     .frame(width: width, height: width / 0.866)
