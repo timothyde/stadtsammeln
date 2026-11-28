@@ -312,18 +312,20 @@ struct HeaderCard: View {
     return [rank, cared].joined(separator: " · ")
   }
 
+  /// Groß stehen immer die eigenen Punkte: die des Teams, ohne Team die eigenen. Bis 28.11. stand
+  /// hinter Platz 1 der Abstand groß da; der wächst nicht mit jeder Runde und entmutigt eher.
   private func bigText(_ h: ChallengeHeader?) -> String {
     guard let h else { return "–" }
     if h.teamIsOpen == true { return "\(Format.thousands(h.myPoints ?? 0)) Punkte" }
-    if h.teamRank == 1 || (h.gapToFirst ?? 0) <= 0 { return "\(Format.thousands(h.teamPoints ?? 0)) Punkte" }
-    return "\(Format.thousands(h.gapToFirst ?? 0)) Punkte"
+    return "\(Format.thousands(h.teamPoints ?? 0)) Punkte"
   }
 
   private func bigCaption(_ h: ChallengeHeader?) -> String {
     guard let h else { return "" }
     if h.teamIsOpen == true { return "deine Punkte · gründe ein Team oder tritt einem bei" }
     if h.teamRank == 1 || (h.gapToFirst ?? 0) <= 0 { return "Platz 1 · ihr führt" }
-    return "bis Platz 1 · \(h.firstTeamName ?? "")"
+    let first = h.firstTeamName.map { " · \($0)" } ?? ""
+    return "noch \(Format.thousands(h.gapToFirst ?? 0)) Punkte bis Platz 1\(first)"
   }
 
   private func barValue(_ h: ChallengeHeader?) -> Double {

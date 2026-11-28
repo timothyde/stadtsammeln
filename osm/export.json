@@ -1,0 +1,6 @@
+{
+  "attributes": { "type": true, "id": true, "way_nodes": true },
+  "format_options": { "print_record_separator": false },
+  "linear_tags": ["highway", "railway", "waterway"],
+  "area_tags": ["landuse", "leisure", "amenity", "place", "natural", "shop", "boundary"]
+}

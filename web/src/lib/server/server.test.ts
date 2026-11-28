@@ -3,21 +3,38 @@ import { municipalityByAgs, searchMunicipalities } from "./osm";
 import { previewGeoJson } from "./tiles";
 import { safeNext } from "./weiter";
 
+// Die Suche läuft in Postgres (search_places, supabase/checks/osm.sql); hier nur die Aufrufe.
+function fakeLocals(rows: Record<string, unknown>[], calls: { fn: string; args: Record<string, unknown> }[] = []) {
+  return {
+    supabase: {
+      rpc: async (fn: string, args: Record<string, unknown>) => {
+        calls.push({ fn, args });
+        return { data: rows, error: null };
+      },
+    },
+  } as unknown as App.Locals;
+}
+
+const werne = { kind: "municipality", key: "05978040", name: "Werne", label: "Kreis Unna", ags: "05978040", relation: 163021 };
+const plz = { kind: "postal_code", key: "59368", name: "59368 Werne", label: null, ags: "05978040", relation: 1 };
+
 describe("Suche nach Kommunen", () => {
-  it("findet über den Namen, Wortanfang zuerst", () => {
-    const r = searchMunicipalities("Werne");
-    expect(r[0].ags).toBe("05978040");
+  it("nimmt nur Kommunen aus der Suche", async () => {
+    const calls: { fn: string; args: Record<string, unknown> }[] = [];
+    const r = await searchMunicipalities(fakeLocals([werne, plz], calls), " Werne ");
+    expect(r).toEqual([{ ags: "05978040", name: "Werne", kreis: "Kreis Unna", relation: 163021 }]);
+    expect(calls[0]).toEqual({ fn: "search_places", args: { p_q: "Werne", p_limit: 12 } });
   });
-  it("findet ohne Umlaute und über den Gemeindeschlüssel", () => {
-    expect(searchMunicipalities("koln")[0]?.name).toBe("Köln");
-    expect(searchMunicipalities("05978032")[0]?.name).toBe("Selm");
+  it("braucht mindestens zwei Zeichen, Ziffern nur als Gemeindeschlüssel", async () => {
+    const calls: { fn: string; args: Record<string, unknown> }[] = [];
+    expect(await searchMunicipalities(fakeLocals([werne], calls), "W")).toEqual([]);
+    expect(await searchMunicipalities(fakeLocals([werne], calls), "5936")).toEqual([]);
+    expect(calls).toEqual([]);
   });
-  it("braucht mindestens zwei Zeichen", () => {
-    expect(searchMunicipalities("W")).toEqual([]);
-  });
-  it("prüft den Gemeindeschlüssel", () => {
-    expect(municipalityByAgs("123")).toBeNull();
-    expect(municipalityByAgs("05978040")?.name).toBe("Werne");
+  it("prüft den Gemeindeschlüssel", async () => {
+    expect(await municipalityByAgs(fakeLocals([werne]), "123")).toBeNull();
+    expect((await municipalityByAgs(fakeLocals([werne]), "05978040"))?.name).toBe("Werne");
+    expect(await municipalityByAgs(fakeLocals([werne]), "05978032")).toBeNull();
   });
 });
 

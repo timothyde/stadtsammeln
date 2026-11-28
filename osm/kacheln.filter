@@ -1,0 +1,11 @@
+n/highway=bus_stop
+n/railway=tram_stop,halt,station
+nwr/shop
+nwr/amenity=restaurant,cafe,fast_food,bar,pub,biergarten,ice_cream,school,bbq,parking,grave_yard
+nwr/leisure=playground,park,pitch,garden
+nwr/place=square,locality,hamlet,neighbourhood,quarter
+nwr/natural=wood,water,wetland,heath
+nwr/landuse=residential,commercial,retail,village_green,recreation_ground,religious,education,construction,railway,industrial,quarry,landfill,military,cemetery,forest
+w/highway=primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential,living_street,pedestrian,service,footway,path,track,cycleway,road,steps,bridleway,motorway
+w/railway=rail
+w/waterway=river,stream,canal,ditch,brook

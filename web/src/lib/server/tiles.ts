@@ -1,18 +1,18 @@
 // Kacheln für die Karten der Web-App. Die Web-App rechnet kein Raster: Sie zeichnet die Sechsecke
-// aus der Vorschau des Jobs (Schlüssel „q,r“ mit Mittelpunkt und Kantenlänge der Anfrage) oder aus
+// aus der Vorschau des Jobs (Schlüssel „q,r“ im globalen Raster, ältere Vorschauen um den Mittelpunkt) oder aus
 // den Umrissen im Speicher und färbt sie mit dem öffentlichen Stand aus Postgres.
 
-import { HexGrid, parseKey } from "../../../../supabase/functions/_shared/grid.ts";
+import { gridForTiles, parseKey } from "../../../../supabase/functions/_shared/grid.ts";
 import { tileFill } from "$lib/format";
 
-type PreviewTile = { tile_key: string; name?: string; playable: boolean };
+type PreviewTile = { tile_key: string; name?: string; playable: boolean; lat?: number; lon?: number };
 
 const round = (ring: number[][]) => ring.map(([x, y]) => [Math.round(x * 1e6) / 1e6, Math.round(y * 1e6) / 1e6]);
 
 /** Vorschau einer Anfrage: spielbare Kacheln lila, übrige grau. */
 export function previewGeoJson(tiles: PreviewTile[] | null, center: { lat: number; lon: number } | null, edge: number) {
   if (!tiles?.length || !center) return { type: "FeatureCollection", features: [] };
-  const grid = new HexGrid(center, edge);
+  const grid = gridForTiles(tiles, center, edge);
   return {
     type: "FeatureCollection",
     features: tiles.map((t) => ({
