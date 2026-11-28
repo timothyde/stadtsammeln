@@ -17,7 +17,7 @@ struct HomeView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 0) {
         // „Willkommen, …“ als Zeile über der Kopfkarte, die wieder einklappt. Als Überlagerung
-        // über der Tableiste wie im Prototyp verdeckte sie „Dein nächster Zug“.
+        // über der Tableiste wie im Prototyp verdeckte sie „Lohnt sich in deiner Nähe“.
         if let welcome {
           ToastView(text: "Willkommen, \(welcome)")
             .frame(maxWidth: .infinity)
@@ -133,11 +133,13 @@ struct HomeView: View {
     }
   }
 
-  // MARK: Dein nächster Zug
+  // MARK: Lohnt sich in deiner Nähe
+  // Vorher „Dein nächster Zug“: Spielsprache, die man erst lernen muss. Der Abschnitt zeigt die
+  // wertvollste Kachel und eine umkämpfte zum Zurückholen, deshalb kein reiner Punkte-Titel.
 
   private var nextMoves: some View {
     VStack(alignment: .leading, spacing: 8) {
-      SectionTitle("Dein nächster Zug").padding(.top, 18).padding(.bottom, 2).padding(.horizontal, 2)
+      SectionTitle("Lohnt sich in deiner Nähe").padding(.top, 18).padding(.bottom, 2).padding(.horizontal, 2)
       let status = app.header?.status ?? app.current?.status
       if status != "running" {
         Text(status == "ended" ? "Die Challenge ist vorbei." : "Die Challenge hat noch nicht begonnen. Runden zählen ab dem Start.")
