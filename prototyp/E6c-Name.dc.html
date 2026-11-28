@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Erststart: Name im Spiel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#534AB7}a:hover{color:#3C3489}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:inherit}
+button:focus-visible{outline:2px solid #2F6FE4;outline-offset:2px}
+input:focus-visible{outline:2px solid #2F6FE4;outline-offset:1px}
+input::placeholder{color:#75736E}
+.scr{animation:fade .28s ease-out}
+.hex,.hx,.hxi{clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.hx{position:absolute;width:35.5px;height:41px;transition:transform .15s}
+.hx:hover{transform:scale(1.08)}
+.hxi{position:absolute;inset:3px}
+.hxl{width:56.8px;height:65.6px}
+.hxl .hxi{inset:4px}
+.hd{position:absolute;width:35.5px;height:41px}
+.sel{transform:scale(1.16);z-index:2}
+.pulse{animation:pulse 1.6s ease-in-out infinite}
+.flip{animation:flip .9s cubic-bezier(.3,1.5,.5,1)}
+.pop{animation:pop .6s cubic-bezier(.3,1.6,.5,1)}
+.popin{animation:pop .5s cubic-bezier(.3,1.6,.5,1) both}
+.me{position:absolute;width:12px;height:12px;margin:-9px 0 0 -9px;border-radius:50%;background:#2F6FE4;border:3px solid #FFFFFF;animation:ping 2s ease-out infinite;pointer-events:none;z-index:3}
+.sheet{animation:up .34s cubic-bezier(.2,.9,.3,1)}
+.backdrop{animation:dim .2s ease-out}
+.toast{animation:toast 2.6s ease-out forwards}
+.rowin{animation:rowin .4s ease-out both}
+.flash{animation:flash .35s ease-out forwards}
+.bar{transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes dim{from{opacity:0}to{opacity:1}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+@keyframes flip{0%{transform:scale(.2) rotate(-120deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(47,111,228,.55)}100%{box-shadow:0 0 0 18px rgba(47,111,228,0)}}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes toast{0%{opacity:0;transform:translate(-50%,24px) scale(.9)}12%{opacity:1;transform:translate(-50%,0) scale(1)}85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-12px)}}
+@keyframes rowin{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
+@keyframes flash{from{opacity:.95}to{opacity:0}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F7F6F2; font-family: Inter, system-ui, sans-serif; color: #1B1A24">
+<dc-import name="Erststart" start-at="name" hint-size="390px,844px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

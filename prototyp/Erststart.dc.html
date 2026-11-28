@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Stadtsammeln: Erststart</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#534AB7}a:hover{color:#3C3489}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:inherit}
+button:focus-visible{outline:2px solid #2F6FE4;outline-offset:2px}
+input:focus-visible{outline:2px solid #2F6FE4;outline-offset:1px}
+input::placeholder{color:#75736E}
+.scr{animation:fade .28s ease-out}
+.hex,.hx,.hxi{clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.hx{position:absolute;width:35.5px;height:41px;transition:transform .15s}
+.hx:hover{transform:scale(1.08)}
+.hxi{position:absolute;inset:3px}
+.hxl{width:56.8px;height:65.6px}
+.hxl .hxi{inset:4px}
+.hd{position:absolute;width:35.5px;height:41px}
+.sel{transform:scale(1.16);z-index:2}
+.pulse{animation:pulse 1.6s ease-in-out infinite}
+.flip{animation:flip .9s cubic-bezier(.3,1.5,.5,1)}
+.pop{animation:pop .6s cubic-bezier(.3,1.6,.5,1)}
+.popin{animation:pop .5s cubic-bezier(.3,1.6,.5,1) both}
+.me{position:absolute;width:12px;height:12px;margin:-9px 0 0 -9px;border-radius:50%;background:#2F6FE4;border:3px solid #FFFFFF;animation:ping 2s ease-out infinite;pointer-events:none;z-index:3}
+.sheet{animation:up .34s cubic-bezier(.2,.9,.3,1)}
+.backdrop{animation:dim .2s ease-out}
+.toast{animation:toast 2.6s ease-out forwards}
+.rowin{animation:rowin .4s ease-out both}
+.flash{animation:flash .35s ease-out forwards}
+.bar{transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes dim{from{opacity:0}to{opacity:1}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+@keyframes flip{0%{transform:scale(.2) rotate(-120deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(47,111,228,.55)}100%{box-shadow:0 0 0 18px rgba(47,111,228,0)}}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes toast{0%{opacity:0;transform:translate(-50%,24px) scale(.9)}12%{opacity:1;transform:translate(-50%,0) scale(1)}85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-12px)}}
+@keyframes rowin{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
+@keyframes flash{from{opacity:.95}to{opacity:0}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F7F6F2; font-family: Inter, system-ui, sans-serif; color: #1B1A24">
+
+<sc-if value="{{isWillkommen}}" hint-placeholder-val="{{ true }}">
+<div class="scr" style="position: absolute; inset: 0; display: flex; flex-direction: column; overflow-y: auto">
+<div style="position: relative; height: 330px; flex: none; background: #26215C; border-radius: 0 0 28px 28px; overflow: hidden">
+<sc-for list="{{hero}}" as="h" hint-placeholder-count="120">
+<span class="hex hd popin" style="left: {{h.left}}px; top: {{h.top}}px; background: {{h.fill}}; animation-delay: {{h.delay}}ms"></span>
+</sc-for>
+<div class="me" style="left: 195.5px; top: 138px"></div>
+</div>
+<div style="padding: 22px 20px 24px; display: flex; flex-direction: column; flex: 1">
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 30px; font-weight: 600; line-height: 1.15">Deine Stadt, Sechseck für Sechseck</h1>
+<div style="display: flex; flex-direction: column; gap: 12px; margin-top: 16px">
+<div style="display: flex; gap: 12px; align-items: flex-start"><span class="hex" style="width: 20px; height: 23px; background: #7F77DD; display: block; flex: none"></span><span style="font-size: 14px; line-height: 1.45">Sammle Müll in einem Sechseck, bis es zählt. Dann trägt es die Farbe deines Teams.</span></div>
+<div style="display: flex; gap: 12px; align-items: flex-start"><span class="hex" style="width: 20px; height: 23px; background: #F2C77F; display: block; flex: none"></span><span style="font-size: 14px; line-height: 1.45">Wo lange niemand war, wartet ein voller Topf mit Extrapunkten.</span></div>
+<div style="display: flex; gap: 12px; align-items: flex-start"><span class="hex" style="width: 20px; height: 23px; background: #B4B2A9; display: block; flex: none"></span><span style="font-size: 14px; line-height: 1.45">Deine Kommune sieht, wie viel ihrer Straßen und Plätze gepflegt ist.</span></div>
+</div>
+<div style="margin-top: auto; padding-top: 20px">
+<button onClick="{{toStandort}}" style="height: 54px; border-radius: 27px; background: #534AB7; color: #FFFFFF; font-weight: 600; font-size: 15px; text-align: center; width: 100%">Challenge in der Nähe finden</button>
+<button onClick="{{toCode}}" style="width: 100%; height: 44px; margin-top: 6px; font-size: 13px; font-weight: 500; color: #534AB7; text-align: center">Ich habe einen Einladungscode</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isCode}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="position: absolute; inset: 0; padding: 52px 20px 24px; box-sizing: border-box; display: flex; flex-direction: column; overflow-y: auto">
+<button aria-label="Zurück" onClick="{{back}}" style="width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; flex: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<h1 style="margin: 8px 0 0; font-size: 26px; font-weight: 600; line-height: 1.2">Einladungscode</h1>
+<div style="font-size: 14px; color: #5F5E5A; margin-top: 8px; line-height: 1.5">Für private Runden, etwa im Verein, in der Firma oder bei einem Test vor Ort. Den Code bekommst du von der Person, die die Runde angelegt hat.</div>
+<label for="einladungscode" style="display: block; font-size: 13px; font-weight: 500; margin-top: 20px">Code mit sechs Zeichen</label>
+<input id="einladungscode" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="6 Zeichen" value="{{code}}" onChange="{{onCode}}" style="width: 100%; box-sizing: border-box; height: 60px; border-radius: 14px; border: 1px solid #D9D6CC; background: #FFFFFF; padding: 0 16px; margin-top: 6px; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 24px; font-weight: 600; letter-spacing: 4px; text-align: center; color: #1B1A24">
+<sc-if value="{{hasCodeErr}}" hint-placeholder-val="{{ false }}"><div style="font-size: 13px; color: #A32D2D; margin-top: 8px">{{codeErr}}</div></sc-if>
+<button onClick="{{exampleCode}}" style="align-self: flex-start; height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #D9D6CC; background: #FFFFFF; font-size: 13px; font-weight: 500; margin-top: 12px">Beispiel einsetzen: HTW4KP</button>
+<div style="margin-top: auto; padding-top: 18px">
+<button onClick="{{submitCode}}" style="height: 54px; border-radius: 27px; background: #534AB7; color: #FFFFFF; font-weight: 600; font-size: 15px; text-align: center; width: 100%">Weiter</button>
+<button onClick="{{toStandort}}" style="width: 100%; height: 44px; margin-top: 6px; font-size: 13px; font-weight: 500; color: #534AB7; text-align: center">Ohne Code eine Challenge in der Nähe finden</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isStandort}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="position: absolute; inset: 0; padding: 52px 20px 24px; box-sizing: border-box; display: flex; flex-direction: column; overflow-y: auto">
+<button aria-label="Zurück" onClick="{{back}}" style="width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; flex: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<div style="position: relative; height: 132px; flex: none; margin-top: 6px; border-radius: 18px; overflow: hidden; background: #EFEDE6; border: 1px solid #E4E1D8">
+<sc-for list="{{near}}" as="h" hint-placeholder-count="72">
+<span class="hex hd" style="left: {{h.left}}px; top: {{h.top}}px; background: {{h.fill}}"></span>
+</sc-for>
+<div class="me" style="left: 160px; top: 71px"></div>
+</div>
+<h1 style="margin: 20px 0 0; font-size: 26px; font-weight: 600; line-height: 1.2">Welche Challenge läuft bei dir?</h1>
+<div style="font-size: 14px; color: #5F5E5A; margin-top: 8px; line-height: 1.5">Zum Sammeln braucht die App deinen Standort ohnehin. Jetzt prüft sie ihn einmal, um das Challenge-Gebiet zu finden.</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 16px; padding: 2px 14px; margin-top: 16px">
+<div style="display: flex; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid #EFEDE6"><span style="width: 30px; height: 30px; border-radius: 9px; background: #EEEDFE; color: #534AB7; display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg></span><span style="font-size: 14px">Nur einmal geprüft, nicht gespeichert</span></div>
+<div style="display: flex; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid #EFEDE6"><span style="width: 30px; height: 30px; border-radius: 9px; background: #EEEDFE; color: #534AB7; display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"></path><path d="M5 10v10h14V10"></path></svg></span><span style="font-size: 14px">Eine Wohnadresse speichert die App nie</span></div>
+<div style="display: flex; gap: 12px; align-items: center; padding: 9px 0"><span style="width: 30px; height: 30px; border-radius: 9px; background: #EEEDFE; color: #534AB7; display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M10 9v6l5-3z"></path></svg></span><span style="font-size: 14px">Aufgezeichnet wird nur während einer Runde</span></div>
+</div>
+<div style="margin-top: auto; padding-top: 18px; display: flex; flex-direction: column; gap: 10px">
+<button onClick="{{askPermission}}" style="height: 54px; border-radius: 27px; background: #534AB7; color: #FFFFFF; font-weight: 600; font-size: 15px; text-align: center; width: 100%">Standort freigeben</button>
+<button onClick="{{toOrt}}" style="height: 54px; border-radius: 27px; border: 1px solid #D9D6CC; background: #FFFFFF; color: #26215C; font-weight: 600; font-size: 15px; text-align: center; width: 100%">Postleitzahl oder Ort eingeben</button>
+</div>
+<button onClick="{{toCode}}" style="width: 100%; height: 44px; margin-top: 4px; font-size: 13px; font-weight: 500; color: #534AB7; text-align: center; flex: none">Ich habe einen Einladungscode</button>
+</div>
+<sc-if value="{{dialog}}" hint-placeholder-val="{{ false }}">
+<div class="backdrop" style="position: absolute; inset: 0; background: rgba(20,19,37,.62); z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center">
+<div class="pop" role="dialog" aria-label="Standortfreigabe" style="width: 280px; background: #F2F1EE; border-radius: 16px; overflow: hidden; text-align: center">
+<div style="padding: 18px 16px 14px">
+<div style="font-size: 16px; font-weight: 600; line-height: 1.3">Darf „Stadtsammeln“ deinen Standort verwenden?</div>
+<div style="font-size: 13px; color: #45443F; margin-top: 6px; line-height: 1.4">Damit die App das Challenge-Gebiet an deinem Ort findet und beim Sammeln zählt, in welchem Sechseck du bist.</div>
+</div>
+<button onClick="{{allow}}" style="display: block; width: 100%; min-height: 46px; border-top: 1px solid #D9D6CC; color: #2459C2; font-size: 15px; text-align: center">Einmal erlauben</button>
+<button onClick="{{allow}}" style="display: block; width: 100%; min-height: 46px; border-top: 1px solid #D9D6CC; color: #2459C2; font-size: 15px; font-weight: 600; text-align: center">Beim Verwenden der App erlauben</button>
+<button onClick="{{deny}}" style="display: block; width: 100%; min-height: 46px; border-top: 1px solid #D9D6CC; color: #2459C2; font-size: 15px; text-align: center">Nicht erlauben</button>
+</div>
+<div style="font-size: 12px; color: #FFFFFF; margin-top: 14px; text-align: center; line-height: 1.5; max-width: 280px">Diesen Dialog zeigt iOS, den Text darin schreibt die App.</div>
+</div>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{isSuche}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 40px; text-align: center">
+<div style="position: relative; width: 84px; height: 97px">
+<span class="hex pulse" style="position: absolute; inset: 0; background: #CECBF6; display: block"></span>
+<div class="me" style="left: 42px; top: 48px"></div>
+</div>
+<div style="font-size: 17px; font-weight: 600; margin-top: 24px">Suche Challenges an deinem Ort …</div>
+<div style="font-size: 13px; color: #5F5E5A; margin-top: 8px; line-height: 1.5">Dein Standort wird nur dafür geprüft und nicht gespeichert.</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isGefunden}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="position: absolute; inset: 0; padding: 52px 20px 24px; box-sizing: border-box; display: flex; flex-direction: column; overflow-y: auto">
+<button aria-label="Zurück" onClick="{{back}}" style="width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; flex: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #5F5E5A; margin-top: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg><span>{{foundCaption}}</span></div>
+<h1 style="margin: 6px 0 0; font-size: 26px; font-weight: 600; line-height: 1.2">Hier läuft eine Challenge</h1>
+<button onClick="{{toBestaetigen}}" style="display: block; width: 100%; margin-top: 18px; background: #26215C; border-radius: 22px; padding: 16px 18px; color: #EEEDFE; box-sizing: border-box; flex: none">
+<span style="display: flex; justify-content: space-between; font-size: 12px; color: #CECBF6"><span>Köln · 29.11.–19.12.2026</span><span>noch 12 Tage</span></span>
+<span style="display: flex; align-items: center; gap: 8px; margin-top: 8px"><span class="hex" style="width: 20px; height: 23px; background: #AFA9EC; display: block; flex: none"></span><span style="font-size: 19px; font-weight: 600; flex: 1">Testrunde Köln</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#CECBF6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></span>
+<span style="display: block; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 36px; font-weight: 600; margin-top: 14px; line-height: 1">34 % gepflegt</span>
+<span style="display: block; height: 8px; background: #3C3489; border-radius: 4px; margin-top: 14px; overflow: hidden"><span style="display: block; height: 8px; width: 34%; background: #7F77DD; border-radius: 4px"></span></span>
+<span style="display: flex; justify-content: space-between; font-size: 11px; color: #CECBF6; margin-top: 6px"><span>412 dabei · 31 Teams</span><span>öffentlich</span></span>
+</button>
+<div style="font-size: 12px; color: #5F5E5A; margin: 10px 2px 0; line-height: 1.5">Gepflegt heißt: Freiwillige haben hier in den letzten 15 Tagen gesammelt. Die Reinigung durch die Stadt ist nicht eingerechnet.</div>
+<sc-if value="{{viaGps}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; gap: 10px; align-items: center; background: #F4F2EC; border-radius: 12px; padding: 10px 12px; margin-top: 14px; font-size: 13px; color: #45443F; line-height: 1.45"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F6E56" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M5 12l5 5 9-10"></path></svg><span>Dein Standort wurde nur für diese Suche verwendet und nicht gespeichert.</span></div>
+</sc-if>
+<div style="margin-top: auto; padding-top: 18px">
+<button onClick="{{toBestaetigen}}" style="height: 54px; border-radius: 27px; background: #534AB7; color: #FFFFFF; font-weight: 600; font-size: 15px; text-align: center; width: 100%">Weiter mit Testrunde Köln</button>
+<button onClick="{{toOrtNew}}" style="width: 100%; height: 44px; margin-top: 6px; font-size: 13px; font-weight: 500; color: #534AB7; text-align: center">Anderen Ort suchen</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isOrt}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="position: absolute; inset: 0; padding: 52px 20px 24px; box-sizing: border-box; display: flex; flex-direction: column; overflow-y: auto">
+<button aria-label="Zurück" onClick="{{back}}" style="width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; flex: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<h1 style="margin: 8px 0 0; font-size: 26px; font-weight: 600; line-height: 1.2">Wo möchtest du sammeln?</h1>
+<sc-if value="{{denied}}" hint-placeholder-val="{{ false }}">
+<div style="background: #F4F2EC; border-radius: 12px; padding: 10px 12px; margin-top: 12px; font-size: 13px; color: #45443F; line-height: 1.5">Kein Problem, dann suchen wir so. Zum Sammeln brauchst du die Freigabe später trotzdem, daran erinnert dich die App vor der ersten Runde.</div>
+</sc-if>
+<sc-if value="{{notDenied}}" hint-placeholder-val="{{ true }}">
+<div style="font-size: 14px; color: #5F5E5A; margin-top: 8px; line-height: 1.5">Gib die Postleitzahl oder den Namen deines Orts ein.</div>
+</sc-if>
+<label for="ort-suche" style="display: block; font-size: 13px; font-weight: 500; margin-top: 18px">Postleitzahl oder Ort</label>
+<div style="position: relative; margin-top: 6px; flex: none">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5F5E5A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position: absolute; left: 14px; top: 16px"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4.2-4.2"></path></svg>
+<input id="ort-suche" type="text" autocomplete="off" spellcheck="false" placeholder="z. B. 50823 oder Köln" value="{{query}}" onChange="{{onQuery}}" style="width: 100%; box-sizing: border-box; height: 52px; border-radius: 14px; border: 1px solid #D9D6CC; background: #FFFFFF; padding: 0 14px 0 44px; font-family: inherit; font-size: 16px; color: #1B1A24">
+</div>
+<sc-if value="{{hasResults}}" hint-placeholder-val="{{ false }}">
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 16px; padding: 2px 14px; margin-top: 10px">
+<sc-for list="{{results}}" as="r" hint-placeholder-count="2">
+<button onClick="{{r.pick}}" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 0; min-height: 56px; border-bottom: 1px solid {{r.line}}">
+<span style="flex: 1; min-width: 0"><span style="display: block; font-size: 15px; font-weight: 600">{{r.label}}</span><span style="display: block; font-size: 12px; margin-top: 2px; color: {{r.subColor}}">{{r.sub}}</span></span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F5E5A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+</button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{noResults}}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 13px; color: #5F5E5A; margin: 12px 2px 0; line-height: 1.5">Nichts gefunden. Prüf die Schreibweise oder versuch es mit der Postleitzahl.</div>
+</sc-if>
+<sc-if value="{{emptyQuery}}" hint-placeholder-val="{{ true }}">
+<div style="font-size: 12px; color: #5F5E5A; margin: 16px 2px 8px">Zum Ausprobieren im Prototyp</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<sc-for list="{{examples}}" as="e" hint-placeholder-count="3">
+<button onClick="{{e.pick}}" style="height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #D9D6CC; background: #FFFFFF; font-size: 14px; font-weight: 500">{{e.label}}</button>
+</sc-for>
+</div>
+</sc-if>
+<div style="margin-top: auto; padding-top: 18px; display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: #5F5E5A; line-height: 1.5"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 1px"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 018 0v4"></path></svg><span>Deine Eingabe dient nur der Suche und wird nicht gespeichert.</span></div>
+<button onClick="{{toCode}}" style="width: 100%; height: 44px; margin-top: 6px; font-size: 13px; font-weight: 500; color: #534AB7; text-align: center; flex: none">Ich habe einen Einladungscode</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isLeer}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="position: absolute; inset: 0; padding: 52px 20px 24px; box-sizing: border-box; display: flex; flex-direction: column; overflow-y: auto">
+<button aria-label="Zurück" onClick="{{back}}" style="width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; flex: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<div style="position: relative; height: 84px; flex: none; margin-top: 6px; border-radius: 18px; overflow: hidden; background: #EFEDE6; border: 1px solid #E4E1D8">
+<sc-for list="{{nearEmpty}}" as="h" hint-placeholder-count="72">
+<span class="hex hd" style="left: {{h.left}}px; top: {{h.top}}px; background: {{h.fill}}"></span>
+</sc-for>
+</div>
+<h1 style="margin: 18px 0 0; font-size: 24px; font-weight: 600; line-height: 1.2">In {{placeName}} läuft gerade keine Challenge</h1>
+<div style="font-size: 14px; color: #5F5E5A; margin-top: 8px; line-height: 1.5">Challenges legt eine Kommune oder ein Verein vor Ort an, mit eigenem Gebiet und Zeitraum. Für {{placeName}} ist noch keine geplant.</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 16px; padding: 14px; margin-top: 16px; flex: none">
+<div style="display: flex; gap: 12px; align-items: flex-start">
+<span style="width: 34px; height: 34px; border-radius: 10px; background: #EEEDFE; color: #534AB7; display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0112 0v5l2 2H4z"></path><path d="M10 20a2 2 0 004 0"></path></svg></span>
+<div style="flex: 1; min-width: 0"><div style="font-size: 15px; font-weight: 600">{{placeName}} vormerken</div><div style="font-size: 13px; color: #5F5E5A; margin-top: 3px; line-height: 1.5">Die App meldet sich, sobald hier eine Challenge startet. Gespeichert wird nur der Ort.</div></div>
+</div>
+<sc-if value="{{notMarked}}" hint-placeholder-val="{{ true }}">
+<button onClick="{{mark}}" style="margin-top: 12px; width: 100%; height: 46px; border-radius: 23px; background: #534AB7; color: #FFFFFF; font-weight: 600; font-size: 14px; text-align: center">Vormerken</button>
+</sc-if>
+<sc-if value="{{marked}}" hint-placeholder-val="{{ false }}">
+<div class="rowin" role="status" style="display: flex; align-items: center; gap: 10px; margin-top: 12px; background: #EEEDFE; border-radius: 12px; padding: 10px 12px; font-size: 13px; color: #26215C; line-height: 1.45"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#534AB7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M5 12l5 5 9-10"></path></svg><span>Vorgemerkt. Mit dir warten 24 Menschen aus {{placeName}}.</span></div>
+</sc-if>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 16px; padding: 14px; margin-top: 10px; flex: none">
+<div style="display: flex; gap: 12px; align-items: flex-start">
+<span style="width: 34px; height: 34px; border-radius: 10px; background: #EEEDFE; color: #534AB7; display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"></path></svg></span>
+<div style="flex: 1; min-width: 0"><div style="font-size: 15px; font-weight: 600">Challenge für {{placeName}} anregen</div><div style="font-size: 13px; color: #5F5E5A; margin-top: 3px; line-height: 1.5">Schick den Link an die Stadtverwaltung, den Abfallbetrieb oder deinen Verein. Dort steht, wie eine Kommune mitmacht.</div></div>
+</div>
+<button onClick="{{share}}" style="margin-top: 12px; width: 100%; height: 46px; border-radius: 23px; border: 1px solid #534AB7; color: #534AB7; font-weight: 600; font-size: 14px; text-align: center">{{shareLabel}}</button>
+</div>
+<div style="font-size: 12px; color: #5F5E5A; margin: 12px 2px 0; line-height: 1.5">Private Runden, etwa ein Test vor Ort, findest du nur mit Einladungscode.</div>
+<div style="display: flex; gap: 8px; margin-top: auto; padding-top: 6px; flex: none">
+<button onClick="{{toOrtNew}}" style="flex: 1; height: 44px; font-size: 13px; font-weight: 500; color: #534AB7; text-align: center">Anderen Ort suchen</button>
+<button onClick="{{toCode}}" style="flex: 1; height: 44px; font-size: 13px; font-weight: 500; color: #534AB7; text-align: center">Einladungscode</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isBestaetigen}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="position: absolute; inset: 0; overflow-y: auto; display: flex; flex-direction: column">
+<div style="background: #26215C; color: #EEEDFE; padding: 52px 20px 20px; border-radius: 0 0 28px 28px; flex: none">
+<button aria-label="Zurück" onClick="{{back}}" style="width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; color: #EEEDFE"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<span style="display: inline-block; margin-top: 4px; font-size: 11px; font-weight: 500; color: #EEEDFE; background: #3C3489; border-radius: 10px; padding: 4px 10px">{{ch.chip}}</span>
+<div style="display: flex; align-items: center; gap: 14px; margin-top: 12px">
+<span class="hex pop" style="width: 44px; height: 51px; background: #7F77DD; display: block; flex: none"></span>
+<div style="min-width: 0"><div style="font-size: 22px; font-weight: 600; line-height: 1.2">{{ch.name}}</div><div style="font-size: 13px; color: #CECBF6; margin-top: 3px">{{ch.sub}}</div></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px">
+<sc-for list="{{ch.facts}}" as="f" hint-placeholder-count="3">
+<div style="background: #3C3489; border-radius: 14px; padding: 10px 12px"><div style="font-size: 11px; color: #CECBF6">{{f.l}}</div><div style="font-size: 18px; font-weight: 600; margin-top: 2px">{{f.v}}</div></div>
+</sc-for>
+</div>
+</div>
+<div style="padding: 18px 20px 24px; display: flex; flex-direction: column; flex: 1">
+<h2 style="margin: 0 2px 10px; font-size: 17px; font-weight: 600">So zählt es hier</h2>
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 16px; padding: 2px 14px">
+<sc-for list="{{ch.rules}}" as="r" hint-placeholder-count="4">
+<div style="display: flex; gap: 12px; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid {{r.line}}; font-size: 13px; line-height: 1.45"><span class="hex" style="width: 14px; height: 16px; background: {{r.c}}; display: block; flex: none; margin-top: 1px"></span><span>{{r.t}}</span></div>
+</sc-for>
+</div>
+<div style="font-size: 11px; color: #5F5E5A; margin: 8px 2px 0">Diese Werte legt jede Challenge selbst fest.</div>
+<label for="alter" style="display: flex; align-items: center; gap: 12px; min-height: 48px; margin-top: 10px; font-size: 15px; font-weight: 500; cursor: pointer"><input id="alter" type="checkbox" checked="{{age}}" onChange="{{toggleAge}}" style="width: 22px; height: 22px; margin: 0; accent-color: #534AB7; flex: none">Ich bin mindestens 16 Jahre alt</label>
+<div style="font-size: 12px; color: #5F5E5A; margin: 0 2px; line-height: 1.5">Jüngere sammeln in der Runde einer erwachsenen Person mit.</div>
+<sc-if value="{{ageErr}}" hint-placeholder-val="{{ false }}"><div role="alert" style="font-size: 13px; color: #A32D2D; margin-top: 8px">Bitte bestätige zuerst dein Alter.</div></sc-if>
+<div style="margin-top: auto; padding-top: 16px">
+<button onClick="{{join}}" style="height: 54px; border-radius: 27px; background: #534AB7; color: #FFFFFF; font-weight: 600; font-size: 15px; text-align: center; width: 100%">Mitmachen</button>
+<button onClick="{{toOrtNew}}" style="width: 100%; height: 44px; margin-top: 6px; font-size: 13px; font-weight: 500; color: #534AB7; text-align: center">Andere Challenge suchen</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isTeam}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="position: absolute; inset: 0; padding: 52px 20px 24px; box-sizing: border-box; display: flex; flex-direction: column; overflow-y: auto">
+<button aria-label="Zurück" onClick="{{back}}" style="width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; flex: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<div style="font-size: 13px; color: #5F5E5A; margin-top: 6px">{{ch.name}}</div>
+<h1 style="margin: 4px 0 0; font-size: 26px; font-weight: 600; line-height: 1.2">Mit wem sammelst du?</h1>
+<div style="font-size: 14px; color: #5F5E5A; margin-top: 8px; line-height: 1.5">Teams sammeln gemeinsam und färben Kacheln in ihrer Farbe. Für die Kommune zählt jede Kachel, egal in welchem Team.</div>
+<div style="display: flex; flex-direction: column; gap: 10px; margin-top: 18px">
+<button onClick="{{toBeitreten}}" style="display: flex; gap: 14px; align-items: center; background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 18px; padding: 14px 16px; min-height: 78px; box-sizing: border-box; width: 100%">
+<span class="hex" style="width: 34px; height: 39px; background: #7F77DD; display: flex; align-items: center; justify-content: center; flex: none; color: #FFFFFF"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"></path><path d="M16 4.5a3.5 3.5 0 010 7"></path><path d="M18 14.2c2.2.7 3.5 2.8 3.5 5.8"></path></svg></span>
+<span style="flex: 1; min-width: 0"><span style="display: block; font-size: 15px; font-weight: 600">Einem Team beitreten</span><span style="display: block; font-size: 12px; color: #5F5E5A; margin-top: 3px; line-height: 1.4">Suchen, Code eingeben oder Einladungslink öffnen</span></span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F5E5A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+</button>
+<button onClick="{{toGruenden}}" style="display: flex; gap: 14px; align-items: center; background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 18px; padding: 14px 16px; min-height: 78px; box-sizing: border-box; width: 100%">
+<span class="hex" style="width: 34px; height: 39px; background: #1D9E75; display: flex; align-items: center; justify-content: center; flex: none; color: #FFFFFF"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></span>
+<span style="flex: 1; min-width: 0"><span style="display: block; font-size: 15px; font-weight: 600">Team gründen</span><span style="display: block; font-size: 12px; color: #5F5E5A; margin-top: 3px; line-height: 1.4">Für Verein, Büro, WG oder Freundeskreis, ab zwei Personen</span></span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F5E5A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+</button>
+<button onClick="{{pickOpen}}" style="display: flex; gap: 14px; align-items: center; background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 18px; padding: 14px 16px; min-height: 78px; box-sizing: border-box; width: 100%">
+<span class="hex" style="width: 34px; height: 39px; background: #B4B2A9; display: block; flex: none"></span>
+<span style="flex: 1; min-width: 0"><span style="display: block; font-size: 15px; font-weight: 600">Im offenen Team starten</span><span style="display: block; font-size: 12px; color: #5F5E5A; margin-top: 3px; line-height: 1.4">{{ch.openSub}}</span></span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F5E5A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+</button>
+</div>
+<div style="font-size: 12px; color: #5F5E5A; margin: 14px 2px 0; line-height: 1.5">{{ch.teamNote}}</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isBeitreten}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="position: absolute; inset: 0; padding: 52px 20px 24px; box-sizing: border-box; display: flex; flex-direction: column; overflow-y: auto">
+<button aria-label="Zurück" onClick="{{back}}" style="width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; flex: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<h1 style="margin: 8px 0 0; font-size: 26px; font-weight: 600; line-height: 1.2">Team beitreten</h1>
+<label for="team-suche" style="display: block; font-size: 13px; font-weight: 500; margin-top: 16px">Teamname oder Code</label>
+<div style="position: relative; margin-top: 6px; flex: none">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5F5E5A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position: absolute; left: 14px; top: 16px"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4.2-4.2"></path></svg>
+<input id="team-suche" type="text" autocomplete="off" spellcheck="false" placeholder="z. B. Lauftreff oder LTE-4821" value="{{teamQuery}}" onChange="{{onTeamQuery}}" style="width: 100%; box-sizing: border-box; height: 52px; border-radius: 14px; border: 1px solid #D9D6CC; background: #FFFFFF; padding: 0 14px 0 44px; font-family: inherit; font-size: 16px; color: #1B1A24">
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 16px; padding: 4px 6px; margin-top: 10px; flex: none">
+<sc-for list="{{teamRows}}" as="t" hint-placeholder-count="4">
+<button onClick="{{t.pick}}" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 9px 8px; min-height: 54px; border-radius: 12px; background: {{t.bg}}">
+<span class="hex" style="width: 22px; height: 25px; background: {{t.c}}; display: block; flex: none"></span>
+<span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14px; font-weight: 600">{{t.n}}</span><span style="display: block; font-size: 11px; color: #5F5E5A; margin-top: 1px">{{t.sub}}</span></span>
+<span style="width: 22px; height: 22px; border-radius: 50%; border: 2px solid {{t.ring}}; display: flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box"><span style="width: 12px; height: 12px; border-radius: 50%; background: {{t.dot}}; display: block"></span></span>
+</button>
+</sc-for>
+<sc-if value="{{noTeams}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 12px 8px; font-size: 13px; color: #5F5E5A; line-height: 1.5">Kein Team mit diesem Namen. Kleine Teams findest du nur über ihren Link oder Code.</div>
+</sc-if>
+</div>
+<div style="font-size: 12px; color: #5F5E5A; margin: 8px 2px 0; line-height: 1.5">{{ch.listNote}}</div>
+<button onClick="{{pasteLink}}" style="display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border-radius: 23px; border: 1px solid #D9D6CC; background: #FFFFFF; font-size: 14px; font-weight: 500; margin-top: 12px; width: 100%; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#534AB7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"></path></svg>Einladungslink einfügen</button>
+<div style="font-size: 12px; color: #5F5E5A; margin: 12px 2px 0; line-height: 1.5">Wer im Team welche Kachel gewertet hat, sieht niemand. Dein Team sieht deinen Namen im Spiel.</div>
+<sc-if value="{{hasTeamErr}}" hint-placeholder-val="{{ false }}"><div role="alert" style="font-size: 13px; color: #A32D2D; margin-top: 8px">{{teamErr}}</div></sc-if>
+<div style="margin-top: auto; padding-top: 16px">
+<button onClick="{{joinTeam}}" style="height: 54px; border-radius: 27px; background: #534AB7; color: #FFFFFF; font-weight: 600; font-size: 15px; text-align: center; width: 100%">{{joinLabel}}</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isGruenden}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="position: absolute; inset: 0; padding: 52px 20px 24px; box-sizing: border-box; display: flex; flex-direction: column; overflow-y: auto">
+<button aria-label="Zurück" onClick="{{back}}" style="width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; flex: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<h1 style="margin: 8px 0 0; font-size: 26px; font-weight: 600; line-height: 1.2">Team gründen</h1>
+<label for="team-name" style="display: block; font-size: 13px; font-weight: 500; margin-top: 18px">Teamname</label>
+<input id="team-name" type="text" autocomplete="off" placeholder="z. B. Gymnasium Nippes · Kollegium" value="{{newName}}" onChange="{{onNewName}}" style="width: 100%; box-sizing: border-box; height: 52px; border-radius: 14px; border: 1px solid #D9D6CC; background: #FFFFFF; padding: 0 14px; margin-top: 6px; font-family: inherit; font-size: 16px; color: #1B1A24">
+<div style="font-size: 12px; color: #5F5E5A; margin: 8px 2px 0; line-height: 1.5">Keine Beleidigungen und keine Namen echter Personen.</div>
+<div style="font-size: 13px; font-weight: 500; margin-top: 18px">Farbe</div>
+<div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; margin-top: 4px">
+<sc-for list="{{colors}}" as="c" hint-placeholder-count="8">
+<button aria-label="{{c.label}}" aria-pressed="{{c.on}}" onClick="{{c.pick}}" style="height: 52px; display: flex; align-items: center; justify-content: center">
+<span class="hex" style="width: 34px; height: 39px; background: {{c.rim}}; position: relative; display: block; transform: {{c.tf}}; transition: transform .15s"><span class="hxi" style="background: {{c.fill}}"></span></span>
+</button>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 14px; padding: 13px 14px; margin-top: 14px; font-size: 14px"><span>Heimatkommune</span><span style="color: #5F5E5A">{{ch.where}}</span></div>
+<div style="font-size: 12px; color: #5F5E5A; margin: 10px 2px 0; line-height: 1.5">Ein Team zählt ab zwei Personen. Den Link zum Einladen findest du danach unter Team.</div>
+<sc-if value="{{hasNewErr}}" hint-placeholder-val="{{ false }}"><div role="alert" style="font-size: 13px; color: #A32D2D; margin-top: 8px">{{newErr}}</div></sc-if>
+<div style="margin-top: auto; padding-top: 16px">
+<button onClick="{{found}}" style="height: 54px; border-radius: 27px; background: #534AB7; color: #FFFFFF; font-weight: 600; font-size: 15px; text-align: center; width: 100%">Team gründen</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isName}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="position: absolute; inset: 0; padding: 52px 20px 24px; box-sizing: border-box; display: flex; flex-direction: column; overflow-y: auto">
+<button aria-label="Zurück" onClick="{{back}}" style="width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; flex: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<h1 style="margin: 8px 0 0; font-size: 26px; font-weight: 600; line-height: 1.2">Wie heißt du im Spiel?</h1>
+<label for="spielname" style="display: block; font-size: 13px; font-weight: 500; margin-top: 18px">Name im Spiel</label>
+<div style="display: flex; gap: 8px; margin-top: 6px; flex: none">
+<input id="spielname" type="text" autocomplete="off" spellcheck="false" value="{{nick}}" onChange="{{onNick}}" style="flex: 1; min-width: 0; box-sizing: border-box; height: 52px; border-radius: 14px; border: 1px solid #D9D6CC; background: #FFFFFF; padding: 0 14px; font-family: inherit; font-size: 16px; color: #1B1A24">
+<button aria-label="Anderer Vorschlag" onClick="{{nextNick}}" style="width: 52px; height: 52px; border-radius: 14px; border: 1px solid #D9D6CC; background: #FFFFFF; display: flex; align-items: center; justify-content: center; color: #534AB7; flex: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 00-14.9-3"></path><path d="M4 13a8 8 0 0014.9 3"></path><path d="M4 4v4h4"></path><path d="M20 20v-4h-4"></path></svg></button>
+</div>
+<div style="font-size: 12px; color: #5F5E5A; margin: 8px 2px 0; line-height: 1.5">Nicht dein voller Name. Dein Team sieht ihn, alle anderen nur, wenn du unten zustimmst.</div>
+<sc-if value="{{nickErr}}" hint-placeholder-val="{{ false }}"><div role="alert" style="font-size: 13px; color: #A32D2D; margin-top: 8px">Wähle einen Namen im Spiel.</div></sc-if>
+<div style="font-size: 15px; font-weight: 600; margin-top: 20px">In der Personenrangliste erscheinen?</div>
+<div style="display: flex; gap: 8px; margin-top: 10px">
+<sc-for list="{{rankOpts}}" as="o" hint-placeholder-count="2">
+<button aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="flex: 1; height: 48px; border-radius: 24px; border: 1px solid {{o.border}}; background: {{o.bg}}; color: {{o.fg}}; font-size: 15px; font-weight: 600; text-align: center">{{o.label}}</button>
+</sc-for>
+</div>
+<div style="font-size: 12px; color: #5F5E5A; margin: 8px 2px 0; line-height: 1.5">Ohne Antwort erscheinst du nicht. Ändern geht jederzeit unter Ich.</div>
+<div style="display: flex; gap: 12px; align-items: flex-start; background: #F4F2EC; border-radius: 14px; padding: 12px 14px; margin-top: 18px; font-size: 13px; color: #45443F; line-height: 1.5"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#534AB7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 1px"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l9-9"></path><path d="M17 6l3 3"></path></svg><span>Keine E-Mail nötig, deine Punkte zählen auch so. Für ein neues Handy kannst du dein Konto später unter Ich sichern.</span></div>
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 16px; padding: 2px 14px; margin-top: 12px; flex: none">
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; font-size: 14px; border-bottom: 1px solid #EFEDE6"><span style="color: #5F5E5A">Challenge</span><span style="font-weight: 500; text-align: right">{{ch.name}}</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; font-size: 14px"><span style="color: #5F5E5A">Team</span><span style="font-weight: 500; text-align: right">{{teamLabel}}</span></div>
+</div>
+<div style="margin-top: auto; padding-top: 16px">
+<button onClick="{{finish}}" style="height: 54px; border-radius: 27px; background: #534AB7; color: #FFFFFF; font-weight: 600; font-size: 15px; text-align: center; width: 100%">Los geht's</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isStart}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0">
+<dc-import name="Main" hint-size="390px,844px"></dc-import>
+</div>
+<sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+<div class="toast" role="status" style="position: absolute; left: 50%; bottom: 104px; z-index: 20; background: #26215C; color: #EEEDFE; padding: 12px 20px; border-radius: 24px; font-weight: 600; font-size: 15px; white-space: nowrap">Willkommen, {{nick}}</div>
+</sc-if>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"startAt":{"editor":"enum","options":["willkommen","code","standort","freigabe","gefunden","ort","leer","bestaetigen","team","beitreten","gruenden","name","start"],"default":"willkommen","section":"Ablauf"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.CH = {
+      koeln: {
+        name: 'Testrunde Köln', where: 'Köln', chip: 'Öffentlich · Köln',
+        sub: 'Köln · 29.11.–19.12.2026 · noch 12 Tage',
+        facts: [{ l: 'Dabei', v: '412' }, { l: 'Teams', v: '31' }, { l: 'Gepflegt', v: '34 %' }],
+        rules: [
+          ['#7F77DD', '10 Minuten Sammelzeit in einem Sechseck, dann ist die Kachel gewertet.'],
+          ['#F2C77F', 'Wo lange niemand war, gibt es Extrapunkte aus dem Topf.'],
+          ['#CECBF6', 'Gepflegt bleibt eine Kachel 15 Tage, ab Tag 8 wird sie blass.'],
+          ['#B4B2A9', 'Punkte und Ranglisten gelten bis 19.12., danach werden sie zurückgesetzt.']
+        ],
+        openName: 'Offenes Team Köln',
+        openSub: 'Für alle ohne Team. Zählt voll für Köln, in der Teamrangliste außer Konkurrenz.',
+        teamNote: 'Ein Team je Person, wechseln geht einmal je Challenge. Beitreten oder gründen kannst du auch später.',
+        listNote: 'Hier stehen Teams ab fünf Mitgliedern. Kleinere findest du über ihren Link oder Code.'
+      },
+      privat: {
+        name: 'Kurztest Landhaus Holthausen', where: 'Werne', chip: 'Private Runde · nur mit Code',
+        sub: 'Werne · 29.11.2026, bis 12:00 Uhr',
+        facts: [{ l: 'Dabei', v: '9' }, { l: 'Gebiet', v: '500 m' }, { l: 'Ende', v: '12:00' }],
+        rules: [
+          ['#7F77DD', '3 Minuten Sammelzeit in einem Sechseck, dann ist die Kachel gewertet.'],
+          ['#F2C77F', 'Der Topf wächst alle 10 Minuten um 2 Punkte, bis 30.'],
+          ['#CECBF6', 'Gepflegt bleibt eine Kachel 60 Minuten, nach 30 wird sie blass.'],
+          ['#B4B2A9', 'Nach dem Ende wird die Runde samt allen Daten gelöscht.']
+        ],
+        openName: 'Offenes Team',
+        openSub: 'Für alle ohne Team. Zählt voll, in der Teamrangliste außer Konkurrenz.',
+        teamNote: 'Ein Team je Person, wechseln geht bis zu dreimal.',
+        listNote: 'In dieser Runde siehst du alle Teams.'
+      }
+    };
+    this.PLACES = [
+      { plz: '50823', ort: 'Köln', ch: 'koeln' },
+      { plz: '50667', ort: 'Köln', ch: 'koeln' },
+      { plz: '51063', ort: 'Köln', ch: 'koeln' },
+      { plz: '53639', ort: 'Königswinter', ch: null },
+      { plz: '59368', ort: 'Werne', ch: null },
+      { plz: '42929', ort: 'Wermelskirchen', ch: null },
+      { plz: '48143', ort: 'Münster', ch: null }
+    ];
+    this.TEAMS = [
+      { id: 'lte', n: 'Lauftreff Ehrenfeld', m: 24, k: '16–50', c: '#7F77DD', code: 'LTE4821' },
+      { id: 'gas', n: 'Gassi-Runde Lindenthal', m: 38, k: '16–50', c: '#1D9E75', code: 'GAS1180' },
+      { id: 'chor', n: 'Chor Nippes', m: 19, k: '16–50', c: '#378ADD', code: 'CHO2675' },
+      { id: 'kita', n: 'Kita-Eltern Sülz', m: 12, k: '6–15', c: '#D4537E', code: 'KIT9034' },
+      { id: 'buero', n: 'Büro Deutz · Etage 4', m: 9, k: '6–15', c: '#D85A30', code: 'BUE4410' },
+      { id: 'kalk', n: 'Sportverein Kalk', m: 64, k: 'über 50', c: '#5F5E5A', code: 'SPO7702' },
+      { id: 'wga', n: 'WG Agnesviertel', m: 4, k: '2–5', c: '#BA7517', code: 'WGA3307', small: true }
+    ];
+    this.TEAMS_P = [
+      { id: 'fr', n: 'Frühstücksrunde', m: 4, k: '', c: '#1D9E75', code: 'FRU1203' },
+      { id: 'th', n: 'Team Holthausen', m: 3, k: '', c: '#378ADD', code: 'TEA5521' }
+    ];
+    this.COLORS = [['#7F77DD', 'Lila'], ['#1D9E75', 'Grün'], ['#378ADD', 'Blau'], ['#D85A30', 'Ziegelrot'], ['#D4537E', 'Pink'], ['#BA7517', 'Ocker'], ['#2A7F8F', 'Petrol'], ['#8A5A44', 'Braun']];
+    this.NICKS = ['Krähe17', 'Igel42', 'Amsel8', 'Dachs23', 'Eule5'];
+    this.hero = this.buildHero();
+    this.near = this.buildNear(false);
+    this.nearEmpty = this.buildNear(true);
+    this.state = this.initial(props && props.startAt);
+  }
+
+  componentWillUnmount() { clearTimeout(this.t1); clearTimeout(this.t2); }
+
+  componentDidUpdate(prev) {
+    if (prev && prev.startAt !== this.props.startAt) {
+      clearTimeout(this.t1);
+      this.setState(this.initial(this.props.startAt));
+    }
+  }
+
+  initial(at) {
+    const s = { screen: 'willkommen', hist: [], dialog: false, denied: false, via: 'gps', placeLabel: '', place: 'Werne', chId: 'koeln', query: '', code: '', codeErr: '', age: false, ageErr: false, teamMode: '', teamSel: '', teamQuery: '', linked: false, teamErr: '', newName: '', newColor: 0, newErr: '', nick: 'Krähe17', nickIdx: 0, nickErr: false, rank: '', marked: false, shared: false, toast: false };
+    const presets = {
+      code: { screen: 'code' },
+      standort: { screen: 'standort' },
+      freigabe: { screen: 'standort', dialog: true },
+      gefunden: { screen: 'gefunden' },
+      ort: { screen: 'ort', denied: true },
+      leer: { screen: 'leer' },
+      bestaetigen: { screen: 'bestaetigen' },
+      team: { screen: 'team', age: true },
+      beitreten: { screen: 'beitreten', age: true, teamSel: 'lte' },
+      gruenden: { screen: 'gruenden', age: true },
+      name: { screen: 'name', age: true, teamMode: 'join', teamSel: 'lte' },
+      start: { screen: 'start', age: true, teamMode: 'join', teamSel: 'lte' }
+    };
+    return Object.assign(s, presets[at] || {});
+  }
+
+  buildHero() {
+    let seed = 9;
+    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const out = [], dx = 37.5, dy = 31.5;
+    for (let row = 0; row < 10; row++) {
+      for (let col = -1; col < 11; col++) {
+        const cx = col * dx + (row % 2 ? dx / 2 : 0) + 8;
+        const cy = row * dy + 12;
+        const d = Math.hypot(cx - 195, (cy - 150) * 1.25);
+        const u = rnd();
+        let f;
+        if (d < 55) f = u < .55 ? '#7F77DD' : u < .8 ? '#AFA9EC' : '#F2C77F';
+        else if (d < 140) f = u < .22 ? '#7F77DD' : u < .36 ? '#1D9E75' : u < .46 ? '#F2C77F' : u < .56 ? '#AFA9EC' : u < .64 ? '#9FE1CB' : '#332D7A';
+        else f = u < .1 ? '#1D9E75' : u < .18 ? '#534AB7' : '#2E2870';
+        out.push({ left: (cx - 17.75).toFixed(1), top: (cy - 20.5).toFixed(1), fill: f, delay: Math.round(d * 3) });
+      }
+    }
+    return out;
+  }
+
+  buildNear(empty) {
+    let seed = empty ? 31 : 13;
+    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const out = [];
+    for (let row = 0; row < 6; row++) {
+      for (let col = -1; col < 11; col++) {
+        const cx = col * 37.5 + (row % 2 ? 18.75 : 0) + 10;
+        const cy = row * 31.5 + 8;
+        const u = rnd();
+        let f;
+        if (empty) f = u < .7 ? '#D9D6CC' : '#E4E1D8';
+        else if (row === 2 && col === 4) f = '#AFA9EC';
+        else f = u < .5 ? '#D9D6CC' : u < .65 ? '#F6E0B9' : u < .75 ? '#F2C77F' : u < .87 ? '#CECBF6' : u < .94 ? '#9FE1CB' : '#B4B2A9';
+        out.push({ left: (cx - 17.75).toFixed(1), top: (cy - 20.5).toFixed(1), fill: f });
+      }
+    }
+    return out;
+  }
+
+  norm(t) {
+    return String(t || '').toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss').replace(/\s+/g, ' ').trim();
+  }
+
+  matches(q) {
+    const n = this.norm(q);
+    if (!n) return [];
+    const digits = n.match(/^(\d+)/);
+    if (digits) return this.PLACES.filter(p => p.plz.indexOf(digits[1]) === 0).slice(0, 5).map(p => ({ label: p.plz + ' ' + p.ort, p: p }));
+    const seen = {}, out = [];
+    this.PLACES.forEach(p => {
+      if (this.norm(p.ort).indexOf(n) === 0 && !seen[p.ort]) { seen[p.ort] = true; out.push({ label: p.ort, p: p }); }
+    });
+    return out.slice(0, 5);
+  }
+
+  go(screen, extra) {
+    const s = this.state;
+    this.setState(Object.assign({ screen: screen, hist: s.hist.concat(s.screen), dialog: false }, extra || {}));
+  }
+
+  back() {
+    const s = this.state;
+    if (s.hist.length) {
+      this.setState({ screen: s.hist[s.hist.length - 1], hist: s.hist.slice(0, -1), dialog: false });
+      return;
+    }
+    const parent = { code: 'willkommen', standort: 'willkommen', gefunden: 'standort', ort: 'standort', leer: 'ort', bestaetigen: s.chId === 'privat' ? 'code' : 'gefunden', team: 'bestaetigen', beitreten: 'team', gruenden: 'team', name: 'team' };
+    this.setState({ screen: parent[s.screen] || 'willkommen', dialog: false });
+  }
+
+  allow() {
+    const s = this.state;
+    clearTimeout(this.t1);
+    this.setState({ dialog: false, denied: false, screen: 'suche', hist: s.hist.concat('standort') });
+    this.t1 = setTimeout(() => this.setState({ screen: 'gefunden', via: 'gps', chId: 'koeln' }), 1500);
+  }
+
+  renderVals() {
+    const s = this.state;
+    const ch = this.CH[s.chId] || this.CH.koeln;
+    const go = (screen, extra) => () => this.go(screen, extra);
+    const lined = arr => arr.map((x, i) => Object.assign({}, x, { line: i < arr.length - 1 ? '#EFEDE6' : 'transparent' }));
+
+    const results = lined(this.matches(s.query).map(m => ({
+      label: m.label,
+      sub: m.p.ch ? 'Testrunde Köln läuft' : 'Keine Challenge',
+      subColor: m.p.ch ? '#534AB7' : '#5F5E5A',
+      pick: () => m.p.ch ? this.go('gefunden', { via: 'plz', placeLabel: m.label, chId: 'koeln' }) : this.go('leer', { place: m.p.ort, marked: false, shared: false })
+    })));
+    const hasQuery = !!this.norm(s.query);
+
+    const teams = s.chId === 'privat' ? this.TEAMS_P : this.TEAMS;
+    const codeQ = s.teamQuery.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const nq = this.norm(s.teamQuery);
+    const byCode = codeQ.length >= 6 ? teams.filter(t => t.code === codeQ) : [];
+    let list;
+    if (byCode.length) list = byCode;
+    else if (nq) list = teams.filter(t => !t.small && this.norm(t.n).indexOf(nq) >= 0);
+    else list = teams.filter(t => !t.small).slice(0, 4);
+    if (s.linked && !nq) {
+      const viaLink = teams.filter(t => t.id === s.teamSel);
+      list = viaLink.concat(list.filter(t => t.id !== s.teamSel)).slice(0, 4);
+    }
+    const teamRows = list.map(t => {
+      const on = s.teamSel === t.id;
+      const sub = t.m + ' Mitglieder' + (t.small ? ' · über deinen Link' : t.k ? ' · Klasse ' + t.k : '');
+      return { n: t.n, c: t.c, sub: sub, bg: on ? '#EEEDFE' : '#FFFFFF', ring: on ? '#534AB7' : '#B4B2A9', dot: on ? '#534AB7' : 'transparent', pick: () => this.setState({ teamSel: t.id, teamErr: '' }) };
+    });
+    const selTeam = teams.filter(t => t.id === s.teamSel)[0];
+
+    const colors = this.COLORS.map((c, i) => {
+      const on = s.newColor === i;
+      return { label: 'Farbe ' + c[1], on: on, fill: c[0], rim: on ? '#1B1A24' : c[0], tf: on ? 'scale(1.14)' : 'none', pick: () => this.setState({ newColor: i }) };
+    });
+    const rankOpts = [['ja', 'Ja'], ['nein', 'Nein']].map(o => {
+      const on = s.rank === o[0];
+      return { label: o[1], on: on, bg: on ? '#26215C' : '#FFFFFF', fg: on ? '#FFFFFF' : '#1B1A24', border: on ? '#26215C' : '#D9D6CC', pick: () => this.setState({ rank: o[0] }) };
+    });
+    const teamLabel = s.teamMode === 'open' ? ch.openName : s.teamMode === 'new' ? (s.newName.trim() || 'Neues Team') : (selTeam ? selTeam.n : '–');
+    const scr = s.screen;
+
+    return {
+      isWillkommen: scr === 'willkommen', isCode: scr === 'code', isStandort: scr === 'standort', isSuche: scr === 'suche', isGefunden: scr === 'gefunden', isOrt: scr === 'ort', isLeer: scr === 'leer', isBestaetigen: scr === 'bestaetigen', isTeam: scr === 'team', isBeitreten: scr === 'beitreten', isGruenden: scr === 'gruenden', isName: scr === 'name', isStart: scr === 'start',
+      hero: this.hero, near: this.near, nearEmpty: this.nearEmpty,
+      back: () => this.back(),
+      toStandort: go('standort'), toCode: go('code', { codeErr: '' }), toOrt: go('ort', { denied: false }), toOrtNew: go('ort', { query: '' }),
+      askPermission: () => this.setState({ dialog: true }), dialog: s.dialog,
+      allow: () => this.allow(), deny: go('ort', { denied: true, query: '' }),
+      viaGps: s.via === 'gps', foundCaption: s.via === 'gps' ? 'An deinem Standort · Köln' : 'Für ' + (s.placeLabel || 'Köln'),
+      toBestaetigen: go('bestaetigen', { chId: 'koeln', ageErr: false }),
+      denied: s.denied, notDenied: !s.denied,
+      query: s.query, onQuery: e => this.setState({ query: e.target.value }),
+      results: results, hasResults: results.length > 0, noResults: hasQuery && results.length === 0, emptyQuery: !hasQuery,
+      examples: ['50823', 'Köln', 'Werne'].map(x => ({ label: x, pick: () => this.setState({ query: x }) })),
+      placeName: s.place, marked: s.marked, notMarked: !s.marked,
+      mark: () => this.setState({ marked: true }), share: () => this.setState({ shared: true }), shareLabel: s.shared ? 'Link geteilt' : 'Link teilen',
+      code: s.code, codeErr: s.codeErr, hasCodeErr: !!s.codeErr,
+      onCode: e => this.setState({ code: e.target.value.toUpperCase(), codeErr: '' }),
+      exampleCode: () => this.setState({ code: 'HTW4KP', codeErr: '' }),
+      submitCode: () => {
+        const c = s.code.replace(/[^A-Z0-9]/g, '');
+        if (c.length !== 6) { this.setState({ codeErr: c.length ? 'Der Code hat sechs Zeichen.' : 'Gib den Code ein, den du bekommen hast.' }); return; }
+        this.go('bestaetigen', { chId: 'privat', ageErr: false, teamSel: '', linked: false, teamQuery: '' });
+      },
+      ch: Object.assign({}, ch, { rules: lined(ch.rules.map(r => ({ c: r[0], t: r[1] }))) }),
+      age: s.age, ageErr: s.ageErr,
+      toggleAge: () => this.setState({ age: !s.age, ageErr: false }),
+      join: () => { if (s.age) this.go('team'); else this.setState({ ageErr: true }); },
+      toBeitreten: go('beitreten', { teamErr: '' }), toGruenden: go('gruenden', { newErr: '' }), pickOpen: go('name', { teamMode: 'open' }),
+      teamQuery: s.teamQuery, onTeamQuery: e => this.setState({ teamQuery: e.target.value, teamErr: '' }),
+      teamRows: teamRows, noTeams: teamRows.length === 0,
+      pasteLink: () => this.setState({ linked: true, teamQuery: '', teamSel: s.chId === 'privat' ? 'fr' : 'wga', teamErr: '' }),
+      teamErr: s.teamErr, hasTeamErr: !!s.teamErr,
+      joinLabel: selTeam ? selTeam.n + ' beitreten' : 'Beitreten',
+      joinTeam: () => { if (selTeam) this.go('name', { teamMode: 'join' }); else this.setState({ teamErr: 'Wähle zuerst ein Team aus.' }); },
+      newName: s.newName, onNewName: e => this.setState({ newName: e.target.value, newErr: '' }),
+      colors: colors, newErr: s.newErr, hasNewErr: !!s.newErr,
+      found: () => { if (s.newName.trim().length < 3) this.setState({ newErr: 'Der Name braucht mindestens drei Zeichen.' }); else this.go('name', { teamMode: 'new' }); },
+      nick: s.nick, nickErr: s.nickErr,
+      onNick: e => this.setState({ nick: e.target.value, nickErr: false }),
+      nextNick: () => { const i = (s.nickIdx + 1) % this.NICKS.length; this.setState({ nickIdx: i, nick: this.NICKS[i], nickErr: false }); },
+      rankOpts: rankOpts, teamLabel: teamLabel,
+      finish: () => {
+        if (!s.nick.trim()) { this.setState({ nickErr: true }); return; }
+        this.go('start', { toast: true });
+        clearTimeout(this.t2);
+        this.t2 = setTimeout(() => this.setState({ toast: false }), 2700);
+      },
+      toast: s.toast
+    };
+  }
+}
+</script>
+</body>
+</html>
