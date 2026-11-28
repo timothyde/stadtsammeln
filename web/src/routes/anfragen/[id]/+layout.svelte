@@ -29,7 +29,7 @@
 <style>
   .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
   .steps a { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px; border: 1.5px solid var(--line-2); background: #fff; color: var(--ink); text-decoration: none; font-weight: 600; font-size: 14px; }
-  .steps .n { width: 24px; height: 26px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; background: var(--soft); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); flex: none; }
+  .steps .n { width: 24px; height: 26px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; background: var(--soft); clip-path: var(--hex); flex: none; }
   .steps .now a { border-color: var(--violet); background: var(--violet-5); }
   .steps .now .n { background: var(--violet); color: #fff; }
   .steps .done .n { background: var(--violet-4); }

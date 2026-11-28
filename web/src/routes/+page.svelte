@@ -182,7 +182,7 @@
   .hero h1 { font-size: clamp(36px, 6vw, 58px); }
   .three { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; color: #e8e6fb; font-size: 18px; }
   .three li { padding-left: 26px; position: relative; }
-  .three li::before { content: ""; position: absolute; left: 0; top: 6px; width: 14px; height: 16px; background: var(--violet-2); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+  .three li::before { content: ""; position: absolute; left: 0; top: 6px; width: 14px; height: 16px; background: var(--violet-2); clip-path: var(--hex); }
   .three li:nth-child(2)::before { background: var(--gold); }
   .three li:nth-child(3)::before { background: var(--violet-4); }
   .art { position: relative; min-height: 260px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
