@@ -1,0 +1,7 @@
+// Verbindung zu Supabase. Die Werte schreibt scripts/ios-config.sh in
+// Secrets.xcconfig (nicht im Repository). In xcconfig beginnt "//" einen
+// Kommentar, deshalb steht die URL in zwei Teilen.
+SUPABASE_SCHEME = https
+SUPABASE_HOST =
+SUPABASE_ANON_KEY =
+#include? "Secrets.xcconfig"

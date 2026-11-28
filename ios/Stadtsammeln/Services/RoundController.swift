@@ -1,0 +1,239 @@
+import CoreLocation
+import Foundation
+import Observation
+import UIKit
+
+/// Ablauf einer Runde: Start, Spur senden, Ende, Sackfoto, Wohin, Ergebnis.
+/// Die App zählt selbst nichts. Ring, Wertung und Ende kommen aus send_track.
+@MainActor
+@Observable
+final class RoundController {
+  enum Phase: Equatable {
+    case idle, starting, running, ending, photo, destination, finishing, result
+  }
+
+  var phase: Phase = .idle
+  var round: RoundInfo?
+  var tile: TileInfo?
+  var inside = true
+  var lastSync: Date?
+  var syncProblem: String?
+  var toast: ScoreItem?
+  var scored: [ScoreItem] = []
+  var summary: RoundSummary?
+  var bags: Double?
+  var error: String?
+  var busy = false
+
+  private var buffer: [TrackPoint] = []
+  private var loop: Task<Void, Never>?
+  private var sending = false
+  private let backend: Backend
+  private let location: LocationTracker
+  /// Wird nach jeder Wertung und am Ende aufgerufen, damit Karte und Kopfzeile nachziehen.
+  var onChange: (() async -> Void)?
+
+  init(backend: Backend, location: LocationTracker) {
+    self.backend = backend
+    self.location = location
+  }
+
+  var isActive: Bool { phase != .idle }
+
+  // MARK: Start
+
+  func start(challenge: UUID) async {
+    guard phase == .idle else { return }
+    phase = .starting
+    error = nil
+    scored = []
+    summary = nil
+    bags = nil
+    do {
+      let r = try await backend.startRound(challenge)
+      begin(r)
+    } catch {
+      self.error = AppError.wrap(error).message
+      phase = .idle
+    }
+  }
+
+  /// Nach einem Neustart der App: laufende Runde weiterführen oder Foto nachreichen.
+  func resume(_ myRound: MyRound) async {
+    guard phase == .idle else { return }
+    do {
+      if myRound.status == "running" {
+        let r = try await backend.startRound(myRound.challengeId)
+        begin(r)
+      } else if myRound.status == "awaiting_photo" {
+        let s = try await backend.roundResult(myRound.id)
+        summary = s
+        round = s.round
+        scored = s.scores ?? []
+        phase = .photo
+      }
+    } catch {
+      self.error = AppError.wrap(error).message
+    }
+  }
+
+  private func begin(_ r: RoundInfo) {
+    round = r
+    tile = nil
+    inside = true
+    buffer = []
+    phase = .running
+    UIApplication.shared.isIdleTimerDisabled = true
+    location.start { [weak self] loc in self?.append(loc) }
+    let interval = max(5, r.sendIntervalSeconds ?? 15)
+    loop?.cancel()
+    loop = Task { [weak self] in
+      // Erster Stand nach wenigen Sekunden, damit der Ring schnell erscheint.
+      try? await Task.sleep(for: .seconds(4))
+      while !Task.isCancelled {
+        await self?.flush()
+        try? await Task.sleep(for: .seconds(interval))
+      }
+    }
+  }
+
+  private func append(_ loc: CLLocation) {
+    guard phase == .running, loc.horizontalAccuracy >= 0 else { return }
+    buffer.append(TrackPoint(t: Decoders.iso(loc.timestamp), lat: loc.coordinate.latitude,
+                             lon: loc.coordinate.longitude, acc: loc.horizontalAccuracy, sim: loc.isSimulated))
+    // Nicht endlos puffern, wenn das Netz fehlt: ältere Punkte nimmt der Server ohnehin nicht.
+    let keep = round?.trackBufferSeconds ?? 900
+    if buffer.count > keep { buffer.removeFirst(buffer.count - keep) }
+  }
+
+  // MARK: Senden
+
+  func flush() async {
+    guard let r = round, !sending, phase == .running || phase == .ending else { return }
+    guard !buffer.isEmpty else { return }
+    sending = true
+    defer { sending = false }
+    let points = buffer
+    buffer.removeAll()
+    do {
+      let resp = try await backend.sendTrack(round: r.id, points: points)
+      round = resp.round
+      tile = resp.tile
+      inside = resp.inside ?? false
+      lastSync = Date()
+      syncProblem = nil
+      if let new = resp.scored, !new.isEmpty {
+        scored.append(contentsOf: new)
+        toast = new.last
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        Task { [weak self] in
+          try? await Task.sleep(for: .seconds(5))
+          self?.toast = nil
+        }
+        await onChange?()
+      }
+      if resp.ended == true, phase == .running {
+        await serverEnded()
+      }
+    } catch {
+      buffer = points + buffer
+      syncProblem = AppError.wrap(error).message
+    }
+  }
+
+  /// Der Server hat die Runde beendet (Stillstand, Höchstdauer oder Challenge vorbei).
+  private func serverEnded() async {
+    stopTracking()
+    guard let r = round else { return }
+    do {
+      let s = try await backend.roundResult(r.id)
+      apply(summary: s)
+    } catch {
+      self.error = AppError.wrap(error).message
+      phase = .result
+    }
+  }
+
+  // MARK: Ende
+
+  func end() async {
+    guard phase == .running, let r = round else { return }
+    phase = .ending
+    location.stop()
+    loop?.cancel()
+    await flush()
+    do {
+      let s = try await backend.endRound(r.id)
+      stopTracking()
+      apply(summary: s)
+      await onChange?()
+    } catch {
+      self.error = AppError.wrap(error).message
+      phase = .running
+      begin(r)
+    }
+  }
+
+  private func apply(summary s: RoundSummary) {
+    summary = s
+    round = s.round
+    scored = s.scores ?? scored
+    phase = s.round.status == "awaiting_photo" ? .photo : .result
+  }
+
+  private func stopTracking() {
+    loop?.cancel()
+    loop = nil
+    location.stop()
+    UIApplication.shared.isIdleTimerDisabled = false
+  }
+
+  // MARK: Foto und Wohin
+
+  func submitPhoto(_ image: UIImage, bags: Double) async {
+    guard let r = round else { return }
+    busy = true
+    defer { busy = false }
+    error = nil
+    guard let jpeg = PhotoProcessor.jpeg(from: image) else {
+      error = "Das Foto ließ sich nicht verarbeiten."
+      return
+    }
+    do {
+      try await backend.uploadBagPhoto(challenge: r.challengeId, round: r.id, jpeg: jpeg)
+      self.bags = bags
+      phase = .destination
+    } catch {
+      self.error = AppError.wrap(error).message
+    }
+  }
+
+  func finish(destination: String) async {
+    guard let r = round, let bags else { return }
+    busy = true
+    defer { busy = false }
+    error = nil
+    phase = .finishing
+    do {
+      let s = try await backend.finishRound(r.id, bags: bags, destination: destination)
+      summary = s
+      round = s.round
+      scored = s.scores ?? scored
+      phase = .result
+      await onChange?()
+    } catch {
+      self.error = AppError.wrap(error).message
+      phase = .destination
+    }
+  }
+
+  func close() {
+    stopTracking()
+    phase = .idle
+    round = nil
+    tile = nil
+    summary = nil
+    toast = nil
+    error = nil
+  }
+}

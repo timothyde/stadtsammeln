@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Schreibt ios/Config/Secrets.xcconfig mit Adresse und anon-Schlüssel von Supabase.
+# Der Schlüssel wird nicht ausgegeben; die Datei ist in .gitignore.
+#
+#   scripts/ios-config.sh          Cloud (Projekt aus supabase/.temp/project-ref)
+#   scripts/ios-config.sh lokal    lokales Supabase (supabase start), für den Simulator
+set -euo pipefail
+cd "$(dirname "$0")/.."
+out=ios/Config/Secrets.xcconfig
+mode="${1:-cloud}"
+
+if [[ "$mode" == "lokal" ]]; then
+  key=$(supabase status -o env 2>/dev/null | sed -n 's/^ANON_KEY="\(.*\)"$/\1/p')
+  [[ -n "$key" ]] || { echo "Lokales Supabase läuft nicht (supabase start)." >&2; exit 1; }
+  scheme=http
+  host=127.0.0.1:54321
+else
+  [[ -f supabase.key ]] || { echo "supabase.key fehlt." >&2; exit 1; }
+  ref=$(cat supabase/.temp/project-ref)
+  key=$(SUPABASE_ACCESS_TOKEN="$(cat supabase.key)" supabase projects api-keys --project-ref "$ref" -o json 2>/dev/null \
+    | python3 -c 'import json,sys; print(next(k["api_key"] for k in json.load(sys.stdin) if k["name"]=="anon"))')
+  [[ -n "$key" ]] || { echo "Schlüssel nicht gefunden." >&2; exit 1; }
+  scheme=https
+  host="$ref.supabase.co"
+fi
+
+umask 077
+cat > "$out" <<CFG
+// Erzeugt von scripts/ios-config.sh ($mode). Nicht committen.
+SUPABASE_SCHEME = $scheme
+SUPABASE_HOST = $host
+SUPABASE_ANON_KEY = $key
+CFG
+echo "ios/Config/Secrets.xcconfig geschrieben ($mode: $scheme://$host)."
