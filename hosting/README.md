@@ -2,7 +2,7 @@
 
 Ein Server mit Docker Compose, ohne Coolify (`unterlagen/web.md`, „Betrieb“): Caddy für Zertifikate, Grundkarte und Reverse Proxy, die Web-App (`web/`) und der Anlege-Job (`jobs/anlegen/`). Supabase läuft zunächst in der Cloud.
 
-**Stand:** 28.11.2026. Live unter https://stadtsammeln.timothy.de: Caddy mit Zertifikat von Let's Encrypt, Web-App und Anlege-Job laufen gegen die Supabase Cloud, Grundkarte vorerst von OpenFreeMap. In Supabase stehen Site-URL und Weiterleitung auf der Domain. Es fehlt noch der Mailversand (SMTP): Bis dahin bleiben Mails des Jobs in der Warteschlange, und Anmeldelinks verschickt Supabase nur an Mitglieder des Projekts.
+**Stand:** 28.11.2026. Live unter https://stadtsammeln.timothy.de: Caddy mit Zertifikat von Let's Encrypt, Web-App und Anlege-Job laufen gegen die Supabase Cloud, Grundkarte vorerst von OpenFreeMap. In Supabase stehen Site-URL und Weiterleitung auf der Domain. Der Mailversand über Lettermint ist im Job und in Supabase Auth eingetragen, mit deutschen Vorlagen mit Code und Link. Er läuft, sobald Lettermint das Konto geprüft hat und SMTP im Projekt eingeschaltet ist (am 28.11. lehnte Lettermint die Anmeldung deshalb noch ab). Bis dahin bleiben Mails des Jobs in der Warteschlange.
 
 ## Server
 
@@ -18,6 +18,9 @@ Ein Server mit Docker Compose, ohne Coolify (`unterlagen/web.md`, „Betrieb“)
   - Docker 26 mit Compose und Buildx aus Debian (`docker.io`, `docker-cli`, `docker-compose`, `docker-buildx`), Container-Logs höchstens 3 × 10 MB.
   - `unattended-upgrades` für Sicherheitsupdates, 2 GB Swap, Zeitzone Europe/Berlin.
 - **Domain:** `stadtsammeln.timothy.de`, A- und AAAA-Eintrag in der DNS-Zone von `timothy.de` bei IONOS (`159.69.219.229` und `2a01:4f8:1c1a:d2b8::1`).
+- **Mailversand:** Lettermint, Projekt mit der Absenderdomain `stadtsammeln.timothy.de`. Dafür stehen bei IONOS drei CNAME-Einträge (`lm-bounces.stadtsammeln` sowie `lm1._domainkey.stadtsammeln` und `lm2._domainkey.stadtsammeln` für DKIM), DMARC gilt über `_dmarc.timothy.de` mit. SMTP über `smtp.lettermint.co`, Port 587 mit STARTTLS (`SMTP_SECURE=false`), Nutzer `lettermint`, Passwort ist das API-Token des Projekts (am Mac in `lettermint.key`, über `*.key` von Git ausgeschlossen). SMTP muss im Projekt bei Lettermint eingeschaltet sein. Absender `Stadtsammeln <noreply@stadtsammeln.timothy.de>`:
+  - für den Job in der `.env` auf dem Server,
+  - für Anmeldemails in den Auth-Einstellungen der Supabase Cloud (Management-API, `PATCH /v1/projects/<ref>/config/auth` mit `smtp_*`), dort auch höchstens 30 Mails je Stunde und die Vorlagen aus `supabase/templates/` für Anmeldung (`magic_link`) und Erstanmeldung (`confirmation`). Ändert sich eine Vorlage, beide Felder `mailer_templates_*_content` neu setzen.
 - **Code auf den Server bringen:** Das Repository hat kein Remote, deshalb kopiert der Mac nur die nötigen Ordner nach `/opt/stadtsammeln`, ohne Schlüssel und `.env`. Danach auf dem Server bauen und neu starten:
 
   ```bash
@@ -28,7 +31,7 @@ Ein Server mit Docker Compose, ohne Coolify (`unterlagen/web.md`, „Betrieb“)
   ssh stadtsammeln 'cd /opt/stadtsammeln/hosting && docker compose up -d --build'
   ```
 
-- **`.env` auf dem Server** (`/opt/stadtsammeln/hosting/.env`, nur für root lesbar): Domain, Adresse und Schlüssel der Supabase Cloud, später SMTP. Geschrieben vom Mac per `ssh` aus `supabase projects api-keys`, ohne die Schlüssel auszugeben.
+- **`.env` auf dem Server** (`/opt/stadtsammeln/hosting/.env`, nur für root lesbar): Domain, Adresse und Schlüssel der Supabase Cloud, SMTP von Lettermint. Geschrieben vom Mac per `ssh` aus `supabase projects api-keys` und `lettermint.key`, ohne die Schlüssel auszugeben (das Token über stdin, nicht in der Kommandozeile).
 
 ## Einrichten
 
@@ -47,7 +50,7 @@ Ein Server mit Docker Compose, ohne Coolify (`unterlagen/web.md`, „Betrieb“)
    ```
 
    Caddy liefert sie unter `/karte/deutschland.pmtiles` aus, Glyphen und Symbole bringt die Web-App mit.
-5. **Supabase Cloud:** Migrationen einspielen (`supabase db push`), die Daten aus OpenStreetMap einspielen (am Mac aufbereitet, `osm/README.md`; Server und Job brauchen dafür nichts). `osm/aufbereiten.sh einspielen` liest sie aus `osm/daten/` im Repository, `einspielen-cloud` schickt sie ohne Datenbankpasswort über die Management-API (am 28.11.2026 so für NRW). Nordrhein-Westfalen braucht 218 MB und passt in Free (500 MB), ganz Deutschland 1,52 GB, dafür Pro oder Postgres auf dem eigenen Server. **Erst danach** Edge Functions, Job und Web-App deployen: Ohne Migration `20261128160000_osm.sql` und gefüllte Tabellen `osm.*` legen sie keine Challenge an und finden keine Kommune. Dann in den Auth-Einstellungen die Site-URL `https://<Domain>` und die Weiterleitung `https://<Domain>/auth/callback` eintragen, SMTP des Mailversands hinterlegen und TOTP für MFA einschalten. Die Mailvorlage für den Magic Link sollte Link und Code (`{{ .Token }}`) enthalten.
+5. **Supabase Cloud:** Migrationen einspielen (`supabase db push`), die Daten aus OpenStreetMap einspielen (am Mac aufbereitet, `osm/README.md`; Server und Job brauchen dafür nichts). `osm/aufbereiten.sh einspielen` liest sie aus `osm/daten/` im Repository, `einspielen-cloud` schickt sie ohne Datenbankpasswort über die Management-API (am 28.11.2026 so für NRW). Nordrhein-Westfalen braucht 218 MB und passt in Free (500 MB), ganz Deutschland 1,52 GB, dafür Pro oder Postgres auf dem eigenen Server. **Erst danach** Edge Functions, Job und Web-App deployen: Ohne Migration `20261128160000_osm.sql` und gefüllte Tabellen `osm.*` legen sie keine Challenge an und finden keine Kommune. Dann in den Auth-Einstellungen die Site-URL `https://<Domain>` und die Weiterleitung `https://<Domain>/auth/callback` eintragen, SMTP des Mailversands hinterlegen (siehe „Mailversand“ oben) und TOTP für MFA einschalten. Die Mailvorlagen für Anmeldung und Erstanmeldung brauchen Link und Code (`{{ .Token }}`), sie liegen in `supabase/templates/`.
 6. **Starten:**
 
    ```bash

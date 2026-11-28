@@ -251,6 +251,16 @@ otp_expiry = 3600
 # subject = "You have been invited"
 # content_path = "./supabase/templates/invite.html"
 
+# Stadtsammeln: deutsche Vorlagen mit Code und Link, dieselben wie in der Cloud (hosting/README.md,
+# dort über die Management-API gesetzt). Lokal gelten sie nach einem Neustart von Supabase.
+[auth.email.template.magic_link]
+subject = "Dein Code für Stadtsammeln"
+content_path = "./supabase/templates/anmelden.html"
+
+[auth.email.template.confirmation]
+subject = "Willkommen bei Stadtsammeln: dein Code"
+content_path = "./supabase/templates/erste-anmeldung.html"
+
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
 # enabled = true
