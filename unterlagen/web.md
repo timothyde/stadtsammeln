@@ -1,6 +1,6 @@
 # Mitmach-Challenge: Web-App
 
-**Stand:** 28.11.2026, Konzept mit Timothy abgestimmt, klickbares Mockup in `prototyp/web/`, nichts gebaut
+**Stand:** 28.11.2026, Konzept mit Timothy abgestimmt, klickbares Mockup in `prototyp/web/`, Anlegen mit der Session `demo-daten` abgeglichen (Vereinigung mehrerer Zonen, Rechte des Jobs, keine Grenze von 5 km), nichts gebaut
 
 Die Web-App bündelt drei Dinge: die **Landingpage** des Projekts, **Challenge-Anfragen**, die jede Person stellen kann, und die **Freigabe** durch den Super-Admin. Bisher legt nur Timothy Challenges per CLI an (`create_challenge`, `scripts/stadt-challenge.ts`). Künftig fragen Menschen, Vereine, Schulen und Kommunen eine Challenge über die Web-App an. Timothy prüft und gibt frei, erst danach erscheint sie in der App. Auch Städte laufen im ersten Schritt über diesen einen Server, eine eigene Instanz für eine Kommune ist nicht vorgesehen.
 
@@ -53,12 +53,12 @@ Ein Formular in vier Schritten, Entwürfe speichert der Server:
 
 1. **Gebiet** auf einer Karte, eine von fünf Arten:
    - **Kommune:** Suche nach Name oder Postleitzahl, die Grenze kommt über den amtlichen Gemeindeschlüssel aus OpenStreetMap, wie heute in `scripts/stadt-challenge.ts`.
-   - **Stadtbezirk oder Stadtteil:** Verwaltungsgrenzen unterhalb der Kommune aus OpenStreetMap (`admin_level` 9 und 10, wo vorhanden). Das ist der Weg für große Städte. Köln hätte als Ganzes rund 28.000 Kacheln, erlaubt sind höchstens 12.000.
-   - **Postleitzahlgebiet:** Grenzen aus OpenStreetMap (`boundary=postal_code`). Wie vollständig sie in Deutschland sind, ist ungeprüft.
+   - **Stadtbezirk oder Stadtteil:** Verwaltungsgrenzen unterhalb der Kommune aus OpenStreetMap (`boundary=administrative`, `admin_level` 9 und 10). Ebenen und Abdeckung schwanken je Stadt, manche Stadtteile gibt es nur als `place=suburb` ohne Fläche. Das Formular bietet nur an, was eine Grenze hat. Das ist der Weg für große Städte. Köln hätte als Ganzes rund 28.000 Kacheln, erlaubt sind höchstens 12.000.
+   - **Postleitzahlgebiet:** Grenzen aus OpenStreetMap (`boundary=postal_code` mit `postal_code`), also Daten von OpenStreetMap unter ODbL, keine amtlichen. Wie vollständig sie in Deutschland sind, ist ungeprüft.
    - **Kreis** um einen Punkt auf der Karte, 300 m bis 5 km, für Aktionen vor Ort.
    - **Selbst gezeichnet:** eine Fläche auf der Karte, etwa ein Quartier oder ein Gewerbegebiet.
 
-   Mehrere Zonen derselben Art (zwei Postleitzahlgebiete, drei Stadtteile) lassen sich zu einem Gebiet zusammenfassen. Die Karte zeigt sofort Fläche und ungefähre Kachelzahl. Wie viele Kacheln spielbar sind, rechnet erst der Job nach dem Absenden (siehe „Anlegen“). Grenzen sind höchstens 12.000 Kacheln samt Ring, das ganze Gebiet in 5 km vom Mittelpunkt und nur Deutschland, weil Gemeindeschlüssel, Zeitzone und Texte darauf ausgelegt sind. Hinweis unter der Karte: „Das Gebiet sehen alle, die mitmachen. Zeichne keinen Kreis um deine Wohnung.“
+   Mehrere Zonen derselben Art (zwei Postleitzahlgebiete, drei Stadtteile) lassen sich zu einem Gebiet zusammenfassen. Die Karte zeigt sofort Fläche und ungefähre Kachelzahl. Wie viele Kacheln spielbar sind, rechnet erst der Job nach dem Absenden (siehe „Anlegen“). Grenzen sind höchstens 12.000 Kacheln samt Ring und nur Deutschland, weil Gemeindeschlüssel, Zeitzone und Texte darauf ausgelegt sind. Eine Grenze für die Reichweite gibt es nicht: Werne reicht 8,2 km vom Mittelpunkt (siehe „Was die App dafür braucht“). Jede Fläche, gleich welcher Art, sieht Timothy bei der Prüfung auf der Karte, bevor etwas angelegt wird. Hinweis unter der Karte: „Das Gebiet sehen alle, die mitmachen. Zeichne keinen Kreis um deine Wohnung.“
 2. **Zeitraum und Vorlage:** Start und Ende. Zur Wahl stehen die Vorlagen „Kommune, 21 Tage“ und „Kurztest vor Ort“ aus `game.rule_template`, mit ihren Werten in Klartext (Mindestzeit, Topf, Verblassen). Einzelne Werte ändert nur der Super-Admin.
 3. **Öffentlich oder privat:**
    - Öffentlich heißt: in der App über Standort und Ortssuche zu finden, auf der Landingpage gelistet, Teams aus der ganzen Gegend.
@@ -120,12 +120,19 @@ Jede Entscheidung steht mit Begründung im `admin_log` (wer, wann, was), das dam
    - mehrere Zonen vereinigt.
 
    Die Fläche liegt danach als GeoJSON an der Anfrage.
+   Mehrere Zonen werden vorher zu einem MultiPolygon vereinigt. Dann liegt ein Punkt im Gebiet, wenn ein Polygon ihn im Außenring hat und nicht in einem seiner eigenen Löcher. Das heutige `inArea` in `stadt-challenge.ts` („in irgendeinem Außenring und in keinem Innenring“) passt nur für eine Zone: Ein Loch in Zone A würde sonst Teile von Zone B ausstanzen, die es überdecken. Den Mittelpunkt verankert nur das Raster. Bei Kommunen ist es wie heute der Ort mit dem Namen der Kommune, bei gezeichneten Flächen und Zonen ein Punkt in der Fläche nahe ihrem Schwerpunkt.
 2. **Vorschau** gleich nach dem Absenden, ohne etwas anzulegen, wie `--probe`: Kacheln, spielbar, Reichweite, Mittelpunkt. Das Ergebnis geht an die Anfrage, damit Timothy es bei der Prüfung sieht.
 3. **Anlegen** nach der Freigabe: Raster, OpenStreetMap, `buildTiles` mit der Fläche als `inArea`, dann die Challenge über eine Funktion nur für den Dienst. Danach kommen die Umrisse in den Speicher, und der Status wechselt auf „angelegt“ mit Verweis auf die Challenge. Kommune und Gemeindeschlüssel stehen an der Challenge (Spalte `municipality` aus der Erststart-Migration der Session `app-wie-prototyp`).
 
 `stadt-challenge.ts` trennt dafür „Fläche besorgen“ und „aus Fläche anlegen“, abgestimmt mit der Session `demo-daten`, die das Skript gebaut hat. Die Edge Function `create_challenge` bleibt für Kreise, die ein Admin in der App anlegt.
 
-Der Job holt Arbeit per Abfrage alle 30 Sekunden (`job_next_request`). Er läuft mit dem Dienstschlüssel, der nur in einer Umgebungsdatei auf dem Server liegt (nur für den Dienst lesbar, nie im Repository). Die Funktionen dafür sind nur für `service_role` ausführbar und nehmen nur Anfragen im passenden Status. Den Super-Admin, der freigegeben hat, übernehmen sie aus der Anfrage ins `admin_log`.
+Der Job holt Arbeit per Abfrage alle 30 Sekunden (`job_next_request`). Er läuft mit dem Dienstschlüssel, der nur in einer Umgebungsdatei auf dem Server liegt (nur für den Dienst lesbar, nie im Repository). `admin_create_challenge` reicht dafür nicht: Die Funktion prüft `game.is_admin(auth.uid())` und ist nur für `authenticated` freigegeben, das Skript nutzt heute ein `ADMIN_TOKEN` und den Dienstschlüssel nur für die Umrisse. Der Job bekommt deshalb eigene Funktionen nur für `service_role` (`job_create_challenge` ruft dieselbe Logik auf, das ist eine Migration). Sie nehmen nur Anfragen im passenden Status und übernehmen den Super-Admin, der freigegeben hat, aus der Anfrage ins `admin_log`. Ein eigenes Admin-Konto für den Job wäre die Alternative ohne Migration, hätte aber alle Rechte eines Admins auf dem Server liegen.
+
+**Was die App dafür braucht:**
+
+- **Kartenausschnitt:** `game.challenge.radius_m` ist auf 300 bis 5.000 m begrenzt, und die App rahmt die Karte mit Mittelpunkt und `radius_m` × 1,1. Bei Werne (8,2 km) schneidet das schon ab. Die App sollte auf die Fläche rahmen, die als `area` an der Challenge steht. Sonst braucht es eine Migration für `radius_m`.
+- **Kachelzahl:** Die API liefert seit dem 28.11. bis zu 10.000 Zeilen je Abfrage (`max_rows`). Werne hat 5.637 Kacheln, davon 1.566 spielbar. Die Grenze von 12.000 Kacheln samt Ring hält die spielbaren in der Praxis darunter. Für größere Gebiete muss die App seitenweise laden.
+- **Edge Function:** Die Version von `create_challenge` in der Cloud ist älter als `supabase/functions/_shared/osm.ts` auf main. Die Begrenzung auf eine Fläche und die Korrektur der Eckennamen sind dort nicht ausgerollt. Vor dem Bau des Jobs neu einspielen.
 
 ## Wie eine Challenge in die App kommt
 
@@ -193,7 +200,7 @@ Der Job holt Arbeit per Abfrage alle 30 Sekunden (`job_next_request`). Er läuft
 - Compose, Caddyfile und Umgebung als Vorlage (ohne Werte) liegen unter `hosting/` im Repository, die Web-App unter `web/`. Ein CI-Job baut das Image und spielt es auf den Server.
 - **Logs:**
   - Caddy schreibt keine vollständigen IP-Adressen (gekürzt) und löscht nach 7 Tagen.
-  - Gebiete und Kontaktdaten gehen nur im Body, nie in der URL.
+  - Gebiete und Kontaktdaten gehen nur im Body, nie in der URL. Gezeichnete Flächen und Mittelpunkte von Kreisen gelten wie Standortdaten, weil sie eine Wohnadresse verraten können. Sie stehen nie in Logs, URLs, Commits oder Testdateien.
   - Funktionen und Job schreiben keine Koordinaten und keine Kontaktdaten ins Log.
 - **Pflege** wie im technischen Konzept: Sicherheitsupdates per `unattended-upgrades`, Ausfallüberwachung, Images etwa monatlich erneuern. Neue Anfragen kommen per Mail, eine Antwort binnen einer Woche ist das Ziel.
 
@@ -229,10 +236,10 @@ Der Job holt Arbeit per Abfrage alle 30 Sekunden (`job_next_request`). Er läuft
 ## Reihenfolge
 
 1. Datenbank: `organizer`, `challenge_request`, Funktionen, Sichten, `admin_log`, Prüfungen in `supabase/checks/`.
-2. Anlege-Job mit dem geteilten Code aus `stadt-challenge.ts`, zuerst für Kommune und Kreis, dann gezeichnet, Stadtteil und Postleitzahl.
+2. Anlege-Job mit dem geteilten Code aus `stadt-challenge.ts`. Das Skript ist dafür fast schon geteilt, nur „Fläche besorgen“ hängt am Gemeindeschlüssel. Zuerst kommen Kommune und Kreis, dann gezeichnet, Stadtteil und Postleitzahl, mit `inArea` für vereinigte Zonen.
 3. Web-App: Anmeldung, Kontaktdaten, Anfrage, Freigabe, eigene Challenge, dann Landingpage und Challenge-Seiten.
 4. Hetzner-Server mit Caddy, Grundkarte als PMTiles, Mailversand, Impressum und Datenschutzerklärung.
-5. In der App: „Challenge anregen“ im Leerzustand auf `/anfragen` verlinken.
+5. In der App: „Challenge anregen“ im Leerzustand auf `/anfragen` verlinken, die Karte auf die Fläche der Challenge rahmen und Kacheln seitenweise laden.
 
 Vor dem ersten fremden Veranstalter müssen Impressum, Datenschutzerklärung, Verträge und Löschjobs stehen, wie die Abbruchregel in Abschnitt 8 des Gamification-Konzepts es für echte Konten verlangt.
 
