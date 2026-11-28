@@ -1,25 +1,17 @@
-// Kacheln aus H3 und OpenStreetMap: Zellen eines Kreises, Lage (Zahl der Orte),
-// spielbar und Namen. Rechnet nur; die Regeln (Lagefaktor, Topf) rechnet Postgres.
+// Kacheln aus dem Sechseckraster (grid.ts) und OpenStreetMap: Kacheln eines Kreises, Lage
+// (Zahl der Orte), spielbar und Namen. Rechnet nur; die Regeln (Lagefaktor, Topf) rechnet Postgres.
 //
 // Namen nach „Entschieden nach dem Prototyp“ im Gamification-Konzept:
 // (1) auffälligster benannter Ort (Spielplatz, Haltestelle, Schule, Platz, Park),
 // (2) sonst Kreuzung oder Straße mit dem längsten Abschnitt in der Kachel,
 // (3) sonst „Kachel bei …“ mit der nächsten Straße. Nie Hausnummern (addr:* wird nicht gelesen).
 
-import {
-  cellToBoundary,
-  cellToLatLng,
-  gridDisk,
-  latLngToCell,
-  polygonToCells,
-} from "npm:h3-js@4.1.0";
+import { cellKey, HexGrid, type LatLon, parseKey } from "./grid.ts";
 
-export const H3_RES = 10;
-
-export type LatLon = { lat: number; lon: number };
+export type { LatLon };
 
 export type TileOut = {
-  h3: string;
+  tile_key: string;
   lat: number;
   lon: number;
   name: string;
@@ -68,15 +60,6 @@ export function circlePolygon(c: LatLon, radius: number): number[][][] {
   }
   ring.push(ring[0]);
   return [ring];
-}
-
-/** Zellen im Kreis (spielbar möglich) und ein Ring darum (nie spielbar), damit
- *  Spurpunkte am Rand nicht in eine innere Kachel rutschen. */
-export function cellsForCircle(c: LatLon, radius: number): { inner: Set<string>; all: string[] } {
-  const inner = new Set(polygonToCells(circlePolygon(c, radius), H3_RES, true));
-  const all = new Set<string>(inner);
-  for (const h of inner) for (const n of gridDisk(h, 1)) all.add(n);
-  return { inner, all: [...all] };
 }
 
 export function bbox(c: LatLon, radius: number): [number, number, number, number] {
@@ -270,8 +253,12 @@ export function buildTiles(
   radius: number,
   elements: OsmElement[],
   mode: "all" | "built",
+  grid: HexGrid,
 ): TileOut[] {
-  const { inner, all } = cellsForCircle(center, radius);
+  const { inner: innerCells, all: allCells } = grid.cellsWithin(radius);
+  const inner = new Set(innerCells.map(cellKey));
+  const centers = new Map<string, LatLon>(allCells.map((c) => [cellKey(c), grid.cellCenter(c)]));
+  const all = [...centers.keys()];
   const cellSet = new Set(all);
 
   const poiCount = new Map<string, number>();
@@ -302,14 +289,13 @@ export function buildTiles(
     }
     const p = point(e);
     if (!p) continue;
-    const h = latLngToCell(p.lat, p.lon, H3_RES);
+    const h = grid.keyAt(p);
     if (!cellSet.has(h)) continue;
     if (countsForLocation(t)) poiCount.set(h, (poiCount.get(h) ?? 0) + 1);
     const cat = category(t);
     if (cat) {
-      const [clat, clon] = cellToLatLng(h);
       const list = places.get(h) ?? [];
-      list.push({ cat, name: t.name, d: distance(p, { lat: clat, lon: clon }) });
+      list.push({ cat, name: t.name, d: distance(p, centers.get(h)!) });
       places.set(h, list);
     }
   }
@@ -323,14 +309,14 @@ export function buildTiles(
       const set = nodeNames.get(id) ?? new Set<string>();
       set.add(name);
       nodeNames.set(id, set);
-      nodeCell.set(id, latLngToCell(g[i].lat, g[i].lon, H3_RES));
+      nodeCell.set(id, grid.keyAt(g[i]));
       if (i === 0) continue;
       const a = g[i - 1], b = g[i];
       const len = distance(a, b);
       const steps = Math.max(1, Math.ceil(len / 10));
       for (let k = 0; k < steps; k++) {
         const f = (k + 0.5) / steps;
-        const h = latLngToCell(a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f, H3_RES);
+        const h = grid.keyAt({ lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f });
         if (!cellSet.has(h)) continue;
         const m = streetLen.get(h) ?? new Map<string, number>();
         m.set(name, (m.get(name) ?? 0) + len / steps);
@@ -355,7 +341,7 @@ export function buildTiles(
   const waterIn = new Map<string, string>();
   for (const w of waters) {
     for (const q of w.geometry!) {
-      const h = latLngToCell(q.lat, q.lon, H3_RES);
+      const h = grid.keyAt(q);
       if (cellSet.has(h) && !waterIn.has(h)) waterIn.set(h, w.tags!.name.trim());
     }
   }
@@ -377,8 +363,7 @@ export function buildTiles(
 
   const out: TileOut[] = [];
   for (const h of all) {
-    const [lat, lon] = cellToLatLng(h);
-    const p = { lat, lon };
+    const p = centers.get(h)!;
     const lens = streetLen.get(h);
     const longest = lens ? [...lens.entries()].sort((a, b) => b[1] - a[1])[0] : undefined;
     const meters = lens ? [...lens.values()].reduce((s, x) => s + x, 0) : 0;
@@ -407,7 +392,7 @@ export function buildTiles(
 
     const insideCircle = inner.has(h);
     const playable = insideCircle && (mode === "all" || isBuilt(p, areas, meters));
-    out.push({ h3: h, lat, lon, name: name.slice(0, 80), playable, poi_count: poiCount.get(h) ?? 0 });
+    out.push({ tile_key: h, lat: p.lat, lon: p.lon, name: name.slice(0, 80), playable, poi_count: poiCount.get(h) ?? 0 });
   }
   disambiguate(out.filter((t) => t.playable), center);
   return out;
@@ -449,13 +434,13 @@ function disambiguate(tiles: TileOut[], center: LatLon) {
 }
 
 /** Umrisse der spielbaren Kacheln für die Karte. */
-export function tilesGeoJson(tiles: TileOut[]): string {
+export function tilesGeoJson(tiles: TileOut[], grid: HexGrid): string {
   return JSON.stringify({
     type: "FeatureCollection",
     features: tiles.filter((t) => t.playable).map((t) => ({
       type: "Feature",
-      properties: { h3: t.h3 },
-      geometry: { type: "Polygon", coordinates: [cellToBoundary(t.h3, true)] },
+      properties: { tile_key: t.tile_key },
+      geometry: { type: "Polygon", coordinates: [grid.outline(parseKey(t.tile_key))] },
     })),
   });
 }
