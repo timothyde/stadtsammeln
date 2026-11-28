@@ -7,13 +7,14 @@
 </script>
 
 <header class="top">
-  <div class="wrap bar" class:wide={!landing}>
+  <div class="wrap bar" class:wide={!landing} class:landing>
     <a class="brand" href="/"><span class="hex logo"></span>Stadtsammeln</a>
     <nav aria-label="Hauptmenü">
       {#if landing}
-        <a href="#so">So geht's</a>
+        <a href="#nutzen">Für Kommunen</a>
+        <a href="#ablauf">Ablauf</a>
         <a href="#challenges">Challenges</a>
-        <a href="#kommunen">Für Kommunen</a>
+        <a href="#fragen">Fragen</a>
         <a href="#datenschutz">Datenschutz</a>
       {:else if user?.isAdmin}
         <a href="/admin/anfragen" aria-current={cur("/admin/anfragen")}>Anfragen prüfen</a>
@@ -35,7 +36,7 @@
         <form method="post" action="/abmelden"><button class="plain" type="submit">Abmelden</button></form>
         <a class="avatar" href="/konto" aria-label="Angemeldet als {user.email}">{initial}</a>
       {:else}
-        <a class="plain" href="/anmelden">Anmelden</a>
+        <a class="plain signin" href="/anmelden">Anmelden</a>
         {#if landing}<a class="btn light" href="/anfragen">Challenge anfragen</a>{/if}
       {/if}
     </div>
@@ -56,5 +57,13 @@
   .admin { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--violet-4); margin-right: 6px; }
   .plain { color: #fff; text-decoration: none; font-size: 15px; font-weight: 500; padding: 10px 8px; background: none; border: 0; font-family: inherit; cursor: pointer; }
   .plain:hover { color: var(--violet-4); }
+  /* Landingpage auf dem Handy: Sprungmarken weg, damit „Challenge anfragen“ in eine Zeile passt. */
+  @media (max-width: 900px) { .landing nav { display: none; } .landing .actions { margin-left: auto; } }
+  @media (max-width: 420px) {
+    .landing .signin { display: none; }
+    .landing.bar { column-gap: 10px; }
+    .landing .brand { font-size: 17px; gap: 8px; }
+    .landing .actions .btn { font-size: 14px; padding: 8px 10px; }
+  }
   .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--violet); color: #fff; display: grid; place-items: center; font-size: 14px; font-weight: 600; text-decoration: none; }
 </style>

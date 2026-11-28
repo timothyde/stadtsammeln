@@ -1,6 +1,6 @@
 # Mitmach-Challenge: Web-App
 
-**Stand:** 28.11.2026, Schritte 1 bis 3 der Reihenfolge gebaut (Datenbank, Anlege-Job, Web-App in `web/`), in `main` und mit Timothys OK in die Cloud eingespielt, dort per Skript von Ende zu Ende geprüft (technisches Konzept, „Web-App“). Lokal im Browser durchgespielt: Anmeldung, Kontaktdaten, Anfrage, Vorschau, Freigabe mit zweitem Faktor, Anlegen, Suche in der App (`find_challenges`), Ändern, Starten, Beenden, Absagen, Löschen, Ablehnen, Konto löschen. Schritt 4 läuft seit 28.11.2026 unter https://stadtsammeln.timothy.de (Hetzner-Server mit `hosting/`, Grundkarte vorerst von OpenFreeMap), der Mailversand über Lettermint ist eingetragen und wartet auf die Freigabe des Kontos. Seiten seit 28.11. abends im Code in eine öffentliche und eine Konto-Gruppe geteilt, mit einer gemeinsamen Anmeldeprüfung (siehe „Umsetzung“, Öffentlich und Konto). Was beim Bau anders entschieden wurde, steht unter „Umsetzung“. Seit 28.11.2026 (in `main`, seit dem Abend auch in der Cloud, vorerst nur Nordrhein-Westfalen) kommen Suche, Grenzen, Stadtteile und Kacheln aus eigenen Daten aus OpenStreetMap statt von Overpass und aus `gemeinden.json` (`osm/README.md`).
+**Stand:** 28.11.2026, Schritte 1 bis 3 der Reihenfolge gebaut (Datenbank, Anlege-Job, Web-App in `web/`), in `main` und mit Timothys OK in die Cloud eingespielt, dort per Skript von Ende zu Ende geprüft (technisches Konzept, „Web-App“). Lokal im Browser durchgespielt: Anmeldung, Kontaktdaten, Anfrage, Vorschau, Freigabe mit zweitem Faktor, Anlegen, Suche in der App (`find_challenges`), Ändern, Starten, Beenden, Absagen, Löschen, Ablehnen, Konto löschen. Schritt 4 läuft seit 28.11.2026 unter https://stadtsammeln.timothy.de (Hetzner-Server mit `hosting/`, Grundkarte vorerst von OpenFreeMap), der Mailversand über Lettermint ist eingetragen und wartet auf die Freigabe des Kontos. Seiten seit 28.11. abends im Code in eine öffentliche und eine Konto-Gruppe geteilt, mit einer gemeinsamen Anmeldeprüfung (siehe „Umsetzung“, Öffentlich und Konto). Was beim Bau anders entschieden wurde, steht unter „Umsetzung“. Seit 28.11.2026 (in `main`, seit dem Abend auch in der Cloud, vorerst nur Nordrhein-Westfalen) kommen Suche, Grenzen, Stadtteile und Kacheln aus eigenen Daten aus OpenStreetMap statt von Overpass und aus `gemeinden.json` (`osm/README.md`). Die Landingpage ist seit 28.11.2026 für Kommunen neu geschrieben, mit „Sie“ und einer bedienbaren Telefon-Vorschau der App (siehe „Landingpage“).
 
 Die Web-App bündelt drei Dinge: die **Landingpage** des Projekts, **Challenge-Anfragen**, die jede Person stellen kann, und die **Freigabe** durch den Super-Admin, der dort auch alle Challenges der Plattform verwaltet. Bisher legt nur Timothy Challenges per CLI an (`create_challenge`, `scripts/stadt-challenge.ts`). Künftig fragen Menschen, Vereine, Schulen und Kommunen eine Challenge über die Web-App an. Timothy prüft und gibt frei, erst danach erscheint sie in der App. Auch Städte laufen im ersten Schritt über diesen einen Server, eine eigene Instanz für eine Kommune ist nicht vorgesehen.
 
@@ -202,17 +202,32 @@ Neben den Anfragen hat der Super-Admin eine zweite Übersicht: alle Challenges d
 
 ## Landingpage
 
-- **Oben:** „Saubere Stadt, Sechseck für Sechseck“ und die drei Sätze aus dem Erststart (in einem Sechseck sammeln, bis es zählt; wo lange niemand war, wartet ein voller Topf; die Kommune sieht, wie viel gesäubert ist). Darunter „App laden“ (TestFlight, später App Store und Android) und „Challenge anfragen“.
-- **So funktioniert's:** Runde starten, zehn Minuten in einem Sechseck, Sackfoto, Teamfarbe und Verblassen, in vier Bildern.
-- **Laufende und geplante Challenges:** öffentliche Challenges mit Kommune, Zeitraum, Teilnehmenden und Anteil gesäubert. Jede hat eine eigene Seite mit Kopf, Zahlen und öffentlicher Karte. Private erscheinen nie.
-- **Für Kommunen, Vereine und Schulen:** wie eine Anfrage abläuft, was es kostet (nichts), was die Kommune bekommt (Anteil gesäubert, Säcke, später der Stadtteilbericht aus dem technischen Konzept), Kontakt.
+Seit 28.11.2026 richtet sich die Seite an Kommunen, Vereine und Schulen und spricht sie mit „Sie“ an. Spielende erreicht die App selbst. Eine Ansicht für Kommunen zeigt die Seite bewusst nicht.
+
+- **Oben:** „Saubere Stadt, Sechseck für Sechseck“, ein Absatz zur Idee (Gebiet in Sechsecke geteilt, zehn Minuten färben ein Sechseck in der Teamfarbe, die Kommune sieht, wie viel gesäubert ist), „Challenge anfragen“ und „So läuft es ab“, darunter „Kostenlos, ohne Vertrag, ohne Werbung. Der Quellcode ist offen.“
+- **Telefon mit der App** (`AppDemo.svelte`, `lib/demo/`): eine Runde im Zeitraffer, zehn Minuten dauern vier Sekunden. Erst der Startbildschirm, dann die Runde: Der Punkt geht in zwei Sechsecke, der Ring zählt, die Kachel füllt sich in der Teamfarbe und wird gewertet. Danach kommen Sackfoto, „Wohin kommt der Sack?“, Ergebnis mit Grundwert und Topf und die Rangliste. Daneben stehen die vier Schritte zum Anspringen und ein Knopf für Pause. Die Vorschau läuft von selbst und lässt sich bedienen: Sechseck antippen, Punkt ziehen oder Pfeiltasten. Nach 15 Sekunden ohne Eingabe läuft sie weiter.
+  - Musterstadt, Teams und Punkte sind ausgedacht (`city.ts`), es gibt keine Koordinaten, keine Grundkarte und keine Anfrage an den Server. Die Zahlen zeigen nur Beispiele aus `konzept.md` (Grundwert 5, Topf bis 30, Lagefaktor). Die Spielregeln rechnet weiter nur der Server.
+  - Ohne Bewegung (`prefers-reduced-motion`) startet die Vorschau angehalten und springt ohne Animation. Außerhalb des Bildschirms und im Hintergrund pausiert sie. Für Screenreader gibt es eine Beschreibung und eine Live-Region, die nur nach eigenen Eingaben spricht.
+- **Was Ihre Kommune davon hat:** sechs Punkte. Mitmachen ohne Termin, Dorthin, wo lange niemand war, Erfolg, den man sieht, Kein Müll bleibt liegen, Sicher sammeln, Kostenlos und datensparsam.
+- **So kommt die Challenge in Ihre Stadt:** Anfragen, Prüfung, Start, Ergebnis, dazu ein Kasten „Challenge anfragen“.
+- **Laufende und geplante Challenges:** öffentliche Challenges mit Kommune, Zeitraum, Teilnehmenden und Anteil gesäubert, dazu „Ihre Stadt fehlt?“. Jede hat eine eigene Seite mit Kopf, Zahlen und öffentlicher Karte. Private erscheinen nie.
+- **Häufige Fragen:**
+  - Kosten,
+  - Material und Versicherung,
+  - wohin der Müll kommt,
+  - wer mitmachen kann (ab 16),
+  - Größe des Gebiets (bis 12.000 Sechsecke, zurzeit NRW),
+  - ob Veranstalter sehen, wer wo gesammelt hat (nein),
+  - Nennung als Veranstalter.
 - **Datenschutz in Klartext:**
   - keine Wohnadresse,
   - Standort nur während einer Runde,
   - Strecken nach 7 Tagen gelöscht,
   - wer im Team wo gesammelt hat, sieht niemand,
+  - spielen ohne E-Mail,
   - keine Tracker,
   - Server in der EU.
+- **App laden:** TestFlight, später App Store, Android folgt.
 - **Unten:** Spielregeln mit „Sicher sammeln“, Quellcode unter AGPL, „Unabhängiges Projekt, kein Angebot einer Stadt“, Impressum, Datenschutz.
 
 ## Technik
@@ -299,7 +314,7 @@ Vor dem ersten fremden Veranstalter müssen Impressum, Datenschutzerklärung, Ve
 
 | Adresse | Gruppe | Inhalt |
 |---|---|---|
-| `/` | (public) | Landingpage mit Live-Karte der ersten laufenden Challenge und den öffentlichen Challenges |
+| `/` | (public) | Landingpage für Kommunen mit Telefon-Vorschau der App (ausgedachte Musterstadt) und den öffentlichen Challenges |
 | `/spielregeln`, `/impressum`, `/datenschutz` | (public) | Texte; Impressum und Datenschutz mit sichtbaren Platzhaltern wie [ANSCHRIFT] |
 | `/challenge/[id]` | (public) | öffentliche Seite einer Challenge, Kacheln aus `/challenge/[id]/karte` |
 | `/anmelden`, `/auth/callback` | keine | Magic Link und Code |
@@ -335,3 +350,9 @@ Vor dem ersten fremden Veranstalter müssen Impressum, Datenschutzerklärung, Ve
 - **Suche beim Tippen** im Formular braucht eigene Daten, weil der öffentliche Nominatim-Dienst Vorschläge beim Tippen nicht erlaubt. Seit 28.11.2026 sucht die Web-App in `osm.place` (`search_places`, ersetzt `gemeinden.json`). Der Erststart der App sucht bisher nur Challenges nach Name und Kommune (`search_challenges`) und kann dieselbe Tabelle für Postleitzahlen nutzen.
 - **Kommunen mit Auftrag:** Wie eine Stadt als „amtlich“ gekennzeichnet wird und ob sie dann selbst Regelwerte ändern darf, kommt mit der ersten Kommune.
 - **Zweiter Super-Admin:** Wer es wird, entscheidet sich mit dem Verein.
+- **Landingpage, nächste Ausbaustufen:**
+  - eine Seite oder ein PDF für Gemeinderat und Amtsblatt,
+  - Stimmen und Zahlen aus der ersten echten Challenge statt der Musterstadt,
+  - die Vorschau mit der Karte einer laufenden Challenge,
+  - „Challenge anfragen“ mit der Kommune schon ausgewählt,
+  - englische Fassung.
