@@ -198,7 +198,7 @@ struct WillkommenScreen: View {
         .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28))
 
         VStack(alignment: .leading, spacing: 0) {
-          Text("Deine Stadt, Sechseck für Sechseck")
+          Text("Saubere Stadt, Sechseck für Sechseck")
             .font(.system(size: 30, weight: .semibold))
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
