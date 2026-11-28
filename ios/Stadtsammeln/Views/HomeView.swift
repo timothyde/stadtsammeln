@@ -47,6 +47,8 @@ struct HomeView: View {
     }
     .fullScreenCover(isPresented: $bigMap) {
       BigMapView(close: { bigMap = false }, start: onStart).environment(app)
+        // Verblassen und Töpfe ändern sich mit der Zeit ohne Meldung, beim Öffnen frisch laden.
+        .task { await app.refresh() }
     }
     .overlay(alignment: .bottom) {
       if let welcome {

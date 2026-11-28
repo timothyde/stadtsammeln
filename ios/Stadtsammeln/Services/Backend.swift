@@ -184,19 +184,41 @@ final class Backend: @unchecked Sendable {
   }
 
   func mapPublic(_ challenge: UUID) async throws -> [MapPublicRow] {
-    try await rows("map_public", challenge: challenge)
+    try await tileRows("map_public", challenge: challenge)
   }
 
   func mapTeam(_ challenge: UUID) async throws -> [MapTeamRow] {
-    try await rows("map_team", challenge: challenge)
+    try await tileRows("map_team", challenge: challenge)
   }
 
   func mapOwn(_ challenge: UUID) async throws -> [MapOwnRow] {
-    try await rows("map_own", challenge: challenge)
+    try await tileRows("map_own", challenge: challenge)
   }
 
   func today(_ challenge: UUID) async throws -> [TodayRow] {
-    try await rows("my_today", challenge: challenge)
+    try await tileRows("my_today", challenge: challenge)
+  }
+
+  /// Kachel-Sichten seitenweise nach `tile_key`. Die API gibt je Abfrage höchstens `max_rows`
+  /// Zeilen zurück und schneidet den Rest stillschweigend ab. Seiten zu 1.000 passen unter jede
+  /// Einstellung ab dem Standard von Supabase, eine kürzere Seite ist die letzte.
+  private func tileRows<T: Decodable>(_ view: String, challenge: UUID, pageSize: Int = 1000) async throws -> [T] {
+    var out: [T] = []
+    var from = 0
+    do {
+      while true {
+        let page: [T] = try await client.from(view).select()
+          .eq("challenge_id", value: challenge.lower)
+          .order("tile_key")
+          .range(from: from, to: from + pageSize - 1)
+          .execute().value
+        out += page
+        if page.count < pageSize { return out }
+        from += pageSize
+      }
+    } catch {
+      throw AppError.wrap(error)
+    }
   }
 
   func tileOutlines(_ challenge: UUID) async throws -> Data {

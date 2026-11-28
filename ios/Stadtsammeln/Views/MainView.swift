@@ -53,9 +53,12 @@ struct MainView: View {
       Text("Zum Sammeln braucht die App deinen Standort, sonst zählt keine Runde. Erlaube ihn in den Einstellungen unter Stadtsammeln.")
     }
     .task {
-      // Fallback, falls ein Broadcast verloren geht.
+      // Ganz geladen wird beim Start, bei Rückkehr in den Vordergrund, beim Öffnen der großen
+      // Karte und nach Live-Meldungen. Dazu alle drei Minuten, weil Verblassen und wachsende
+      // Töpfe keine Meldung schicken und eine Meldung verloren gehen kann. Vorher waren es
+      // 30 Sekunden, für eine ganze Stadt sind das rund 50 KB gepackt je Abruf und Handy.
       while !Task.isCancelled {
-        try? await Task.sleep(for: .seconds(30))
+        try? await Task.sleep(for: .seconds(180))
         if !app.round.isActive { await app.refresh() }
       }
     }

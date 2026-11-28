@@ -41,6 +41,9 @@ final class AppModel {
   private var channels: [RealtimeChannelV2] = []
   private var listeningKey: String?
   private var refreshing = false
+  /// Kam während des Ladens eine Änderung, wird danach genau einmal nachgeladen.
+  private var refreshAgain = false
+  private var pendingNotice: Task<Void, Never>?
 
   init() {
     round = RoundController(backend: backend, location: location)
@@ -124,10 +127,36 @@ final class AppModel {
 
   // MARK: Daten der Challenge
 
+  /// Lädt Kopfzeile, Karten, Team und Runden ganz. Läuft schon ein Laden, wird es danach
+  /// einmal wiederholt, statt die Änderung zu verwerfen.
   func refresh() async {
-    guard let id = currentId, !refreshing else { return }
+    guard currentId != nil else { return }
+    if refreshing {
+      refreshAgain = true
+      return
+    }
     refreshing = true
     defer { refreshing = false }
+    repeat {
+      refreshAgain = false
+      guard let id = currentId else { return }
+      await load(id)
+    } while refreshAgain
+    await listen()
+  }
+
+  /// Live-Meldungen kommen je Kachel, bei freigegebenen Wertungen viele auf einmal. Die erste
+  /// startet ein Fenster von 1,5 Sekunden, alle weiteren darin lösen kein eigenes Laden aus.
+  func noticeChange() {
+    guard pendingNotice == nil else { return }
+    pendingNotice = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(1500))
+      self?.pendingNotice = nil
+      await self?.refresh()
+    }
+  }
+
+  private func load(_ id: UUID) async {
     do {
       async let h = backend.header(id)
       async let pub = backend.mapPublic(id)
@@ -149,7 +178,6 @@ final class AppModel {
       lastError = AppError.wrap(error).message
     }
     if outlinesFor != id { await loadOutlines(id) }
-    await listen()
   }
 
   func reloadChallengesOnly() async {
@@ -180,7 +208,7 @@ final class AppModel {
     if let teamId = header?.teamId { topics.append("team:\(teamId.lower)") }
     for topic in topics {
       let c = await backend.listen(topic: topic) { [weak self] in
-        await self?.refresh()
+        await self?.noticeChange()
       }
       channels.append(c)
     }
