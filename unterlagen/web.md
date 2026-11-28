@@ -1,6 +1,6 @@
 # Mitmach-Challenge: Web-App
 
-**Stand:** 28.11.2026, Schritte 1 bis 3 der Reihenfolge gebaut (Datenbank, Anlege-Job, Web-App in `web/`), in `main` und mit Timothys OK in die Cloud eingespielt, dort per Skript von Ende zu Ende geprüft (technisches Konzept, „Web-App“). Lokal im Browser durchgespielt: Anmeldung, Kontaktdaten, Anfrage, Vorschau, Freigabe mit zweitem Faktor, Anlegen, Suche in der App (`find_challenges`), Ändern, Starten, Beenden, Absagen, Löschen, Ablehnen, Konto löschen. Schritt 4 läuft seit 28.11.2026 unter https://stadtsammeln.timothy.de (Hetzner-Server mit `hosting/`, Grundkarte vorerst von OpenFreeMap), der Mailversand über Lettermint ist eingetragen und wartet auf die Freigabe des Kontos. Seiten seit 28.11. abends im Code in eine öffentliche und eine Konto-Gruppe geteilt, mit einer gemeinsamen Anmeldeprüfung (siehe „Umsetzung“, Öffentlich und Konto). Was beim Bau anders entschieden wurde, steht unter „Umsetzung“. Seit 28.11.2026 (in `main`, seit dem Abend auch in der Cloud, vorerst nur Nordrhein-Westfalen) kommen Suche, Grenzen, Stadtteile und Kacheln aus eigenen Daten aus OpenStreetMap statt von Overpass und aus `gemeinden.json` (`osm/README.md`). Die Landingpage ist seit 28.11.2026 für Kommunen neu geschrieben, mit „Sie“ und einer bedienbaren Telefon-Vorschau der App, deren Karte die Altstadt von Werne aus OpenStreetMap zeigt, und mit zwei KI-generierten Fotos: Sammelnde im Kopf, ein voller Sack in der Vorschau (siehe „Landingpage“). Das Logo ist seit 28.11.2026 die Kachel als zugebundener Müllsack, auch als Favicon und App-Icon.
+**Stand:** 28.11.2026, Schritte 1 bis 3 der Reihenfolge gebaut (Datenbank, Anlege-Job, Web-App in `web/`), in `main` und mit Timothys OK in die Cloud eingespielt, dort per Skript von Ende zu Ende geprüft (technisches Konzept, „Web-App“). Lokal im Browser durchgespielt: Anmeldung, Kontaktdaten, Anfrage, Vorschau, Freigabe mit zweitem Faktor, Anlegen, Suche in der App (`find_challenges`), Ändern, Starten, Beenden, Absagen, Löschen, Ablehnen, Konto löschen. Schritt 4 läuft seit 28.11.2026 unter https://stadtsammeln.timothy.de (Hetzner-Server mit `hosting/`, Grundkarte vorerst von OpenFreeMap), seit dem Abend gegen Supabase auf demselben Server statt gegen die Cloud ([umzug-hetzner.md](umzug-hetzner.md)). Der Mailversand über Lettermint läuft seit 28.11. abends. Seiten seit 28.11. abends im Code in eine öffentliche und eine Konto-Gruppe geteilt, mit einer gemeinsamen Anmeldeprüfung (siehe „Umsetzung“, Öffentlich und Konto). Was beim Bau anders entschieden wurde, steht unter „Umsetzung“. Seit 28.11.2026 (in `main`, auf dem Server für ganz Deutschland, in der Cloud bis zum Umzug Nordrhein-Westfalen) kommen Suche, Grenzen, Stadtteile und Kacheln aus eigenen Daten aus OpenStreetMap statt von Overpass und aus `gemeinden.json` (`osm/README.md`). Die Landingpage ist seit 28.11.2026 für Kommunen neu geschrieben, mit „Sie“ und einer bedienbaren Telefon-Vorschau der App, deren Karte die Altstadt von Werne aus OpenStreetMap zeigt, und mit zwei KI-generierten Fotos: Sammelnde im Kopf, ein voller Sack in der Vorschau (siehe „Landingpage“). Das Logo ist seit 28.11.2026 die Kachel als zugebundener Müllsack, auch als Favicon und App-Icon.
 
 Die Web-App bündelt drei Dinge: die **Landingpage** des Projekts, **Challenge-Anfragen**, die jede Person stellen kann, und die **Freigabe** durch den Super-Admin, der dort auch alle Challenges der Plattform verwaltet. Bisher legt nur Timothy Challenges per CLI an (`create_challenge`, `scripts/stadt-challenge.ts`). Künftig fragen Menschen, Vereine, Schulen und Kommunen eine Challenge über die Web-App an. Timothy prüft und gibt frei, erst danach erscheint sie in der App. Auch Städte laufen im ersten Schritt über diesen einen Server, eine eigene Instanz für eine Kommune ist nicht vorgesehen.
 
@@ -20,7 +20,7 @@ Die Spielregeln stehen im [Gamification-Konzept](konzept.md), wie gebaut wird im
 - **Alle Challenges im Blick:** Der Super-Admin sieht jede Challenge der Plattform, auch die ohne Anfrage. Er kann sie vorzeitig beenden, vor dem Start absagen, das Ende verschieben und Name und Sichtbarkeit ändern, Regelwerte nur bis zum Start.
 - **In die App:** öffentliche Challenges über die Suche im Erststart (`find_challenges`), private nur per Einladungscode.
 - **Veranstalter** sehen ihre Challenge in Zahlen und auf der öffentlichen Karte, nie Personen, Runden oder Spuren.
-- **Technik:** SvelteKit in TypeScript, `@supabase/ssr`, MapLibre GL JS, auf einem Hetzner-Server hinter Caddy, zuerst gegen Supabase Cloud.
+- **Technik:** SvelteKit in TypeScript, `@supabase/ssr`, MapLibre GL JS, auf einem Hetzner-Server hinter Caddy, seit 28.11.2026 abends gegen Supabase auf demselben Server (vorher Supabase Cloud).
 
 ## Rollen
 
@@ -135,7 +135,7 @@ Der Job holt Arbeit per Abfrage alle 30 Sekunden (`job_next_request`). Er läuft
 
 - **Kartenausschnitt:** `game.challenge.radius_m` ist auf 300 bis 5.000 m begrenzt, und die App rahmt die Karte mit Mittelpunkt und `radius_m` × 1,1. Bei Werne (8,2 km) schneidet das schon ab. Die App sollte auf die Fläche rahmen, die als `area` an der Challenge steht. Sonst braucht es eine Migration für `radius_m`.
 - **Kachelzahl:** Die API liefert seit dem 28.11. bis zu 10.000 Zeilen je Abfrage (`max_rows`). Werne hat 5.637 Kacheln, davon 1.566 spielbar. Die Grenze von 12.000 Kacheln samt Ring hält die spielbaren in der Praxis darunter. Für größere Gebiete muss die App seitenweise laden.
-- **Edge Function:** Die Version von `create_challenge` in der Cloud ist älter als `supabase/functions/_shared/osm.ts` auf main. Die Begrenzung auf eine Fläche und die Korrektur der Eckennamen sind dort nicht ausgerollt. Vor dem Bau des Jobs neu einspielen.
+- **Edge Function:** Die Version von `create_challenge` in der Cloud war älter als `supabase/functions/_shared/osm.ts` auf main. Auf dem Server laufen seit 28.11.2026 die Edge Functions aus `main`.
 
 ## Wie eine Challenge in die App kommt
 
@@ -264,9 +264,9 @@ Seit 28.11.2026 richtet sich die Seite an Kommunen, Vereine und Schulen und spri
   - die Web-App,
   - der Anlege-Job.
 
-  Für den Anfang reicht ein kleiner Server. Zieht Supabase später um, kommt es auf denselben oder einen größeren Server, dann mit 4 vCPU und 8 GB.
-- **Zuerst gegen Supabase Cloud** in Irland. Ein Umzug tauscht nur Adresse und Schlüssel in der Umgebungsdatei.
-- Compose, Caddyfile und Umgebung als Vorlage (ohne Werte) liegen unter `hosting/` im Repository, mit README, die Web-App unter `web/`, Dockerfiles in `web/` und `jobs/anlegen/`. Beide Images bauen lokal, auf einem Server ausprobiert ist es noch nicht. Ein CI-Job, der das Image baut und auf den Server spielt, fehlt noch.
+  Seit 28.11.2026 läuft Supabase auf demselben Server, dafür auf CX33 (4 vCPU, 8 GB) gehoben.
+- **Gegen Supabase auf demselben Server** (`https://api.stadtsammeln.timothy.de`) seit 28.11.2026 abends, vorher gegen Supabase Cloud in Irland. Der Umzug hat nur Adresse und Schlüssel getauscht ([umzug-hetzner.md](umzug-hetzner.md)).
+- Compose, Caddyfile und Umgebung als Vorlage (ohne Werte) liegen unter `hosting/` im Repository, mit README, die Web-App unter `web/`, Dockerfiles in `web/` und `jobs/anlegen/`. Beide Images bauen auf dem Server und laufen dort seit 28.11.2026, zusammen mit Supabase. Ein CI-Job, der das Image baut und auf den Server spielt, fehlt noch.
 - **Logs:**
   - Caddy schreibt keine vollständigen IP-Adressen (gekürzt) und löscht nach 7 Tagen.
   - Gebiete und Kontaktdaten gehen nur im Body, nie in der URL. Gezeichnete Flächen und Mittelpunkte von Kreisen gelten wie Standortdaten, weil sie eine Wohnadresse verraten können. Sie stehen nie in Logs, URLs, Commits oder Testdateien.
@@ -348,7 +348,7 @@ Vor dem ersten fremden Veranstalter müssen Impressum, Datenschutzerklärung, Ve
 ## Offen
 
 - **Domain und Name:** `stadtsammeln` ist Arbeitstitel, die Domain hängt am Produktnamen (technisches Konzept, „Offen“).
-- **Vor dem Betrieb:** Server, Domain, Cloud, SMTP und Mailvorlagen sind seit 28.11.2026 eingerichtet (`hosting/README.md`). Der Mailversand über Lettermint läuft seit 28.11. abends. Es fehlen eine eigene Grundkarte statt OpenFreeMap, `PUBLIC_APP_LINK` (TestFlight), `PUBLIC_SOURCE_URL` und die Platzhalter in Impressum und Datenschutz.
+- **Vor dem Betrieb:** Server, Domain, Supabase auf dem Server, SMTP und Mailvorlagen sind seit 28.11.2026 eingerichtet (`hosting/README.md`). Der Mailversand über Lettermint läuft seit 28.11. abends. Es fehlen eine eigene Grundkarte statt OpenFreeMap, `PUBLIC_APP_LINK` (TestFlight), `PUBLIC_SOURCE_URL` und die Platzhalter in Impressum und Datenschutz.
 - **Mails ohne SMTP:** Supabase schickt Anmeldelinks dann nur an Adressen aus dem Team des Supabase-Projekts, höchstens zwei pro Stunde, und lässt die Vorlagen im kostenlosen Tarif nicht ändern (kein Code in der Mail). Für echte Veranstalter braucht es den Mailversand.
 - **Anlegen in der App** steht nicht im `admin_log`, nur Starten, Beenden und Löschen. `admin_create_challenge` müsste dafür `game.log_admin` aufrufen.
 - **Kreis und Zeichnung** sind gebaut, aber im Browser nur mit Kommunen von Ende zu Ende geprüft. Ob die App mit einer gelöschten Challenge zurechtkommt, ist weiter ungeprüft.

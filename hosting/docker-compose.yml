@@ -35,8 +35,8 @@ services:
     restart: unless-stopped
     environment:
       ORIGIN: https://${DOMAIN}
-      # Bis zum Umschalten stehen SUPABASE_URL und die Schlüssel der Cloud in .env; ohne sie gilt
-      # das Supabase auf diesem Server.
+      # Ohne SUPABASE_URL und Schlüssel in .env gilt das Supabase auf diesem Server (seit dem
+      # Umschalten am 28.11.2026). Die Werte der Cloud liegen für den Rückweg in .env.cloud.
       PUBLIC_SUPABASE_URL: ${SUPABASE_URL:-https://${API_DOMAIN}}
       PUBLIC_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-${ANON_KEY}}
       PUBLIC_APP_LINK: ${APP_LINK:-}

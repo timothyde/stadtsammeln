@@ -2,7 +2,7 @@
 
 Ein Server mit Docker Compose, ohne Coolify (`unterlagen/web.md`, „Betrieb“): Caddy für Zertifikate, Grundkarte und Reverse Proxy, die Web-App (`web/`), der Anlege-Job (`jobs/anlegen/`) und seit 28.11.2026 auch Supabase selbst (Postgres, Auth, PostgREST, Realtime, Storage, Edge Functions, Envoy als Gateway). Warum und mit welchen Entscheidungen: `unterlagen/umzug-hetzner.md`.
 
-**Stand:** 28.11.2026. Live unter https://stadtsammeln.timothy.de, Grundkarte vorerst von OpenFreeMap. Supabase läuft auf dem Server mit allen Migrationen, ganz Deutschland in `osm.*` (1,54 GB) und grünen Prüfungen (`supabase/checks/`, Ende-zu-Ende über das Gateway). Die nächtliche Sicherung läuft, die Probe-Rücksicherung ist grün. Web-App und Job sprechen noch mit der Supabase Cloud, bis `api.stadtsammeln.timothy.de` im DNS steht und umgeschaltet ist (`umzug-hetzner.md`, „Umzug der Daten“). Mailversand über Lettermint läuft seit 28.11.2026 abends.
+**Stand:** 28.11.2026. Live unter https://stadtsammeln.timothy.de, Grundkarte vorerst von OpenFreeMap. Supabase läuft auf dem Server mit allen Migrationen, ganz Deutschland in `osm.*` (1,54 GB) und grünen Prüfungen (`supabase/checks/`, Ende-zu-Ende über das Gateway). Die nächtliche Sicherung läuft, die Probe-Rücksicherung ist grün. Seit 28.11.2026 abends (18:46 UTC) sprechen Web-App und Job mit Supabase auf diesem Server, die Daten der Cloud samt Retreat-Challenge sind umgezogen (`umzug-hetzner.md`, „Umzug der Daten“). Die iOS-App tut das ab dem nächsten TestFlight-Build, 0.1.0 (1) zeigt noch auf die Cloud. Mailversand über Lettermint läuft seit 28.11.2026 abends.
 
 ## Server
 
@@ -31,7 +31,7 @@ Ein Server mit Docker Compose, ohne Coolify (`unterlagen/web.md`, „Betrieb“)
   ```
 
   Der Neustart am Ende ist nötig, weil tar die Dateien neu anlegt: Caddy, Realtime, Edge Functions und Envoy sähen sonst weiter die alten Fassungen ihrer eingehängten Dateien. Die Datenbank bleibt dabei unberührt.
-- **`.env` auf dem Server** (`/opt/stadtsammeln/hosting/.env`, nur für root lesbar): Domains, die Geheimnisse von Supabase (erzeugt auf dem Server von `schluessel.sh`, nie ausgegeben), SMTP von Lettermint. Bis zum Umschalten zusätzlich `SUPABASE_URL`, `SUPABASE_ANON_KEY` und `SUPABASE_SERVICE_ROLE_KEY` der Cloud für Web-App und Job; danach stehen sie in `.env.cloud` (Rückweg). Die `.env` ist in keiner Sicherung: Geht sie verloren, sind mit `JWT_SECRET` alle Schlüssel und Sitzungen ungültig, und die App braucht einen neuen Build.
+- **`.env` auf dem Server** (`/opt/stadtsammeln/hosting/.env`, nur für root lesbar): Domains, die Geheimnisse von Supabase (erzeugt auf dem Server von `schluessel.sh`, nie ausgegeben), SMTP von Lettermint. `SUPABASE_URL`, `SUPABASE_ANON_KEY` und `SUPABASE_SERVICE_ROLE_KEY` standen dort bis zum Umschalten mit den Werten der Cloud. Seitdem fehlen sie, und Web-App und Job nehmen das Supabase auf diesem Server. Die alte `.env` liegt als `.env.cloud` daneben (Rückweg: zurückkopieren und `docker compose up -d`). Die `.env` ist in keiner Sicherung: Geht sie verloren, sind mit `JWT_SECRET` alle Schlüssel und Sitzungen ungültig, und die App braucht einen neuen Build.
 
 ## Supabase auf dem Server
 
@@ -99,7 +99,7 @@ Nach dem offiziellen Compose von Supabase (`supabase/supabase`, Ordner `docker/`
 
   Spielt den neuesten Dump in einen Wegwerf-Container (dasselbe Image, ohne Netz, eigener Datenordner) und vergleicht mit dem Betrieb die Zeilen je Tabelle sowie Eigentümer und Rechte jedes Objekts. Ausgegeben werden nur Namen, Zahlen und Rechte. Exit 1 bei Fehlern oder abweichenden Rechten. Mit `BEHALTEN=1` bleibt der Container `stadtsammeln-probe` stehen, dann lassen sich die Prüfungen gegen ihn laufen (im Befehl oben `stadtsammeln-db-1` durch `stadtsammeln-probe` ersetzen).
 
-  **Zuletzt am 28.11.2026:** 0 Fehler, 64 Tabellen und alle 1139 Objekte gleich, alle 181 Prüfungen auch gegen die Probe grün. Die erste Probe fand eine Lücke: pg_dump schreibt Rechte nur als Abweichung vom eingebauten Standard. Mit den Standardrechten des Images bekam anon nach einem schlichten `pg_restore --clean` wieder EXECUTE auf Funktionen, die die Migrationen zurückgenommen hatten. `backup.sh` legt deshalb die Erweiterungen vorab an, leert die Standardrechte und lässt Erweiterungen und vorhandene Schemas aus der Liste, die zurückgespielt wird.
+  **Zuletzt am 28.11.2026,** nach dem Umschalten mit den umgezogenen Daten: 0 Fehler, 64 Tabellen und alle 1139 Objekte gleich. Bei der Probe davor liefen auch alle 181 Prüfungen gegen die Probe grün. Die erste Probe fand eine Lücke: pg_dump schreibt Rechte nur als Abweichung vom eingebauten Standard. Mit den Standardrechten des Images bekam anon nach einem schlichten `pg_restore --clean` wieder EXECUTE auf Funktionen, die die Migrationen zurückgenommen hatten. `backup.sh` legt deshalb die Erweiterungen vorab an, leert die Standardrechte und lässt Erweiterungen und vorhandene Schemas aus der Liste, die zurückgespielt wird.
 - **Zurückspielen im Ernstfall** (auf demselben Server, die `.env` bleibt):
 
   ```bash
