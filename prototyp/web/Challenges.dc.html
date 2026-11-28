@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Stadtsammeln: Alle Challenges</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F7F6F2}
+a{color:#534AB7}a:hover{color:#3C3489}
+a:focus-visible,button:focus-visible{outline:2px solid #2F6FE4;outline-offset:2px}
+input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #2F6FE4;outline-offset:1px}
+input:disabled,select:disabled,textarea:disabled{background:#F1EFE8;color:#5F5E5A;cursor:not-allowed}
+.hex,.hx{clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.hx{position:absolute;width:11.4px;height:13.2px}
+.scr{animation:fade .25s ease-out}
+.toast{animation:toast 3.4s ease-out forwards}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes toast{0%{opacity:0;transform:translateY(16px)}10%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F7F6F2; font-family: Inter, system-ui, sans-serif; color: #1B1A24; font-size: 15px; line-height: 1.5">
+
+<header style="background: #26215C; color: #FFFFFF">
+<div style="max-width: 1360px; margin: 0 auto; padding: 14px max(20px, env(safe-area-inset-right, 0px)) 14px max(20px, env(safe-area-inset-left, 0px)); display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; color: #FFFFFF; text-decoration: none; font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 20px"><span class="hex" style="width: 24px; height: 28px; background: #7F77DD; display: block"></span>Stadtsammeln</a>
+<nav aria-label="Bereiche" style="display: flex; flex-wrap: wrap; gap: 4px 22px; flex: 1 1 auto; font-size: 15px; align-items: center">
+<a href="Admin.dc.html" style="color: #CECBF6; text-decoration: none; padding: 10px 0">Anfragen prüfen</a>
+<span aria-current="page" style="color: #FFFFFF; font-weight: 600; padding: 10px 0; border-bottom: 2px solid #7F77DD">Alle Challenges</span>
+<a href="Meine.dc.html" style="color: #CECBF6; text-decoration: none; padding: 10px 0">Meine Challenges</a>
+</nav>
+<span style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #CECBF6"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg>Super-Admin · zweiter Faktor aktiv</span>
+<span aria-label="Angemeldet als Timothy" style="width: 36px; height: 36px; border-radius: 50%; background: #534AB7; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600">T</span>
+</div>
+</header>
+
+<main style="max-width: 1360px; margin: 0 auto; padding: 28px max(20px, env(safe-area-inset-right, 0px)) 64px max(20px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 32px; line-height: 1.1; font-weight: 600">Alle Challenges</h1>
+<span style="color: #5F5E5A">{{summary}}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+<label for="suche" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Nach Name oder Kommune suchen</label>
+<input id="suche" type="search" value="{{query}}" onChange="{{setQuery}}" placeholder="Name oder Kommune" style="font: inherit; font-size: 14px; padding: 8px 14px; border: 1.5px solid #D9D6CC; border-radius: 999px; background: #FFFFFF; min-width: 0; width: 200px">
+<div role="tablist" aria-label="Nach Status filtern" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="4">
+<button type="button" role="tab" aria-selected="{{f.active}}" onClick="{{f.pick}}" style="font: inherit; font-size: 14px; font-weight: 600; padding: 8px 14px; border-radius: 999px; border: 1.5px solid {{f.border}}; background: {{f.bg}}; color: {{f.fg}}; cursor: pointer">{{f.label}} <span style="font-variant-numeric: tabular-nums; opacity: .75">{{f.count}}</span></button>
+</sc-for>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{list}}" as="r" hint-placeholder-count="9">
+<button type="button" onClick="{{r.pick}}" aria-current="{{r.current}}" style="font: inherit; text-align: left; width: 100%; background: #FFFFFF; border: 2px solid {{r.border}}; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; color: #1B1A24">
+<span style="display: flex; justify-content: space-between; gap: 8px; align-items: center"><span style="font-weight: 600; font-size: 16px">{{r.name}}</span><span style="font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: {{r.chipBg}}; color: {{r.chipFg}}; white-space: nowrap">{{r.statusLabel}}</span></span>
+<span style="font-size: 14px; color: #45443F">{{r.areaShort}} · {{r.visShort}}</span>
+<span style="font-size: 13px; color: #5F5E5A; font-variant-numeric: tabular-nums">{{r.line}}</span>
+<sc-if value="{{r.hasReports}}" hint-placeholder-val="{{ false }}"><span style="align-self: flex-start; font-size: 12px; font-weight: 600; color: #854F0B; background: #FAEEDA; padding: 2px 9px; border-radius: 999px">{{r.reports}}</span></sc-if>
+</button>
+</sc-for>
+<sc-if value="{{listEmpty}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 20px; color: #5F5E5A; background: #FFFFFF; border-radius: 18px; border: 1px dashed #D9D6CC">Keine Challenge passt zu Filter und Suche.</p></sc-if>
+</div>
+
+<div class="scr" style="flex: 999 1 760px; min-width: 0; background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-start">
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 26px; font-weight: 600">{{d.name}}</h2>
+<span style="color: #45443F">{{d.areaLong}}</span>
+<span style="color: #5F5E5A; font-size: 14px; font-variant-numeric: tabular-nums">{{d.period}}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span style="font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 999px; background: #F1EFE8; color: #45443F">{{d.visLong}}</span>
+<span style="font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 999px; background: {{d.chipBg}}; color: {{d.chipFg}}">{{d.statusLabel}}</span>
+</div>
+</div>
+
+<sc-if value="{{isGone}}" hint-placeholder-val="{{ false }}">
+<div style="border-radius: 16px; padding: 14px 16px; background: #FCEBEB; color: #7A1F1F; display: flex; flex-direction: column; gap: 6px">
+<span style="font-weight: 600">{{gone.title}}</span>
+<span style="font-size: 14px">{{gone.text}}</span>
+</div>
+</sc-if>
+
+<sc-if value="{{hasNotice}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; gap: 10px; padding: 12px 14px; border-radius: 14px; background: #FAEEDA; color: #633806"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 1px"><circle cx="12" cy="12" r="9"></circle><path d="M12 8h.01M11 12h1v5h1"></path></svg><span style="font-size: 14px"><b>Öffentlicher Hinweis in App und Challenge-Seite:</b> {{d.notice}}</span></div>
+</sc-if>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px">
+<sc-for list="{{stats}}" as="k" hint-placeholder-count="5">
+<div style="background: #F7F6F2; border-radius: 14px; padding: 12px; display: flex; flex-direction: column"><span style="font-size: 12px; color: #5F5E5A">{{k.label}}</span><span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums">{{k.value}}</span><span style="font-size: 12px; color: #5F5E5A; font-variant-numeric: tabular-nums">{{k.sub}}</span></div>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px">
+<div style="flex: 1 1 400px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<div style="position: relative; width: 100%; max-width: 560px; height: 360px; overflow: hidden; border-radius: 18px; background: #ECEAE3; border: 1px solid #E4E1D8">
+<div style="position: absolute; left: 50%; top: 0; width: 560px; height: 360px; transform: translateX(-50%)">
+<sc-for list="{{hexes}}" as="h" hint-placeholder-count="300">
+<span class="hx" style="left: {{h.left}}px; top: {{h.top}}px; background: {{h.fill}}"></span>
+</sc-for>
+</div>
+<span style="position: absolute; left: 10px; top: 10px; background: rgba(255,255,255,.92); border-radius: 10px; padding: 6px 10px; font-size: 12px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center"><span style="display: flex; gap: 5px; align-items: center"><span class="hex" style="width: 10px; height: 11.5px; background: #534AB7; display: block"></span>gesäubert</span><span style="display: flex; gap: 5px; align-items: center"><span class="hex" style="width: 10px; height: 11.5px; background: #CECBF6; display: block"></span>offen</span><span style="display: flex; gap: 5px; align-items: center"><span class="hex" style="width: 10px; height: 11.5px; background: #C9C6BC; display: block"></span>unbebaut oder gesperrt</span></span>
+<span style="position: absolute; right: 10px; bottom: 8px; font-size: 11px; color: #45443F; background: rgba(255,255,255,.8); padding: 2px 6px; border-radius: 6px">© OpenStreetMap-Mitwirkende</span>
+</div>
+<span style="font-size: 13px; color: #5F5E5A">Öffentlicher Stand wie auf der Challenge-Seite. Teams, Runden und Meldungen dieser Challenge gehören zur Moderation (Admin-Skript, eigenes Konzept).</span>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5F5E5A">Verlauf · admin_log</span>
+<ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{log}}" as="l" hint-placeholder-count="3">
+<li style="display: flex; gap: 12px; align-items: flex-start; font-size: 14px"><span style="flex: none; width: 8px; height: 8px; border-radius: 50%; background: {{l.dot}}; margin-top: 7px"></span><span style="display: flex; flex-direction: column; min-width: 0"><span style="color: #1B1A24">{{l.what}}</span><span style="font-size: 12px; color: #5F5E5A; font-variant-numeric: tabular-nums">{{l.when}} · {{l.who}}</span></span></li>
+</sc-for>
+</ol>
+</div>
+</div>
+
+<div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<div style="border: 1px solid #E4E1D8; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5F5E5A">Herkunft · nur für dich</span>
+<span style="font-weight: 600; font-size: 16px">{{d.originTitle}}</span>
+<sc-if value="{{hasOrganizer}}" hint-placeholder-val="{{ true }}">
+<span style="color: #45443F">{{d.org}}</span>
+<span style="color: #45443F; user-select: all">{{d.email}}</span>
+<a href="Admin.dc.html" style="font-size: 14px; font-weight: 600">Anfrage ansehen</a>
+</sc-if>
+<sc-if value="{{hasCode}}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 14px; color: #45443F">Einladungscode <b style="font-family: 'Space Grotesk', Inter, sans-serif; letter-spacing: .08em">{{d.code}}</b></span>
+</sc-if>
+</div>
+
+<sc-if value="{{showForm}}" hint-placeholder-val="{{ true }}">
+<form onSubmit="{{save}}" style="border: 1px solid #E4E1D8; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<span style="display: flex; justify-content: space-between; gap: 8px; align-items: center"><span style="font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5F5E5A">Ändern</span><sc-if value="{{changed}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; color: #854F0B; background: #FAEEDA; padding: 3px 9px; border-radius: 999px">nicht gespeichert</span></sc-if></span>
+<div style="display: flex; flex-direction: column; gap: 5px"><label for="c-name" style="font-size: 13px; font-weight: 600">Name</label><input id="c-name" value="{{v.name}}" onChange="{{set.name}}" style="font: inherit; padding: 9px 12px; border: 1.5px solid #D9D6CC; border-radius: 10px; min-width: 0"></div>
+<div style="display: flex; flex-direction: column; gap: 5px"><label for="c-notice" style="font-size: 13px; font-weight: 600">Öffentlicher Hinweis <span style="font-weight: 400; color: #5F5E5A">(freiwillig, {{noticeLeft}} Zeichen frei)</span></label><input id="c-notice" maxlength="140" value="{{v.notice}}" onChange="{{set.notice}}" placeholder="zum Beispiel: Treffpunkt am Samstag ist der Marktplatz" style="font: inherit; padding: 9px 12px; border: 1.5px solid #D9D6CC; border-radius: 10px; min-width: 0"></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 5px"><label for="c-start" style="font-size: 13px; font-weight: 600">Start</label><input id="c-start" type="date" value="{{v.start}}" onChange="{{set.start}}" disabled="{{lockStart}}" style="font: inherit; padding: 9px 10px; border: 1.5px solid #D9D6CC; border-radius: 10px; min-width: 0"></div>
+<div style="display: flex; flex-direction: column; gap: 5px"><label for="c-ende" style="font-size: 13px; font-weight: 600">Ende</label><input id="c-ende" type="date" value="{{v.ende}}" onChange="{{set.ende}}" disabled="{{lockEnd}}" style="font: inherit; padding: 9px 10px; border: 1.5px solid #D9D6CC; border-radius: 10px; min-width: 0"></div>
+<div style="display: flex; flex-direction: column; gap: 5px"><label for="c-sicht" style="font-size: 13px; font-weight: 600">Sichtbarkeit</label><select id="c-sicht" value="{{v.sicht}}" onChange="{{set.sicht}}" disabled="{{lockEnd}}" style="font: inherit; padding: 9px 10px; border: 1.5px solid #D9D6CC; border-radius: 10px; background: #FFFFFF; min-width: 0"><option value="public">Öffentlich</option><option value="invite">Privat mit Code</option></select></div>
+<div style="display: flex; flex-direction: column; gap: 5px"><label for="c-vorlage" style="font-size: 13px; font-weight: 600">Vorlage</label><select id="c-vorlage" value="{{v.vorlage}}" onChange="{{set.vorlage}}" disabled="{{lockRules}}" style="font: inherit; padding: 9px 10px; border: 1.5px solid #D9D6CC; border-radius: 10px; background: #FFFFFF; min-width: 0"><option value="kommune_21">Kommune, 21 Tage</option><option value="kurztest">Kurztest vor Ort</option></select></div>
+<div style="display: flex; flex-direction: column; gap: 5px; grid-column: 1 / -1"><label for="c-min" style="font-size: 13px; font-weight: 600">Mindestzeit je Kachel</label><select id="c-min" value="{{v.min}}" onChange="{{set.min}}" disabled="{{lockRules}}" style="font: inherit; padding: 9px 10px; border: 1.5px solid #D9D6CC; border-radius: 10px; background: #FFFFFF; min-width: 0"><option value="">wie Vorlage</option><option value="300">5 Minuten</option><option value="600">10 Minuten</option><option value="900">15 Minuten</option></select></div>
+</div>
+<sc-if value="{{hasLockHint}}" hint-placeholder-val="{{ true }}"><span style="font-size: 12px; color: #5F5E5A">{{lockHint}}</span></sc-if>
+<sc-for list="{{hints}}" as="w" hint-placeholder-count="1">
+<div style="display: flex; gap: 10px; padding: 10px 12px; border-radius: 12px; background: {{w.bg}}; color: {{w.fg}}; font-size: 13px">{{w.text}}</div>
+</sc-for>
+<sc-if value="{{changed}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 5px"><label for="c-grund" style="font-size: 13px; font-weight: 600">Grund fürs admin_log</label><input id="c-grund" value="{{saveReason}}" onChange="{{setSaveReason}}" placeholder="zum Beispiel: Wunsch des Vereins, Regenwoche nachholen" style="font: inherit; padding: 9px 12px; border: 1.5px solid #D9D6CC; border-radius: 10px; min-width: 0"></div>
+</sc-if>
+<button type="submit" disabled="{{saveBlocked}}" style="font: inherit; font-weight: 600; background: {{saveBg}}; color: #FFFFFF; border: 0; border-radius: 14px; padding: 13px 20px; cursor: pointer">Änderungen speichern</button>
+</form>
+</sc-if>
+
+<sc-if value="{{showDanger}}" hint-placeholder-val="{{ true }}">
+<div style="border: 1.5px solid #E7B9B9; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #A32D2D">{{danger.title}}</span>
+<span style="font-size: 14px; color: #45443F">{{danger.text}}</span>
+
+<sc-if value="{{noMode}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<sc-if value="{{isPlanned}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{openStart}}" style="font: inherit; font-weight: 600; background: #534AB7; color: #FFFFFF; border: 0; border-radius: 12px; padding: 12px 18px; cursor: pointer">Sofort starten</button></sc-if>
+<button type="button" onClick="{{openDanger}}" style="font: inherit; font-weight: 600; background: #FFFFFF; color: #A32D2D; border: 1.5px solid #E7B9B9; border-radius: 12px; padding: 11px 18px; cursor: pointer">{{danger.button}}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{hasMode}}" hint-placeholder-val="{{ false }}">
+<div style="border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: {{modeBg}}">
+<sc-if value="{{modeDelete}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 5px"><label for="c-confirm" style="font-size: 13px; font-weight: 600">Zum Bestätigen den Namen eintippen: {{d.name}}</label><input id="c-confirm" value="{{confirmName}}" onChange="{{setConfirmName}}" autocomplete="off" style="font: inherit; padding: 9px 12px; border: 1.5px solid #D9D6CC; border-radius: 10px; min-width: 0"></div>
+</sc-if>
+<div style="display: flex; flex-direction: column; gap: 5px"><label for="c-reason" style="font-size: 13px; font-weight: 600">Grund · intern, steht im admin_log</label><textarea id="c-reason" rows="3" value="{{modeReason}}" onChange="{{setModeReason}}" placeholder="{{modePlaceholder}}" style="font: inherit; padding: 10px 12px; border: 1.5px solid #D9D6CC; border-radius: 10px; resize: vertical; min-width: 0"></textarea></div>
+<sc-if value="{{modeEnd}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 5px"><label for="c-endnotice" style="font-size: 13px; font-weight: 600">Öffentlicher Hinweis <span style="font-weight: 400; color: #5F5E5A">(freiwillig, zeigen App und Challenge-Seite)</span></label><input id="c-endnotice" maxlength="140" value="{{endNotice}}" onChange="{{setEndNotice}}" placeholder="zum Beispiel: Wegen Hochwasser vorzeitig beendet. Danke fürs Mitmachen!" style="font: inherit; padding: 9px 12px; border: 1.5px solid #D9D6CC; border-radius: 10px; min-width: 0"></div>
+</sc-if>
+<sc-if value="{{hasOrganizer}}" hint-placeholder-val="{{ true }}">
+<label for="c-mail" style="display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-size: 14px"><input id="c-mail" type="checkbox" checked="{{mail}}" onChange="{{toggleMail}}" style="width: 20px; height: 20px; margin: 1px 0 0; accent-color: #534AB7; flex: none"><span>{{mailText}}</span></label>
+</sc-if>
+<span style="font-size: 13px; color: #45443F">{{modeEffect}}</span>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<button type="button" onClick="{{confirmMode}}" disabled="{{modeBlocked}}" style="font: inherit; font-weight: 600; background: {{modeBtnBg}}; color: #FFFFFF; border: 0; border-radius: 12px; padding: 12px 18px; cursor: pointer">{{modeButton}}</button>
+<button type="button" onClick="{{cancelMode}}" style="font: inherit; font-weight: 600; background: #FFFFFF; color: #1B1A24; border: 1.5px solid #D9D6CC; border-radius: 12px; padding: 11px 18px; cursor: pointer">Abbrechen</button>
+</div>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</div>
+</div>
+</div>
+</main>
+
+<sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+<div class="toast" role="status" style="position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); max-width: min(640px, calc(100vw - 40px)); background: #1B1A24; color: #FFFFFF; padding: 12px 18px; border-radius: 14px; font-weight: 500; box-shadow: 0 10px 30px rgba(14,13,24,.3)">{{toastText}}</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1600}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.base = this.challenges();
+    this.state = { sel: 'werne', filter: 'alle', query: '', over: {}, logs: {}, edits: {}, saveReason: '', mode: null, modeReason: '', endNotice: '', confirmName: '', mail: true, toastText: '' };
+    this.hexCache = {};
+  }
+
+  componentWillUnmount() { clearTimeout(this.t1); }
+
+  challenges() {
+    const werne = [[157, 104], [193, 76], [244, 68], [287, 55], [330, 68], [380, 64], [416, 90], [438, 126], [427, 166], [445, 198], [431, 234], [395, 263], [344, 277], [294, 297], [244, 284], [200, 270], [164, 241], [136, 205], [143, 155]];
+    const jana = { kind: 'request', title: 'Anfrage von Jana Brockmann', person: 'Jana Brockmann', org: 'Lippe-Sammler e. V.', email: 'jana.brockmann@example.org' };
+    return [
+      { id: 'werne', name: 'Mitmach-Challenge Werne', status: 'running', sicht: 'public', start: '2026-11-16', ende: '2026-12-06', vorlage: 'kommune_21', region: 'werne',
+        areaShort: 'Kommune Werne', areaLong: 'Kommune Werne · Gemeindeschlüssel 05978040', people: 212, teams: 18, playable: 1566, cleaned: 219, bags: 640, reports: 2, rounds: 3,
+        origin: jana, code: null, notice: '',
+        shape: { poly: werne }, towns: [[290, 165, 70], [180, 150, 34], [380, 120, 30], [350, 245, 32], [215, 250, 26]],
+        log: [['16.11.2026, 00:00', 'Server', 'zur Startzeit gestartet'], ['20.10.2026, 18:05', 'Anlege-Job', 'angelegt, 5.637 Kacheln, davon 1.566 spielbar'], ['20.10.2026, 18:02', 'Timothy', 'Anfrage freigegeben']] },
+      { id: 'kurztest', name: 'Kurztest Stadtpark Bönen', status: 'running', sicht: 'invite', start: '2026-11-28', ende: '2026-11-29', vorlage: 'kurztest', region: 'boenen',
+        areaShort: 'Kreis 500 m in Bönen', areaLong: 'Kreis mit 500 m um einen Punkt in Bönen', people: 9, teams: 3, playable: 55, cleaned: 21, bags: 7, reports: 0, rounds: 2,
+        origin: { kind: 'app', title: 'In der App angelegt von Timothy' }, code: 'H2PX7M', notice: '',
+        shape: { circle: [280, 180, 110] }, towns: [[280, 180, 200]],
+        log: [['28.11.2026, 10:02', 'Timothy', 'in der App gestartet'], ['28.11.2026, 09:40', 'Timothy', 'in der App angelegt, 85 Kacheln, davon 55 spielbar']] },
+      { id: 'lippe', name: 'Sammeltag Lippeauen', status: 'planned', sicht: 'invite', start: '2026-12-13', ende: '2026-12-13', vorlage: 'kurztest', region: 'werne',
+        areaShort: 'Kreis 800 m in Werne', areaLong: 'Kreis mit 800 m um einen Punkt in Werne', people: 6, teams: 1, playable: 118, cleaned: 0, bags: 0, reports: 0, rounds: 0,
+        origin: jana, code: 'LX4K9P', notice: '',
+        shape: { circle: [280, 180, 130] }, towns: [[230, 150, 90]],
+        log: [['26.11.2026, 20:16', 'Anlege-Job', 'angelegt, 151 Kacheln, davon 118 spielbar'], ['26.11.2026, 20:15', 'Timothy', 'Anfrage freigegeben']] },
+      { id: 'gewerbe', name: 'Frühjahrsputz Gewerbegebiet Nord', status: 'planned', sicht: 'invite', start: '2027-04-12', ende: '2027-05-02', vorlage: 'kommune_21', region: 'bergkamen',
+        areaShort: 'Gezeichnete Fläche in Bergkamen', areaLong: 'Selbst gezeichnete Fläche, 7 Ecken, in Bergkamen', people: 0, teams: 0, playable: 171, cleaned: 0, bags: 0, reports: 0, rounds: 0,
+        origin: { kind: 'request', title: 'Anfrage von Lena Hoffmann', person: 'Lena Hoffmann', org: 'Beispiel Logistik GmbH', email: 'l.hoffmann@example.com' }, code: 'Q7RM2X', notice: '',
+        shape: { poly: [[178, 92], [302, 66], [404, 74], [432, 200], [380, 262], [300, 292], [168, 252]] }, towns: [[300, 170, 120]],
+        log: [['25.11.2026, 10:07', 'Anlege-Job', 'angelegt, 214 Kacheln, davon 171 spielbar'], ['25.11.2026, 10:05', 'Timothy', 'Anfrage freigegeben']] },
+      { id: 'dortmund', name: 'Mitmach-Challenge Dortmund-Innenstadt', status: 'planned', sicht: 'public', start: '2027-05-01', ende: '2027-05-21', vorlage: 'kommune_21', region: 'dortmund',
+        areaShort: '3 Stadtbezirke in Dortmund', areaLong: 'Stadtbezirke Innenstadt-Nord, Innenstadt-Ost und Innenstadt-West in Dortmund, 3 Zonen vereinigt', people: 0, teams: 0, playable: 2655, cleaned: 0, bags: 0, reports: 0, rounds: 0,
+        origin: { kind: 'request', title: 'Anfrage von Sabine Okafor', person: 'Sabine Okafor', org: 'Innenstadt sammelt e. V.', email: 's.okafor@example.net' }, code: null, notice: '',
+        shape: { poly: [[120, 110], [210, 60], [300, 72], [360, 50], [440, 96], [450, 190], [410, 270], [320, 310], [230, 300], [150, 262], [110, 190]] }, towns: [[290, 180, 170]],
+        log: [['19.11.2026, 16:44', 'Anlege-Job', 'angelegt, 3.104 Kacheln, davon 2.655 spielbar'], ['19.11.2026, 16:30', 'Timothy', 'Anfrage freigegeben, Name auf „Mitmach-Challenge Dortmund-Innenstadt“ geändert']] },
+      { id: 'kamen', name: 'Mitmach-Challenge Kamen', status: 'planned', sicht: 'public', start: '2027-05-03', ende: '2027-05-23', vorlage: 'kommune_21', region: 'kamen',
+        areaShort: 'Kommune Kamen', areaLong: 'Kommune Kamen · Gemeindeschlüssel 05978020', people: 0, teams: 0, playable: 1180, cleaned: 0, bags: 0, reports: 0, rounds: 0,
+        origin: { kind: 'request', title: 'Anfrage von Tobias Wendt', person: 'Tobias Wendt', org: 'Kamen räumt auf e. V.', email: 't.wendt@example.org' }, code: null, notice: '',
+        shape: { poly: [[140, 120], [200, 70], [290, 60], [370, 80], [430, 140], [420, 230], [350, 290], [250, 300], [170, 260], [130, 190]] }, towns: [[280, 170, 80], [380, 120, 35], [200, 240, 30]],
+        log: [['22.11.2026, 11:20', 'Anlege-Job', 'angelegt, 2.931 Kacheln, davon 1.180 spielbar'], ['22.11.2026, 11:18', 'Timothy', 'Anfrage freigegeben']] },
+      { id: 'koeln', name: 'Mitmach-Challenge Köln-West', status: 'planned', sicht: 'public', start: '2027-06-01', ende: '2027-06-21', vorlage: 'kommune_21', region: 'koeln',
+        areaShort: '3 Stadtbezirke in Köln', areaLong: 'Stadtbezirke Ehrenfeld, Lindenthal und Nippes in Köln, 3 Zonen vereinigt', people: 0, teams: 0, playable: 5980, cleaned: 0, bags: 0, reports: 0, rounds: 0,
+        origin: { kind: 'request', title: 'Anfrage von Marie Schuster', person: 'Marie Schuster', org: 'Sammelbündnis Köln-West', email: 'marie.schuster@example.org' }, code: null, notice: '',
+        shape: { poly: [[100, 140], [170, 70], [260, 50], [330, 80], [410, 60], [460, 120], [450, 220], [380, 300], [280, 320], [190, 300], [120, 240]] }, towns: [[300, 170, 150], [180, 220, 80]],
+        log: [['15.11.2026, 09:31', 'Anlege-Job', 'angelegt, 7.204 Kacheln, davon 5.980 spielbar'], ['15.11.2026, 09:12', 'Timothy', 'Anfrage freigegeben']] },
+      { id: 'boenen', name: 'Mitmach-Challenge Bönen', status: 'ended', sicht: 'public', start: '2026-10-12', ende: '2026-11-01', vorlage: 'kommune_21', region: 'boenen',
+        areaShort: 'Kommune Bönen', areaLong: 'Kommune Bönen · Gemeindeschlüssel 05978008', people: 96, teams: 11, playable: 864, cleaned: 268, bags: 302, reports: 0, rounds: 0,
+        origin: { kind: 'script', title: 'Per Skript angelegt von Timothy' }, code: null, notice: '',
+        shape: { poly: [[150, 100], [240, 60], [330, 70], [410, 110], [430, 200], [380, 280], [280, 300], [190, 270], [140, 190]] }, towns: [[290, 170, 70], [200, 140, 30]],
+        log: [['1.11.2026, 23:59', 'Server', 'zur Endzeit beendet'], ['12.10.2026, 00:00', 'Server', 'zur Startzeit gestartet'], ['5.10.2026, 21:10', 'Timothy', 'per stadt-challenge.ts angelegt, 2.140 Kacheln, davon 864 spielbar']] },
+      { id: 'campus', name: 'Sammelwoche Campus Nord', status: 'ended', early: true, sicht: 'invite', start: '2026-11-09', ende: '2026-11-20', vorlage: 'kommune_21', region: 'dortmund',
+        areaShort: 'Gezeichnete Fläche in Dortmund', areaLong: 'Selbst gezeichnete Fläche, 6 Ecken, in Dortmund', people: 34, teams: 5, playable: 96, cleaned: 41, bags: 38, reports: 0, rounds: 0,
+        origin: { kind: 'request', title: 'Anfrage von Lukas Brenner', person: 'Lukas Brenner', org: 'Fachschaft Beispielwissenschaft', email: 'lukas.brenner@example.edu' }, code: 'C9VD3K',
+        notice: 'Wegen Sturmschäden im Park vorzeitig beendet. Danke fürs Mitmachen!',
+        shape: { poly: [[200, 110], [330, 90], [400, 150], [380, 250], [260, 270], [190, 210]] }, towns: [[290, 180, 110]],
+        log: [['20.11.2026, 07:45', 'Timothy', 'vorzeitig beendet: Veranstalter meldet umgestürzte Bäume, Gelände bis auf Weiteres gesperrt. Mail an Lukas Brenner'], ['9.11.2026, 00:00', 'Server', 'zur Startzeit gestartet'], ['3.11.2026, 17:50', 'Timothy', 'Anfrage freigegeben']] }
+    ];
+  }
+
+  today() { return '2026-11-28'; }
+  days(iso) { const p = iso.split('-').map(Number); return Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(2026, 10, 28)) / 864e5); }
+  dateText(iso) { const p = (iso || '').split('-'); return p.length === 3 ? Number(p[2]) + '.' + Number(p[1]) + '.' + p[0] : ''; }
+  num(n) { return Number(n).toLocaleString('de-DE'); }
+
+  cur(id) {
+    const b = this.base.find(x => x.id === id);
+    return Object.assign({}, b, this.state.over[id] || {});
+  }
+
+  statusInfo(c) {
+    if (c.status === 'running') {
+      const n = this.days(c.ende);
+      return [n <= 0 ? 'läuft · endet heute' : 'läuft · noch ' + n + (n === 1 ? ' Tag' : ' Tage'), '#E1F5EE', '#0F6E50'];
+    }
+    if (c.status === 'planned') {
+      const n = this.days(c.start);
+      return [n <= 0 ? 'geplant · startet heute' : 'geplant · in ' + n + (n === 1 ? ' Tag' : ' Tagen'), '#EEEDFE', '#3C3489'];
+    }
+    if (c.status === 'ended') return c.early ? ['vorzeitig beendet', '#FAEEDA', '#854F0B'] : ['beendet', '#F1EFE8', '#45443F'];
+    if (c.status === 'cancelled') return ['abgesagt', '#FCEBEB', '#A32D2D'];
+    return ['gelöscht', '#FCEBEB', '#A32D2D'];
+  }
+
+  group(c) { return c.status === 'running' ? 'laeuft' : c.status === 'planned' ? 'geplant' : 'beendet'; }
+
+  inPoly(x, y, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const a = poly[i], b = poly[j];
+      if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+    }
+    return inside;
+  }
+
+  hexesFor(c) {
+    const gone = c.status === 'cancelled' || c.status === 'deleted';
+    const key = c.id + (gone ? ':x' : '');
+    if (this.hexCache[key]) return this.hexCache[key];
+    let seed = 11 + c.id.length * 17;
+    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const frac = c.playable ? c.cleaned / c.playable : 0;
+    const dx = 12.4, dy = 10.6, out = [];
+    for (let row = 0; row < 36; row++) {
+      for (let col = 0; col < 46; col++) {
+        const cx = col * dx + (row % 2 ? dx / 2 : 0) + 2;
+        const cy = row * dy + 4;
+        const inside = c.shape.circle ? Math.hypot(cx - c.shape.circle[0], cy - c.shape.circle[1]) <= c.shape.circle[2] : this.inPoly(cx, cy, c.shape.poly);
+        const u = rnd(), w = rnd();
+        if (!inside) continue;
+        const nearTown = c.towns.some(t => Math.hypot(cx - t[0], cy - t[1]) < t[2] * (0.75 + u * 0.5));
+        const play = nearTown ? u > 0.06 : u < 0.08;
+        let fill = play ? (w < frac ? '#534AB7' : '#CECBF6') : '#C9C6BC';
+        if (gone) fill = '#DEDBD2';
+        out.push({ left: (cx - 5.7).toFixed(1), top: (cy - 6.6).toFixed(1), fill: fill });
+      }
+    }
+    this.hexCache[key] = out;
+    return out;
+  }
+
+  values(c) {
+    const e = this.state.edits[c.id] || {};
+    const pick = k => (e[k] !== undefined ? e[k] : (k === 'min' ? (c.min || '') : (c[k] || '')));
+    return { name: pick('name'), notice: pick('notice'), start: pick('start'), ende: pick('ende'), sicht: pick('sicht'), vorlage: pick('vorlage'), min: pick('min') };
+  }
+
+  overlapWith(c, v) {
+    if (v.sicht !== 'public') return null;
+    return this.base.map(x => this.cur(x.id)).find(o => o.id !== c.id && o.region === c.region && o.sicht === 'public' &&
+      (o.status === 'running' || o.status === 'planned') && o.start <= v.ende && v.start <= o.ende) || null;
+  }
+
+  toast(text) { this.setState({ toastText: text }); clearTimeout(this.t1); this.t1 = setTimeout(() => this.setState({ toastText: '' }), 3400); }
+
+  addLog(id, what) {
+    const logs = Object.assign({}, this.state.logs);
+    logs[id] = [['28.11.2026, gerade eben', 'Timothy', what]].concat(logs[id] || []);
+    return logs;
+  }
+
+  pick(id) { this.setState({ sel: id, saveReason: '', mode: null, modeReason: '', endNotice: '', confirmName: '', mail: true }); }
+
+  save(c, v, diff) {
+    const over = Object.assign({}, this.state.over);
+    const o = Object.assign({}, over[c.id] || {}, { name: v.name, notice: v.notice, start: v.start, ende: v.ende, sicht: v.sicht, vorlage: v.vorlage, min: v.min });
+    if (v.sicht === 'invite' && !c.code) o.code = 'R8TQ2W';
+    over[c.id] = o;
+    const edits = Object.assign({}, this.state.edits); delete edits[c.id];
+    this.setState({ over: over, edits: edits, logs: this.addLog(c.id, 'geändert: ' + diff.join(', ') + '. Grund: ' + this.state.saveReason.trim()), saveReason: '' });
+    this.toast(c.origin.person ? 'Gespeichert. Mail „Geändert“ an ' + c.origin.person + ' geht raus.' : 'Gespeichert, steht im admin_log.');
+  }
+
+  confirmMode(c) {
+    const s = this.state, reason = s.modeReason.trim();
+    if (!reason) return;
+    const over = Object.assign({}, s.over);
+    const mail = c.origin.person && s.mail ? ' Mail an ' + c.origin.person + '.' : '';
+    let text = '', what = '';
+    if (s.mode === 'end') {
+      const notice = s.endNotice.trim();
+      over[c.id] = Object.assign({}, over[c.id] || {}, { status: 'ended', early: true, ende: this.today(), notice: notice, rounds: 0 });
+      what = 'vorzeitig beendet: ' + reason + (notice ? '. Öffentlicher Hinweis gesetzt' : '') + mail;
+      text = 'Beendet. ' + (c.rounds === 1 ? '1 laufende Runde ist' : c.rounds + ' laufende Runden sind') + ' geschlossen, die Wertung bis jetzt bleibt.' + mail;
+    } else if (s.mode === 'start') {
+      over[c.id] = Object.assign({}, over[c.id] || {}, { status: 'running', start: this.today() });
+      what = 'sofort gestartet: ' + reason + mail;
+      text = 'Gestartet. Das feste Ende am ' + this.dateText(c.ende) + ' bleibt.' + mail;
+    } else if (s.mode === 'cancel') {
+      over[c.id] = Object.assign({}, over[c.id] || {}, { status: 'cancelled' });
+      what = 'abgesagt und über delete_challenge gelöscht: ' + reason + (c.origin.kind === 'request' ? '. Anfrage auf „Abgesagt“' : '') + mail;
+      text = 'Abgesagt.' + (c.people ? ' ' + c.people + ' Beigetretene landen beim nächsten Öffnen wieder im Erststart.' : '') + mail;
+    } else if (s.mode === 'delete') {
+      if (s.confirmName.trim() !== c.name) return;
+      over[c.id] = Object.assign({}, over[c.id] || {}, { status: 'deleted' });
+      what = 'gelöscht über delete_challenge: ' + reason + mail;
+      text = 'Gelöscht: Kacheln, Runden, Fotos und Ranglisten. Nur der Eintrag im admin_log bleibt.';
+    }
+    const edits = Object.assign({}, s.edits); delete edits[c.id];
+    this.setState({ over: over, edits: edits, logs: this.addLog(c.id, what), mode: null, modeReason: '', endNotice: '', confirmName: '', mail: true, saveReason: '' });
+    this.toast(text);
+  }
+
+  renderVals() {
+    const s = this.state;
+    const all = this.base.map(x => this.cur(x.id));
+    const c = this.cur(s.sel);
+    const si = this.statusInfo(c);
+    const q = s.query.trim().toLowerCase();
+    const order = { running: 0, planned: 1, ended: 2, cancelled: 3, deleted: 4 };
+    const matches = x => !q || (x.name + ' ' + x.areaLong).toLowerCase().indexOf(q) >= 0;
+    const count = k => all.filter(x => (k === 'alle' || this.group(x) === k) && matches(x)).length;
+    const filters = [['alle', 'Alle'], ['laeuft', 'Läuft'], ['geplant', 'Geplant'], ['beendet', 'Beendet']].map(f => ({
+      label: f[1], count: count(f[0]), active: s.filter === f[0] ? 'true' : 'false',
+      bg: s.filter === f[0] ? '#26215C' : '#FFFFFF', fg: s.filter === f[0] ? '#FFFFFF' : '#1B1A24', border: s.filter === f[0] ? '#26215C' : '#D9D6CC',
+      pick: () => this.setState({ filter: f[0] })
+    }));
+    const shown = all.filter(x => (s.filter === 'alle' || this.group(x) === s.filter) && matches(x))
+      .sort((a, b) => order[a.status] - order[b.status] || (a.status === 'planned' ? (a.start < b.start ? -1 : 1) : 0));
+    const list = shown.map(x => {
+      const i = this.statusInfo(x);
+      let line;
+      if (x.status === 'running') line = this.num(x.people) + ' dabei · ' + Math.round(100 * x.cleaned / x.playable) + ' % gesäubert';
+      else if (x.status === 'planned') line = (x.people ? x.people + ' beigetreten' : 'noch niemand beigetreten') + ' · ab ' + this.dateText(x.start);
+      else if (x.status === 'ended') line = this.num(x.people) + ' waren dabei · ' + Math.round(100 * x.cleaned / x.playable) + ' % gesäubert';
+      else line = 'nur noch im admin_log';
+      const src = x.origin.kind === 'request' ? x.origin.person : x.origin.kind === 'app' ? 'App' : 'Skript';
+      return {
+        name: x.name, areaShort: x.areaShort, visShort: x.sicht === 'public' ? 'öffentlich' : 'privat', line: line + ' · ' + src,
+        hasReports: x.reports > 0 && x.status === 'running', reports: x.reports + (x.reports === 1 ? ' Meldung offen' : ' Meldungen offen'),
+        statusLabel: i[0], chipBg: i[1], chipFg: i[2], border: x.id === s.sel ? '#534AB7' : '#E4E1D8', current: x.id === s.sel ? 'true' : 'false',
+        pick: () => this.pick(x.id)
+      };
+    });
+
+    const running = all.filter(x => x.status === 'running');
+    const planned = all.filter(x => x.status === 'planned').length;
+    const ended = all.filter(x => this.group(x) === 'beendet').length;
+    const dabei = running.reduce((a, x) => a + x.people, 0);
+    const summary = running.length + (running.length === 1 ? ' läuft, ' : ' laufen, ') + planned + ' geplant, ' + ended + ' beendet · ' + this.num(dabei) + ' Menschen gerade dabei';
+
+    const gone = c.status === 'cancelled' || c.status === 'deleted';
+    const pct = c.playable ? Math.round(100 * c.cleaned / c.playable) : 0;
+    let stats;
+    if (c.status === 'planned') stats = [
+      { label: 'Beigetreten', value: this.num(c.people), sub: c.teams ? c.teams + (c.teams === 1 ? ' Team' : ' Teams') : 'noch keine Teams' },
+      { label: 'Spielbare Kacheln', value: this.num(c.playable), sub: 'laut Anlege-Job' },
+      { label: 'Start', value: this.dateText(c.start), sub: 'in ' + this.days(c.start) + ' Tagen' },
+      { label: 'Dauer', value: (this.days(c.ende) - this.days(c.start) + 1) + (this.days(c.ende) === this.days(c.start) ? ' Tag' : ' Tage'), sub: 'bis ' + this.dateText(c.ende) }];
+    else stats = [
+      { label: c.status === 'running' ? 'Teilnehmende' : 'Waren dabei', value: this.num(c.people), sub: this.num(c.teams) + ' Teams' },
+      { label: 'Gesäubert', value: pct + ' %', sub: this.num(c.cleaned) + ' von ' + this.num(c.playable) + ' Kacheln' },
+      { label: 'Säcke', value: this.num(c.bags), sub: 'selbst angegeben' },
+      { label: 'Laufende Runden', value: String(c.rounds), sub: c.status === 'running' ? 'gerade unterwegs' : 'keine mehr' },
+      { label: 'Meldungen', value: String(c.status === 'running' ? c.reports : 0), sub: c.reports && c.status === 'running' ? 'offen, zur Moderation' : 'keine offen' }];
+
+    const extra = (s.logs[c.id] || []);
+    const log = extra.concat(c.log).map((l, i) => ({ when: l[0], who: l[1], what: l[2], dot: i < extra.length ? '#534AB7' : '#C9C6BC' }));
+
+    const v = this.values(c);
+    const set = {};
+    ['name', 'notice', 'start', 'ende', 'sicht', 'vorlage', 'min'].forEach(k => {
+      set[k] = e => this.setState({ edits: Object.assign({}, s.edits, { [c.id]: Object.assign({}, s.edits[c.id] || {}, { [k]: e.target.value }) }) });
+    });
+    const labels = { name: 'Name', notice: 'Hinweis', start: 'Start', ende: 'Ende', sicht: 'Sichtbarkeit', vorlage: 'Vorlage', min: 'Mindestzeit' };
+    const diff = Object.keys(labels).filter(k => (v[k] || '') !== ((k === 'min' ? c.min : c[k]) || '')).map(k => {
+      if (k === 'start' || k === 'ende') return labels[k] + ' ' + this.dateText(c[k]) + ' → ' + this.dateText(v[k]);
+      if (k === 'sicht') return v.sicht === 'public' ? 'jetzt öffentlich' : 'jetzt privat';
+      return labels[k];
+    });
+    const changed = diff.length > 0;
+    const isRunning = c.status === 'running', isPlanned = c.status === 'planned', isEnded = c.status === 'ended';
+    const hints = [];
+    let error = false;
+    if (changed && v.ende < v.start) { hints.push({ bg: '#FCEBEB', fg: '#A32D2D', text: 'Das Ende muss nach dem Start liegen.' }); error = true; }
+    if (isRunning && v.ende < this.today()) { hints.push({ bg: '#FCEBEB', fg: '#A32D2D', text: 'Das Ende darf nicht vor heute liegen. Zum sofortigen Ende „Vorzeitig beenden“ nehmen.' }); error = true; }
+    if (isPlanned && v.start < this.today()) { hints.push({ bg: '#FCEBEB', fg: '#A32D2D', text: 'Der Start darf nicht in der Vergangenheit liegen. Zum Starten „Sofort starten“ nehmen.' }); error = true; }
+    if (!isEnded && !gone) {
+      const ov = this.overlapWith(c, v);
+      if (ov && changed) { hints.push({ bg: '#FCEBEB', fg: '#A32D2D', text: 'Überschneidung: „' + ov.name + '“ ist öffentlich und läuft vom ' + this.dateText(ov.start) + ' bis ' + this.dateText(ov.ende) + ' im selben Gebiet. Je Ort und Zeit gibt es eine öffentliche Challenge.' }); error = true; }
+      if (c.sicht === 'public' && v.sicht === 'invite') hints.push({ bg: '#EEEDFE', fg: '#26215C', text: 'Verschwindet aus Suche und Landingpage. Wer dabei ist, bleibt dabei. Neuer Einladungscode R8TQ2W, den ' + (c.origin.person || 'du') + ' in der Ansicht sieht.' });
+      if (c.sicht === 'invite' && v.sicht === 'public' && !error) hints.push({ bg: '#EEEDFE', fg: '#26215C', text: 'Wird in der App über Standort und Ortssuche zu finden sein und steht auf der Landingpage. Der Code ' + c.code + ' gilt weiter.' });
+    }
+    const saveBlocked = !changed || !s.saveReason.trim() || error;
+    const lockHint = isRunning ? 'Start, Vorlage und Mindestzeit sind ab dem Start fest, damit alle unter denselben Regeln spielen. Andere Regeln heißt: beenden und neu anlegen.'
+      : isEnded ? 'Nach dem Ende lassen sich nur Name und Hinweis ändern.' : '';
+
+    const danger = isRunning ? { title: 'Beenden', text: 'Setzt das Ende auf jetzt und schließt laufende Runden wie zum regulären Ende. Die Wertung bis dahin bleibt stehen.', button: 'Vorzeitig beenden …' }
+      : isPlanned ? { title: 'Starten oder absagen', text: 'Vor dem Start gibt es noch keine Runden. Absagen löscht die Challenge samt Beitritten und Teams. Für ein neues Gebiet absagen und die Anfrage neu freigeben.', button: 'Absagen …' }
+      : { title: 'Löschen', text: 'Entfernt alles, was an der Challenge hängt: Kacheln, Runden, Fotos und Ranglisten. Das lässt sich nicht rückgängig machen.', button: 'Löschen …' };
+    const m = s.mode;
+    const modeInfo = {
+      end: { button: 'Jetzt beenden', bg: '#FFF8F8', btn: '#A32D2D', ph: 'zum Beispiel: Hochwasser, Ordnungsamt hat die Lippeauen gesperrt', effect: (c.rounds ? (c.rounds === 1 ? '1 Runde läuft' : c.rounds + ' Runden laufen') + ' gerade und wird beim Beenden geschlossen. ' : '') + 'Mitspielende sehen den neuen Stand beim nächsten Laden der App.' },
+      start: { button: 'Jetzt starten', bg: '#F5F4FE', btn: '#534AB7', ph: 'zum Beispiel: Auftakt vorgezogen, Wunsch des Vereins', effect: 'Startet jetzt, die Töpfe beginnen bei ihrem Startwert. Das feste Ende am ' + this.dateText(c.ende) + ' bleibt.' },
+      cancel: { button: 'Absagen und löschen', bg: '#FFF8F8', btn: '#A32D2D', ph: 'zum Beispiel: Veranstalter hat abgesagt', effect: (c.people ? c.people + ' Beigetretene landen beim nächsten Öffnen wieder im Erststart. ' : '') + (c.origin.kind === 'request' ? 'Die Anfrage bekommt den Status „Abgesagt“.' : '') },
+      delete: { button: 'Endgültig löschen', bg: '#FFF8F8', btn: '#A32D2D', ph: 'zum Beispiel: Testlauf, Daten werden nicht mehr gebraucht', effect: 'Nur der Eintrag im admin_log bleibt, 12 Monate lang.' }
+    }[m] || { button: '', bg: '#FFFFFF', btn: '#A32D2D', ph: '', effect: '' };
+    const modeBlocked = !s.modeReason.trim() || (m === 'delete' && s.confirmName.trim() !== c.name);
+
+    return {
+      summary: summary, query: s.query, setQuery: e => this.setState({ query: e.target.value }),
+      filters: filters, list: list, listEmpty: list.length === 0,
+      d: { name: c.name, areaLong: c.areaLong, period: this.dateText(c.start) + ' bis ' + this.dateText(c.ende) + (c.early ? ' (vorzeitig beendet)' : ''),
+        visLong: c.sicht === 'public' ? 'öffentlich' : 'privat mit Code', statusLabel: si[0], chipBg: si[1], chipFg: si[2], notice: c.notice,
+        originTitle: c.origin.title, org: c.origin.org || '', email: c.origin.email || '', code: c.code || '' },
+      isGone: gone, gone: c.status === 'cancelled'
+        ? { title: 'Abgesagt und gelöscht', text: 'Über delete_challenge entfernt.' + (c.origin.kind === 'request' ? ' Die Anfrage steht auf „Abgesagt“ mit der Begründung.' : '') + ' Nur der Eintrag im admin_log bleibt.' }
+        : { title: 'Gelöscht', text: 'Kacheln, Runden, Fotos und Ranglisten sind entfernt. Nur der Eintrag im admin_log bleibt.' },
+      hasNotice: !!c.notice && !gone, stats: stats, hexes: this.hexesFor(c), log: log,
+      hasOrganizer: c.origin.kind === 'request', hasCode: !!c.code && c.sicht === 'invite' && !gone,
+      showForm: !gone, v: v, set: set, changed: changed, noticeLeft: 140 - (v.notice || '').length,
+      lockStart: !isPlanned, lockEnd: isEnded, lockRules: !isPlanned, hasLockHint: !!lockHint, lockHint: lockHint, hints: hints,
+      saveReason: s.saveReason, setSaveReason: e => this.setState({ saveReason: e.target.value }),
+      saveBlocked: saveBlocked, saveBg: saveBlocked ? '#9C98C7' : '#534AB7',
+      save: e => { e.preventDefault(); if (!saveBlocked) this.save(c, v, diff); },
+      showDanger: !gone, danger: danger, isPlanned: isPlanned, noMode: !m, hasMode: !!m,
+      openStart: () => this.setState({ mode: 'start', modeReason: '' }),
+      openDanger: () => this.setState({ mode: isRunning ? 'end' : isPlanned ? 'cancel' : 'delete', modeReason: '', endNotice: '', confirmName: '' }),
+      modeEnd: m === 'end', modeDelete: m === 'delete', modeBg: modeInfo.bg, modePlaceholder: modeInfo.ph, modeEffect: modeInfo.effect,
+      modeReason: s.modeReason, setModeReason: e => this.setState({ modeReason: e.target.value }),
+      endNotice: s.endNotice, setEndNotice: e => this.setState({ endNotice: e.target.value }),
+      confirmName: s.confirmName, setConfirmName: e => this.setState({ confirmName: e.target.value }),
+      mail: s.mail, toggleMail: () => this.setState({ mail: !s.mail }), mailText: (c.origin.person || '') + ' per Mail informieren, mit dem Grund',
+      modeButton: modeInfo.button, modeBlocked: modeBlocked, modeBtnBg: modeBlocked ? (modeInfo.btn === '#534AB7' ? '#9C98C7' : '#D9A3A3') : modeInfo.btn,
+      confirmMode: () => this.confirmMode(c), cancelMode: () => this.setState({ mode: null, modeReason: '', endNotice: '', confirmName: '' }),
+      toast: !!s.toastText, toastText: s.toastText
+    };
+  }
+}
+</script>
+</body>
+</html>

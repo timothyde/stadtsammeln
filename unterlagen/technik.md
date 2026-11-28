@@ -1,6 +1,6 @@
 # Mitmach-Challenge: Technisches Konzept
 
-**Stand:** 28.11.2026, Kurztest gebaut (Supabase in der Cloud, Edge Functions, iOS-App; siehe „Gebaut für den Kurztest“), Ring zählt zwischen den Antworten weiter, Kacheln sind regelmäßige Sechsecke statt H3 (siehe „Kachelraster“), Teamminuten zählen nur für die Kachel mit den meisten Sekunden der Minute (siehe „Datenmodell“; beides am 28.11. in die Cloud eingespielt), App sagt „gesäubert“ statt „gepflegt“, Demo-Challenge „Demo Werne“ über ganz Werne mit Vorlage „Demo“ in der Cloud, Challenges für ganze Städte mit `scripts/stadt-challenge.ts`, `max_rows` 10.000 (siehe „Demo-Challenge“), iOS-App wie im Prototyp umgebaut mit Erststart ohne Code (siehe „App wie im Prototyp“, auf eigenem Branch; Migration `20261128130000_erststart.sql` noch nicht in der Cloud)
+**Stand:** 28.11.2026, Kurztest gebaut (Supabase in der Cloud, Edge Functions, iOS-App; siehe „Gebaut für den Kurztest“), Ring zählt zwischen den Antworten weiter, Kacheln sind regelmäßige Sechsecke statt H3 (siehe „Kachelraster“), Teamminuten zählen nur für die Kachel mit den meisten Sekunden der Minute (siehe „Datenmodell“; beides am 28.11. in die Cloud eingespielt), App sagt „gesäubert“ statt „gepflegt“, Demo-Challenge „Demo Werne“ über ganz Werne mit Vorlage „Demo“ in der Cloud, Challenges für ganze Städte mit `scripts/stadt-challenge.ts`, `max_rows` 10.000 (siehe „Demo-Challenge“), Konzept der Web-App für Landingpage, Anfragen, Freigabe und die Verwaltung aller Challenges in [web.md](web.md), iOS-App wie im Prototyp umgebaut mit Erststart ohne Code (siehe „App wie im Prototyp“, auf eigenem Branch; Migration `20261128130000_erststart.sql` noch nicht in der Cloud)
 
 Ergänzt das [Gamification-Konzept](konzept.md). Die Spielregeln stehen dort, hier steht, wie sie gebaut werden. Was sich durch die Technik am Gamification-Konzept ändert, steht unter „Abweichungen“. Alle Zahlen sind wie dort Startwerte.
 
@@ -99,6 +99,7 @@ Im Gamification-Konzept sieht man die eigenen Kacheln und die des eigenen Teams 
 ## Challenge anlegen
 
 - **Admins** sind Profile mit der Rolle Admin, gesetzt per SQL, laut Abschnitt 4 mindestens zwei benannte Personen.
+- **Anfragen über die Web-App** (Konzept in [web.md](web.md), nicht gebaut): Jede Person mit Konto (Magic Link, Name, Anschrift, E-Mail) fragt eine Challenge an, als Kommune, Stadtbezirk oder Stadtteil, Postleitzahlgebiet, Kreis oder gezeichnete Fläche. Der Super-Admin prüft und gibt frei, danach legt ein Job auf dem Hetzner-Server sie mit demselben Code wie `scripts/stadt-challenge.ts` an. Dort sieht er auch alle Challenges der Plattform und kann sie vorzeitig beenden, vor dem Start absagen, das Ende verschieben und Name und Sichtbarkeit ändern, Regelwerte nur bis zum Start.
 - **In der App**, nur für Admins: Name, Gebiet als Kreis um den eigenen Standort oder einen Punkt auf der Karte (300 m bis 5 km), Start und Ende, Vorlage und Sichtbarkeit. Einzelne Werte der Vorlage lassen sich überschreiben. Danach zeigt die App die Kacheln zur Vorschau, mit „Starten“ beginnt die Challenge (oder zur Startzeit).
 - **Edge Function `create_challenge`:** rechnet die Sechsecke des Gebiets (`grid.ts`, Kantenlänge aus `tile_edge_m`), holt über die Overpass-API aus OpenStreetMap Flächennutzung, Orte für den Lagefaktor und Namen, für Kommunen zum Stand eines Datums (`[date:…]`), markiert unbebaute Kacheln als nicht spielbar (Abschnitt 2), benennt die Kacheln nach der Regel aus „Entschieden nach dem Prototyp“, schreibt `tile` mit allen Kacheln und `tile_state` mit dem Starttopf. Die Umrisse der spielbaren Kacheln legt sie einmal als GeoJSON in den Speicher, nur für die Karte.
 - **Für ganze Städte** läuft derselbe Code als Skript am Rechner, weil Overpass und das Raster für eine Stadt länger brauchen, als eine Edge Function laufen darf: `scripts/stadt-challenge.ts` (Deno) holt die Stadtgrenze über den amtlichen Gemeindeschlüssel aus OpenStreetMap, nimmt den Ort mit dem Namen der Kommune als Mittelpunkt, rechnet mit `grid.ts` und `osm.ts` die Kacheln mit Mittelpunkt in der Grenze (dazu ein nicht spielbarer Rand) und legt die Challenge über `admin_create_challenge` mit dem Token eines Admins an, die Grenze als `area`. `radius_m` ist dann nur der Kartenausschnitt der App: größter Abstand vom Mittelpunkt zur Grenze, höchstens 5 km (Prüfung in der Tabelle). Bei Städten, die weiter reichen, schneidet der erste Ausschnitt den Rand ab. Mit `--probe` rechnet es nur. Für Werne (05978040) dauert das gut eine Minute, die meiste Zeit fragt es Overpass.
@@ -192,6 +193,8 @@ Damit ein Umzug klein bleibt, liegt alles von Anfang an als Code in `supabase/`:
 - **Gegenüber der Cloud fehlen** das Zurückspringen auf einen beliebigen Zeitpunkt und das Dashboard für Logs und Nutzung.
 - **Umzug:** Dump der Datenbank einspielen, Fotos kopieren, in den Apps Adresse und Schlüssel tauschen.
 
+Die Web-App läuft schon vor einem Umzug auf so einem Server, mit Caddy, Anlege-Job und eigener Grundkarte als PMTiles, zuerst gegen Supabase Cloud (siehe [web.md](web.md), „Betrieb“).
+
 Coolify lohnt sich erst bei mehreren Diensten oder Projekten. Für einen Server ist es eine weitere Software, die selbst Updates und 1 bis 2 GB Arbeitsspeicher braucht.
 
 ## Gebaut für den Kurztest
@@ -259,7 +262,7 @@ Stand 28.11.2026, auf dem Branch `claude/app-wie-prototyp-cf5b9e`, nicht in `mai
 
 **Vor der ersten öffentlichen Challenge:** die Muss-Liste und Abbruchregel aus Abschnitt 8 (Datenschutzerklärung mit Verantwortlichem, Verträge, Verzeichnis, Risikoabwägung, Löschjobs, Kontolöschung, Melden an Namen), Gegencheck, Topf teilen um Mitternacht, verzögerte fremde Wertungen, eigene Grundkarte, Entscheidung übers Hosting und die Prüfung im App Store.
 
-**Danach:** Android, eine Web-Oberfläche für Kommunen ab der zweiten Kommune (Challenge anlegen, Stadtteilbericht für den Abfallwirtschaftsbetrieb), Bildabgleich der Fotos, Live Activity. App Attest erst, wenn Betrug wirklich zum Problem wird.
+**Danach:** Android, die Web-App für Landingpage, Challenge-Anfragen und Freigabe ([web.md](web.md)), später mit Stadtteilbericht für den Abfallwirtschaftsbetrieb, Bildabgleich der Fotos, Live Activity. App Attest erst, wenn Betrug wirklich zum Problem wird.
 
 ## Offen
 

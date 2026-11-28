@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Stadtsammeln: Anfragen prüfen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F7F6F2}
+a{color:#534AB7}a:hover{color:#3C3489}
+a:focus-visible,button:focus-visible{outline:2px solid #2F6FE4;outline-offset:2px}
+input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #2F6FE4;outline-offset:1px}
+.hex,.hx{clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.hx{position:absolute;width:11.4px;height:13.2px}
+.scr{animation:fade .25s ease-out}
+.toast{animation:toast 3s ease-out forwards}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes toast{0%{opacity:0;transform:translateY(16px)}10%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
+.pulse{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F7F6F2; font-family: Inter, system-ui, sans-serif; color: #1B1A24; font-size: 15px; line-height: 1.5">
+
+<header style="background: #26215C; color: #FFFFFF">
+<div style="max-width: 1360px; margin: 0 auto; padding: 14px max(20px, env(safe-area-inset-right, 0px)) 14px max(20px, env(safe-area-inset-left, 0px)); display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; color: #FFFFFF; text-decoration: none; font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 20px"><span class="hex" style="width: 24px; height: 28px; background: #7F77DD; display: block"></span>Stadtsammeln</a>
+<nav aria-label="Bereiche" style="display: flex; flex-wrap: wrap; gap: 4px 22px; flex: 1 1 auto; font-size: 15px; align-items: center">
+<span aria-current="page" style="color: #FFFFFF; font-weight: 600; padding: 10px 0; border-bottom: 2px solid #7F77DD">Anfragen prüfen</span>
+<a href="Challenges.dc.html" style="color: #CECBF6; text-decoration: none; padding: 10px 0">Alle Challenges</a>
+<a href="Meine.dc.html" style="color: #CECBF6; text-decoration: none; padding: 10px 0">Meine Challenges</a>
+</nav>
+<span style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #CECBF6"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg>Super-Admin · zweiter Faktor aktiv</span>
+<span aria-label="Angemeldet als Timothy" style="width: 36px; height: 36px; border-radius: 50%; background: #534AB7; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600">T</span>
+</div>
+</header>
+
+<main style="max-width: 1360px; margin: 0 auto; padding: 28px max(20px, env(safe-area-inset-right, 0px)) 64px max(20px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 32px; line-height: 1.1; font-weight: 600">Anfragen</h1>
+<span style="color: #5F5E5A">{{openText}}</span>
+</div>
+<div role="tablist" aria-label="Nach Status filtern" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="5">
+<button type="button" role="tab" aria-selected="{{f.active}}" onClick="{{f.pick}}" style="font: inherit; font-size: 14px; font-weight: 600; padding: 8px 14px; border-radius: 999px; border: 1.5px solid {{f.border}}; background: {{f.bg}}; color: {{f.fg}}; cursor: pointer">{{f.label}} <span style="font-variant-numeric: tabular-nums; opacity: .75">{{f.count}}</span></button>
+</sc-for>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{list}}" as="r" hint-placeholder-count="5">
+<button type="button" onClick="{{r.pick}}" aria-current="{{r.current}}" style="font: inherit; text-align: left; width: 100%; background: #FFFFFF; border: 2px solid {{r.border}}; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; color: #1B1A24">
+<span style="display: flex; justify-content: space-between; gap: 8px; align-items: center"><span style="font-weight: 600; font-size: 16px">{{r.name}}</span><span style="font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: {{r.chipBg}}; color: {{r.chipFg}}; white-space: nowrap">{{r.statusLabel}}</span></span>
+<span style="font-size: 14px; color: #45443F">{{r.areaShort}} · {{r.visShort}}</span>
+<span style="font-size: 13px; color: #5F5E5A; font-variant-numeric: tabular-nums">{{r.who}} · eingegangen {{r.received}}</span>
+</button>
+</sc-for>
+<sc-if value="{{listEmpty}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 20px; color: #5F5E5A; background: #FFFFFF; border-radius: 18px; border: 1px dashed #D9D6CC">Keine Anfragen mit diesem Status.</p></sc-if>
+</div>
+
+<div class="scr" style="flex: 999 1 760px; min-width: 0; background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-start">
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 26px; font-weight: 600">{{d.name}}</h2>
+<span style="color: #45443F">{{d.areaLong}}</span>
+</div>
+<span style="font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 999px; background: {{d.chipBg}}; color: {{d.chipFg}}">{{d.statusLabel}}</span>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px">
+<div style="flex: 1 1 400px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<div style="position: relative; width: 100%; max-width: 560px; height: 360px; overflow: hidden; border-radius: 18px; background: #ECEAE3; border: 1px solid #E4E1D8">
+<div style="position: absolute; left: 50%; top: 0; width: 560px; height: 360px; transform: translateX(-50%)">
+<sc-for list="{{hexes}}" as="h" hint-placeholder-count="300">
+<span class="hx" style="left: {{h.left}}px; top: {{h.top}}px; background: {{h.fill}}"></span>
+</sc-for>
+</div>
+<span style="position: absolute; left: 10px; top: 10px; background: rgba(255,255,255,.92); border-radius: 10px; padding: 6px 10px; font-size: 12px; display: flex; gap: 12px; align-items: center"><span style="display: flex; gap: 5px; align-items: center"><span class="hex" style="width: 10px; height: 11.5px; background: #7F77DD; display: block"></span>spielbar</span><span style="display: flex; gap: 5px; align-items: center"><span class="hex" style="width: 10px; height: 11.5px; background: #C9C6BC; display: block"></span>unbebaut oder gesperrt</span></span>
+<span style="position: absolute; right: 10px; bottom: 8px; font-size: 11px; color: #45443F; background: rgba(255,255,255,.8); padding: 2px 6px; border-radius: 6px">© OpenStreetMap-Mitwirkende</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px">
+<div style="background: #F7F6F2; border-radius: 14px; padding: 12px"><span style="display: block; font-size: 12px; color: #5F5E5A">Kacheln mit Ring</span><span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums">{{d.tiles}}</span></div>
+<div style="background: #F7F6F2; border-radius: 14px; padding: 12px"><span style="display: block; font-size: 12px; color: #5F5E5A">davon spielbar</span><span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums">{{d.playable}}</span></div>
+<div style="background: #F7F6F2; border-radius: 14px; padding: 12px"><span style="display: block; font-size: 12px; color: #5F5E5A">Reichweite</span><span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums">{{d.reach}}</span></div>
+<div style="background: #F7F6F2; border-radius: 14px; padding: 12px"><span style="display: block; font-size: 12px; color: #5F5E5A">Mittelpunkt</span><span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">{{d.center}}</span></div>
+</div>
+<span style="font-size: 13px; color: #5F5E5A">Vorschau des Anlege-Jobs vom {{d.previewAt}}, OSM-Stand {{d.osm}}. Noch nichts angelegt.</span>
+
+<sc-for list="{{warnings}}" as="w" hint-placeholder-count="1">
+<div style="display: flex; gap: 10px; padding: 12px 14px; border-radius: 14px; background: {{w.bg}}; color: {{w.fg}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 1px"><path d="M12 9v4M12 17h.01"></path><path d="M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"></path></svg><span style="font-size: 14px">{{w.text}}</span></div>
+</sc-for>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5F5E5A">Anlass</span>
+<p style="margin: 0; color: #45443F">{{d.anlass}}</p>
+<span style="font-size: 13px; color: #5F5E5A">{{d.nennen}}</span>
+</div>
+</div>
+
+<div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<div style="border: 1px solid #E4E1D8; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5F5E5A">Kontakt · nur für dich</span>
+<span style="font-weight: 600; font-size: 16px">{{d.contact.name}}</span>
+<span style="color: #45443F">{{d.contact.org}}</span>
+<span style="color: #45443F; white-space: pre-line">{{d.contact.address}}</span>
+<span style="color: #45443F; user-select: all">{{d.contact.email}}</span>
+<span style="font-size: 13px; color: #5F5E5A">{{d.contact.since}}</span>
+<span style="font-size: 13px; color: #5F5E5A">Rückfragen per Mail an diese Adresse.</span>
+</div>
+
+<form onSubmit="{{noop}}" style="border: 1px solid #E4E1D8; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<span style="display: flex; justify-content: space-between; gap: 8px; align-items: center"><span style="font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5F5E5A">Werte</span><sc-if value="{{changed}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; color: #854F0B; background: #FAEEDA; padding: 3px 9px; border-radius: 999px">geändert, sieht die anfragende Person</span></sc-if></span>
+<div style="display: flex; flex-direction: column; gap: 5px"><label for="f-name" style="font-size: 13px; font-weight: 600">Name</label><input id="f-name" value="{{v.name}}" onChange="{{set.name}}" disabled="{{locked}}" style="font: inherit; padding: 9px 12px; border: 1.5px solid #D9D6CC; border-radius: 10px; min-width: 0"></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 5px"><label for="f-start" style="font-size: 13px; font-weight: 600">Start</label><input id="f-start" type="date" value="{{v.start}}" onChange="{{set.start}}" disabled="{{locked}}" style="font: inherit; padding: 9px 10px; border: 1.5px solid #D9D6CC; border-radius: 10px; min-width: 0"></div>
+<div style="display: flex; flex-direction: column; gap: 5px"><label for="f-ende" style="font-size: 13px; font-weight: 600">Ende</label><input id="f-ende" type="date" value="{{v.ende}}" onChange="{{set.ende}}" disabled="{{locked}}" style="font: inherit; padding: 9px 10px; border: 1.5px solid #D9D6CC; border-radius: 10px; min-width: 0"></div>
+<div style="display: flex; flex-direction: column; gap: 5px"><label for="f-vorlage" style="font-size: 13px; font-weight: 600">Vorlage</label><select id="f-vorlage" value="{{v.vorlage}}" onChange="{{set.vorlage}}" disabled="{{locked}}" style="font: inherit; padding: 9px 10px; border: 1.5px solid #D9D6CC; border-radius: 10px; background: #FFFFFF; min-width: 0"><option value="kommune_21">Kommune, 21 Tage</option><option value="kurztest">Kurztest vor Ort</option></select></div>
+<div style="display: flex; flex-direction: column; gap: 5px"><label for="f-sicht" style="font-size: 13px; font-weight: 600">Sichtbarkeit</label><select id="f-sicht" value="{{v.sicht}}" onChange="{{set.sicht}}" disabled="{{locked}}" style="font: inherit; padding: 9px 10px; border: 1.5px solid #D9D6CC; border-radius: 10px; background: #FFFFFF; min-width: 0"><option value="public">Öffentlich</option><option value="invite">Privat mit Code</option></select></div>
+<div style="display: flex; flex-direction: column; gap: 5px"><label for="f-min" style="font-size: 13px; font-weight: 600">Mindestzeit je Kachel</label><select id="f-min" value="{{v.min}}" onChange="{{set.min}}" disabled="{{locked}}" style="font: inherit; padding: 9px 10px; border: 1.5px solid #D9D6CC; border-radius: 10px; background: #FFFFFF; min-width: 0"><option value="">wie Vorlage</option><option value="300">5 Minuten</option><option value="600">10 Minuten</option><option value="900">15 Minuten</option></select></div>
+<div style="display: flex; flex-direction: column; gap: 5px"><label for="f-team" style="font-size: 13px; font-weight: 600">Teamname öffentlich ab</label><select id="f-team" value="{{v.team}}" onChange="{{set.team}}" disabled="{{locked}}" style="font: inherit; padding: 9px 10px; border: 1.5px solid #D9D6CC; border-radius: 10px; background: #FFFFFF; min-width: 0"><option value="">wie Vorlage</option><option value="3">3 Mitgliedern</option><option value="5">5 Mitgliedern</option></select></div>
+</div>
+<span style="font-size: 12px; color: #5F5E5A">Überschriebene Werte gehen als overrides an den Server, die Vorlage bleibt.</span>
+</form>
+
+<sc-if value="{{canDecide}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<sc-if value="{{notRejecting}}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{approve}}" disabled="{{approveBlocked}}" style="font: inherit; font-weight: 600; background: {{approveBg}}; color: #FFFFFF; border: 0; border-radius: 14px; padding: 14px 20px; cursor: pointer">Freigeben</button>
+<sc-if value="{{approveBlocked}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #A32D2D">Freigabe gesperrt, solange sich Gebiet und Zeitraum mit einer öffentlichen Challenge überschneiden. Ändere den Zeitraum oder mach sie privat.</span></sc-if>
+<button type="button" onClick="{{startReject}}" style="font: inherit; font-weight: 600; background: #FFFFFF; color: #A32D2D; border: 1.5px solid #E7B9B9; border-radius: 14px; padding: 13px 20px; cursor: pointer">Ablehnen</button>
+</sc-if>
+<sc-if value="{{rejecting}}" hint-placeholder-val="{{ false }}">
+<div style="border: 1.5px solid #E7B9B9; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: #FFF8F8">
+<label for="reason" style="font-weight: 600">Begründung für {{d.contact.name}}</label>
+<textarea id="reason" rows="4" value="{{reason}}" onChange="{{setReason}}" placeholder="Geht per Mail an die anfragende Person und steht im admin_log." style="font: inherit; padding: 10px 12px; border: 1.5px solid #D9D6CC; border-radius: 10px; resize: vertical; min-width: 0"></textarea>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<button type="button" onClick="{{reject}}" disabled="{{noReason}}" style="font: inherit; font-weight: 600; background: {{rejectBg}}; color: #FFFFFF; border: 0; border-radius: 12px; padding: 12px 18px; cursor: pointer">Ablehnung senden</button>
+<button type="button" onClick="{{cancelReject}}" style="font: inherit; font-weight: 600; background: #FFFFFF; color: #1B1A24; border: 1.5px solid #D9D6CC; border-radius: 12px; padding: 11px 18px; cursor: pointer">Abbrechen</button>
+</div>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isCreating}}" hint-placeholder-val="{{ false }}">
+<div style="border-radius: 16px; padding: 14px 16px; background: #EEEDFE; color: #26215C; display: flex; gap: 12px; align-items: center"><span class="hex pulse" style="width: 22px; height: 25px; background: #7F77DD; display: block; flex: none"></span><span>Freigegeben. Der Anlege-Job holt Grenze und OpenStreetMap und legt die Kacheln an …</span></div>
+</sc-if>
+
+<sc-if value="{{isDecided}}" hint-placeholder-val="{{ false }}">
+<div style="border-radius: 16px; padding: 14px 16px; background: {{decision.bg}}; color: {{decision.fg}}; display: flex; flex-direction: column; gap: 6px">
+<span style="font-weight: 600">{{decision.title}}</span>
+<span style="font-size: 14px; white-space: pre-line">{{decision.text}}</span>
+<span style="font-size: 12px; opacity: .85">{{decision.log}}</span>
+</div>
+</sc-if>
+</div>
+</div>
+</div>
+</div>
+</main>
+
+<sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+<div class="toast" role="status" style="position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: #1B1A24; color: #FFFFFF; padding: 12px 18px; border-radius: 14px; font-weight: 500; box-shadow: 0 10px 30px rgba(14,13,24,.3)">{{toastText}}</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1600}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.req = this.requests();
+    const status = {};
+    this.req.forEach(r => { status[r.id] = r.status; });
+    this.state = { sel: 'werne', filter: 'alle', status: status, edits: {}, rejecting: false, reason: '', reasons: {}, toastText: '', toastKey: 0 };
+    this.hexCache = {};
+  }
+
+  componentWillUnmount() { clearTimeout(this.t1); clearTimeout(this.t2); }
+
+  requests() {
+    const werne = [[157, 104], [193, 76], [244, 68], [287, 55], [330, 68], [380, 64], [416, 90], [438, 126], [427, 166], [445, 198], [431, 234], [395, 263], [344, 277], [294, 297], [244, 284], [200, 270], [164, 241], [136, 205], [143, 155]];
+    return [
+      { id: 'werne', name: 'Mitmach-Challenge Werne', status: 'neu', received: '28.11., 09:14', kind: 'Kommune', areaShort: 'Kommune Werne', areaLong: 'Kommune Werne · Gemeindeschlüssel 05978040 · Grenze aus OpenStreetMap',
+        start: '2027-05-03', ende: '2027-05-23', vorlage: 'kommune_21', sicht: 'public',
+        contact: { name: 'Jana Brockmann', org: 'Lippe-Sammler e. V.', address: 'Am Beispielweg 4\n59368 Werne', email: 'jana.brockmann@example.org', since: 'Konto seit 2.10.2026 · 2 frühere Anfragen, beide freigegeben (Werne im November, Sammeltag Lippeauen)' },
+        tiles: '5.637', playable: '1.566', reach: '8,2 km', center: 'Ort Werne', previewAt: '28.11., 09:16', osm: '1.11.2026',
+        anlass: 'Wir sind ein Verein aus Werne und sammeln seit zwei Jahren einmal im Monat. Mit der Challenge wollen wir im Mai die ganze Stadt mitnehmen, Schulen und Sportvereine sind angefragt.',
+        nennen: 'Möchte öffentlich als Veranstalter genannt werden: Lippe-Sammler e. V.',
+        shape: { poly: werne }, towns: [[290, 165, 70], [180, 150, 34], [380, 120, 30], [350, 245, 32], [215, 250, 26]], overlapUntil: null,
+        warnings: [{ tone: 'info', text: 'Name einer Stadt: Die Anfrage kommt von einem Verein, nicht von der Verwaltung. Öffentlicher Name wie üblich „Mitmach-Challenge Werne“, Verein als Veranstalter.' }] },
+      { id: 'ehrenfeld', name: 'Sauber durch Ehrenfeld', status: 'pruefung', received: '27.11., 18:40', kind: 'Stadtbezirk', areaShort: 'Stadtbezirk Köln-Ehrenfeld', areaLong: 'Stadtbezirk Köln-Ehrenfeld · OSM-Relation, admin_level 9',
+        start: '2027-06-05', ende: '2027-06-25', vorlage: 'kommune_21', sicht: 'public',
+        contact: { name: 'Deniz Aksoy', org: 'Initiative Veedel sammelt', address: 'Beispielstraße 12\n50823 Köln', email: 'deniz.aksoy@example.net', since: 'Konto seit 27.11.2026 · keine früheren Anfragen' },
+        tiles: '1.612', playable: '1.344', reach: '3,1 km', center: 'Ehrenfeld', previewAt: '27.11., 18:41', osm: '1.11.2026',
+        anlass: 'Nachbarschaftsinitiative mit rund 40 Leuten. Wir wollen im Juni drei Wochen lang Ehrenfeld sammeln, mit zwei angemeldeten Aktionen bei der AWB zum Auftakt und zum Schluss.',
+        nennen: 'Möchte öffentlich als Veranstalter genannt werden: Initiative Veedel sammelt',
+        shape: { poly: [[150, 92], [262, 46], [376, 74], [430, 146], [404, 252], [306, 318], [186, 300], [124, 206]] }, towns: [[280, 180, 150]], overlapUntil: '2027-06-21',
+        warnings: [] },
+      { id: 'schule', name: 'Projektwoche Q1', status: 'neu', received: '27.11., 11:02', kind: 'Kreis', areaShort: 'Kreis 600 m in Kamen', areaLong: 'Kreis mit 600 m um einen Punkt in Kamen',
+        start: '2027-03-15', ende: '2027-03-15', vorlage: 'kurztest', sicht: 'invite',
+        contact: { name: 'Paul Neumann', org: 'Gesamtschule am Beispielpark', address: 'Schulweg 1\n59174 Kamen', email: 'p.neumann@example.com', since: 'Konto seit 26.11.2026 · keine früheren Anfragen' },
+        tiles: '93', playable: '93', reach: '0,6 km', center: 'Schulhof', previewAt: '27.11., 11:02', osm: 'aktuell',
+        anlass: 'Projektwoche Umwelt mit zwei Kursen der Q1, alle mindestens 16. Ein Vormittag Sammeln rund um die Schule, danach werten wir die Karte im Unterricht aus.',
+        nennen: 'Organisation nicht öffentlich nennen.',
+        shape: { circle: [280, 180, 100] }, towns: [[280, 180, 200]], overlapUntil: null,
+        warnings: [{ tone: 'info', text: 'Schulklasse: Mitmachen geht erst ab 16, die App fragt das beim Beitritt ab. Kinder sammeln nur in der Runde einer erwachsenen Person.' }] },
+      { id: 'gewerbe', name: 'Frühjahrsputz Gewerbegebiet Nord', status: 'freigegeben', received: '24.11., 15:20', kind: 'gezeichnet', areaShort: 'Gezeichnete Fläche in Bergkamen', areaLong: 'Selbst gezeichnete Fläche, 7 Ecken, in Bergkamen',
+        start: '2027-04-12', ende: '2027-05-02', vorlage: 'kommune_21', sicht: 'invite',
+        contact: { name: 'Lena Hoffmann', org: 'Beispiel Logistik GmbH', address: 'Industriering 8\n59192 Bergkamen', email: 'l.hoffmann@example.com', since: 'Konto seit 24.11.2026 · keine früheren Anfragen' },
+        tiles: '214', playable: '171', reach: '1,2 km', center: 'Mitte der Fläche', previewAt: '24.11., 15:21', osm: '1.11.2026',
+        anlass: 'Fünf Firmen im Gewerbegebiet wollen mit ihren Belegschaften drei Wochen lang sammeln, als private Runde.',
+        nennen: 'Organisation nicht öffentlich nennen.',
+        shape: { poly: [[178, 92], [302, 66], [404, 74], [432, 200], [380, 262], [300, 292], [168, 252]] }, towns: [[300, 170, 120]], overlapUntil: null,
+        decided: { by: 'Timothy', at: '25.11.2026, 10:05', code: 'Q7RM2X' }, warnings: [] },
+      { id: 'dortmund', name: 'Sammeln in 44135', status: 'abgelehnt', received: '23.11., 20:51', kind: 'Postleitzahl', areaShort: 'Postleitzahl 44135 Dortmund', areaLong: 'Postleitzahlgebiet 44135 Dortmund · boundary=postal_code',
+        start: '2027-05-01', ende: '2027-05-21', vorlage: 'kommune_21', sicht: 'public',
+        contact: { name: 'Ole Brandt', org: 'ohne Organisation', address: 'Musterweg 3\n44135 Dortmund', email: 'ole.brandt@example.org', since: 'Konto seit 23.11.2026 · keine früheren Anfragen' },
+        tiles: '688', playable: '642', reach: '1,9 km', center: 'Mitte des Gebiets', previewAt: '23.11., 20:52', osm: '1.11.2026',
+        anlass: 'Ich möchte mit Nachbarn in der Innenstadt sammeln.',
+        nennen: 'Keine Organisation, erscheint nicht öffentlich.',
+        shape: { poly: [[160, 72], [330, 52], [420, 122], [402, 250], [282, 310], [150, 262], [120, 162]] }, towns: [[280, 180, 160]], overlapUntil: null,
+        decided: { by: 'Timothy', at: '24.11.2026, 08:30', reason: 'Für die Dortmunder Innenstadt ist im Mai schon eine öffentliche Challenge geplant, 44135 liegt darin. Gerne dort als Team mitmachen, der Start ist am 1. Mai.' }, warnings: [] }
+    ];
+  }
+
+  inPoly(x, y, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const a = poly[i], b = poly[j];
+      if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+    }
+    return inside;
+  }
+
+  hexesFor(r) {
+    if (this.hexCache[r.id]) return this.hexCache[r.id];
+    let seed = 7 + r.id.length * 13;
+    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const dx = 12.4, dy = 10.6, out = [];
+    for (let row = 0; row < 36; row++) {
+      for (let col = 0; col < 46; col++) {
+        const cx = col * dx + (row % 2 ? dx / 2 : 0) + 2;
+        const cy = row * dy + 4;
+        let inside;
+        if (r.shape.circle) { const c = r.shape.circle; inside = Math.hypot(cx - c[0], cy - c[1]) <= c[2]; }
+        else inside = this.inPoly(cx, cy, r.shape.poly);
+        const u = rnd();
+        if (!inside) continue;
+        const nearTown = r.towns.some(t => Math.hypot(cx - t[0], cy - t[1]) < t[2] * (0.75 + u * 0.5));
+        const play = nearTown ? u > 0.06 : u < 0.08;
+        out.push({ left: (cx - 5.7).toFixed(1), top: (cy - 6.6).toFixed(1), fill: play ? '#7F77DD' : '#C9C6BC' });
+      }
+    }
+    this.hexCache[r.id] = out;
+    return out;
+  }
+
+  statusInfo(st) {
+    return {
+      neu: ['Neu', '#EEEDFE', '#3C3489'],
+      pruefung: ['In Prüfung', '#FAEEDA', '#854F0B'],
+      anlegen: ['wird angelegt', '#EEEDFE', '#3C3489'],
+      freigegeben: ['Freigegeben', '#E1F5EE', '#0F6E50'],
+      abgelehnt: ['Abgelehnt', '#FCEBEB', '#A32D2D']
+    }[st];
+  }
+
+  values(r) {
+    const e = this.state.edits[r.id] || {};
+    const pick = k => (e[k] !== undefined ? e[k] : (k === 'min' || k === 'team' ? '' : r[k]));
+    return { name: pick('name'), start: pick('start'), ende: pick('ende'), vorlage: pick('vorlage'), sicht: pick('sicht'), min: pick('min'), team: pick('team') };
+  }
+
+  dateText(iso) {
+    const p = (iso || '').split('-');
+    return p.length === 3 ? Number(p[2]) + '.' + Number(p[1]) + '.' + p[0] : '';
+  }
+
+  toast(text) { this.setState({ toastText: text, toastKey: this.state.toastKey + 1 }); clearTimeout(this.t2); this.t2 = setTimeout(() => this.setState({ toastText: '' }), 3000); }
+
+  approve(r) {
+    const status = Object.assign({}, this.state.status, { [r.id]: 'anlegen' });
+    this.setState({ status: status, rejecting: false });
+    clearTimeout(this.t1);
+    this.t1 = setTimeout(() => {
+      this.setState({ status: Object.assign({}, this.state.status, { [r.id]: 'freigegeben' }) });
+      this.toast('Angelegt. Mail „Freigegeben“ an ' + r.contact.name + ' geht raus.');
+    }, 2600);
+  }
+
+  reject(r) {
+    const reason = this.state.reason.trim();
+    if (!reason) return;
+    this.setState({ status: Object.assign({}, this.state.status, { [r.id]: 'abgelehnt' }), reasons: Object.assign({}, this.state.reasons, { [r.id]: reason }), rejecting: false, reason: '' });
+    this.toast('Abgelehnt. Die Begründung geht per Mail an ' + r.contact.name + '.');
+  }
+
+  renderVals() {
+    const s = this.state;
+    const r = this.req.find(x => x.id === s.sel);
+    const st = s.status[r.id];
+    const si = this.statusInfo(st);
+    const count = k => this.req.filter(x => k === 'alle' || s.status[x.id] === k || (k === 'freigegeben' && s.status[x.id] === 'anlegen')).length;
+    const filters = [['alle', 'Alle'], ['neu', 'Neu'], ['pruefung', 'In Prüfung'], ['freigegeben', 'Freigegeben'], ['abgelehnt', 'Abgelehnt']].map(f => ({
+      label: f[1], count: count(f[0]), active: s.filter === f[0] ? 'true' : 'false',
+      bg: s.filter === f[0] ? '#26215C' : '#FFFFFF', fg: s.filter === f[0] ? '#FFFFFF' : '#1B1A24', border: s.filter === f[0] ? '#26215C' : '#D9D6CC',
+      pick: () => this.setState({ filter: f[0] })
+    }));
+    const shown = this.req.filter(x => s.filter === 'alle' || s.status[x.id] === s.filter || (s.filter === 'freigegeben' && s.status[x.id] === 'anlegen'));
+    const list = shown.map(x => {
+      const i = this.statusInfo(s.status[x.id]);
+      return {
+        name: x.name, areaShort: x.areaShort, visShort: x.sicht === 'public' ? 'öffentlich' : 'privat', who: x.contact.name, received: x.received,
+        statusLabel: i[0], chipBg: i[1], chipFg: i[2], border: x.id === s.sel ? '#534AB7' : '#E4E1D8', current: x.id === s.sel ? 'true' : 'false',
+        pick: () => this.setState({ sel: x.id, rejecting: false, reason: '' })
+      };
+    });
+    const v = this.values(r);
+    const set = {};
+    ['name', 'start', 'ende', 'vorlage', 'sicht', 'min', 'team'].forEach(k => {
+      set[k] = e => {
+        const cur = Object.assign({}, s.edits[r.id] || {}, { [k]: e.target.value });
+        const status = Object.assign({}, s.status);
+        if (status[r.id] === 'neu') status[r.id] = 'pruefung';
+        this.setState({ edits: Object.assign({}, s.edits, { [r.id]: cur }), status: status });
+      };
+    });
+    const changed = ['name', 'start', 'ende', 'vorlage', 'sicht'].some(k => v[k] !== r[k]) || v.min !== '' || v.team !== '';
+    const overlap = r.overlapUntil && v.sicht === 'public' && v.start <= r.overlapUntil;
+    const warnings = [];
+    if (overlap) warnings.push({ bg: '#FCEBEB', fg: '#A32D2D', text: 'Überschneidung: „Mitmach-Challenge Köln-West“ ist öffentlich und läuft vom 1.6. bis 21.6.2027 über Ehrenfeld, Lindenthal und Nippes.' });
+    r.warnings.forEach(w => warnings.push({ bg: '#FAEEDA', fg: '#633806', text: w.text }));
+    const decidable = st === 'neu' || st === 'pruefung';
+    let decision = { bg: '#E1F5EE', fg: '#0F6E50', title: '', text: '', log: '' };
+    if (st === 'freigegeben') {
+      const code = v.sicht === 'invite' ? (r.decided && r.decided.code ? r.decided.code : 'K4WN8T') : null;
+      decision = { bg: '#E1F5EE', fg: '#0F4F3A', title: 'Freigegeben und angelegt',
+        text: 'Startet am ' + this.dateText(v.start) + ', endet am ' + this.dateText(v.ende) + '.\n' + (code ? 'Private Runde, Einladungscode ' + code + ', sieht die Veranstalterin in ihrer Ansicht.' : 'Öffentlich: ab jetzt in der App über Standort und Ortssuche zu finden, Hinweis „startet am …“.'),
+        log: 'admin_log: ' + (r.decided ? r.decided.by + ', ' + r.decided.at : 'Timothy, gerade eben') + ', freigegeben' };
+    }
+    if (st === 'abgelehnt') {
+      const reason = s.reasons[r.id] || (r.decided && r.decided.reason) || '';
+      decision = { bg: '#FCEBEB', fg: '#7A1F1F', title: 'Abgelehnt', text: 'Begründung: ' + reason, log: 'admin_log: ' + (r.decided && !s.reasons[r.id] ? r.decided.by + ', ' + r.decided.at : 'Timothy, gerade eben') + ', abgelehnt, Mail an ' + r.contact.name };
+    }
+    const open = this.req.filter(x => s.status[x.id] === 'neu' || s.status[x.id] === 'pruefung').length;
+    return {
+      openText: open === 1 ? '1 Anfrage wartet auf dich' : open + ' Anfragen warten auf dich',
+      filters: filters, list: list, listEmpty: list.length === 0,
+      d: { name: v.name, areaLong: r.areaLong, statusLabel: si[0], chipBg: si[1], chipFg: si[2], contact: r.contact, tiles: r.tiles, playable: r.playable, reach: r.reach, center: r.center, previewAt: r.previewAt, osm: r.osm, anlass: r.anlass, nennen: r.nennen },
+      hexes: this.hexesFor(r), warnings: warnings,
+      v: v, set: set, changed: changed, locked: !decidable,
+      canDecide: decidable, notRejecting: !s.rejecting, rejecting: s.rejecting,
+      approveBlocked: !!overlap, approveBg: overlap ? '#9C98C7' : '#534AB7',
+      approve: () => { if (!overlap) this.approve(r); },
+      startReject: () => this.setState({ rejecting: true }), cancelReject: () => this.setState({ rejecting: false, reason: '' }),
+      reason: s.reason, setReason: e => this.setState({ reason: e.target.value }),
+      noReason: !s.reason.trim(), rejectBg: s.reason.trim() ? '#A32D2D' : '#D9A3A3',
+      reject: () => this.reject(r),
+      isCreating: st === 'anlegen', isDecided: st === 'freigegeben' || st === 'abgelehnt', decision: decision,
+      toast: !!s.toastText, toastText: s.toastText,
+      noop: e => e.preventDefault()
+    };
+  }
+}
+</script>
+</body>
+</html>

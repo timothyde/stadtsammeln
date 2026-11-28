@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Stadtsammeln: Landingpage</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F7F6F2}
+a{color:#534AB7}a:hover{color:#3C3489}
+a:focus-visible,button:focus-visible{outline:2px solid #2F6FE4;outline-offset:2px}
+.hex,.hd{clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.hd{position:absolute;width:35.5px;height:41px}
+.popin{animation:pop .5s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F7F6F2; font-family: Inter, system-ui, sans-serif; color: #1B1A24; font-size: 16px; line-height: 1.5">
+
+<header style="background: #26215C; color: #FFFFFF">
+<div style="max-width: 1200px; margin: 0 auto; padding: 16px max(20px, env(safe-area-inset-right, 0px)) 16px max(20px, env(safe-area-inset-left, 0px)); display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; color: #FFFFFF; text-decoration: none; font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 20px"><span class="hex" style="width: 24px; height: 28px; background: #7F77DD; display: block"></span>Stadtsammeln</a>
+<nav aria-label="Hauptmenü" style="display: flex; flex-wrap: wrap; gap: 4px 22px; flex: 1 1 auto; font-size: 15px">
+<a href="#so" style="color: #CECBF6; text-decoration: none; padding: 10px 0">So geht's</a>
+<a href="#challenges" style="color: #CECBF6; text-decoration: none; padding: 10px 0">Challenges</a>
+<a href="#kommunen" style="color: #CECBF6; text-decoration: none; padding: 10px 0">Für Kommunen</a>
+<a href="#datenschutz" style="color: #CECBF6; text-decoration: none; padding: 10px 0">Datenschutz</a>
+</nav>
+<div style="display: flex; gap: 10px; align-items: center">
+<a href="Meine.dc.html" style="color: #FFFFFF; text-decoration: none; font-size: 15px; font-weight: 500; padding: 10px 12px">Anmelden</a>
+<a href="Anfragen.dc.html" style="background: #FFFFFF; color: #26215C; text-decoration: none; font-weight: 600; font-size: 15px; padding: 11px 18px; border-radius: 12px">Challenge anfragen</a>
+</div>
+</div>
+</header>
+
+<section style="background: #26215C; color: #FFFFFF; border-radius: 0 0 36px 36px; overflow: hidden">
+<div style="max-width: 1200px; margin: 0 auto; padding: 48px max(20px, env(safe-area-inset-right, 0px)) 72px max(20px, env(safe-area-inset-left, 0px)); display: flex; flex-wrap: wrap; gap: 48px; align-items: center">
+<div style="flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+<p style="margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #AFA9EC">Müllsammel-Challenge · kostenlos · Open Source</p>
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 58px; line-height: 1.05; font-weight: 600; text-wrap: balance">Saubere Stadt, Sechseck für Sechseck</h1>
+<div style="display: flex; flex-direction: column; gap: 14px; max-width: 34em">
+<div style="display: flex; gap: 14px; align-items: flex-start"><span class="hex" style="width: 20px; height: 23px; background: #7F77DD; display: block; flex: none; margin-top: 3px"></span><span style="font-size: 18px; color: #EEEDFE">Sammle Müll in einem Sechseck, bis es zählt. Dann trägt es die Farbe deines Teams.</span></div>
+<div style="display: flex; gap: 14px; align-items: flex-start"><span class="hex" style="width: 20px; height: 23px; background: #F2C77F; display: block; flex: none; margin-top: 3px"></span><span style="font-size: 18px; color: #EEEDFE">Wo lange niemand war, wartet ein voller Topf mit Extrapunkten.</span></div>
+<div style="display: flex; gap: 14px; align-items: flex-start"><span class="hex" style="width: 20px; height: 23px; background: #B4B2A9; display: block; flex: none; margin-top: 3px"></span><span style="font-size: 18px; color: #EEEDFE">Deine Kommune sieht, wie viel ihrer Straßen und Plätze gesäubert ist.</span></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px">
+<a href="#app" style="background: #FFFFFF; color: #26215C; text-decoration: none; font-weight: 600; padding: 15px 22px; border-radius: 14px; display: flex; align-items: center; gap: 10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"></rect><path d="M11 18.5h2"></path></svg>App laden</a>
+<a href="Anfragen.dc.html" style="color: #FFFFFF; text-decoration: none; font-weight: 600; padding: 14px 22px; border-radius: 14px; border: 1.5px solid #7F77DD">Challenge für deine Stadt anfragen</a>
+</div>
+</div>
+<div style="flex: 1 1 420px; min-width: 0; display: flex; justify-content: center">
+<div style="position: relative; width: 520px; max-width: 100%; height: 430px">
+<sc-for list="{{hero}}" as="h" hint-placeholder-count="160">
+<span class="hd popin" style="left: {{h.left}}px; top: {{h.top}}px; background: {{h.fill}}; animation-delay: {{h.delay}}ms"></span>
+</sc-for>
+<div style="position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); width: 300px; max-width: calc(100% - 24px); background: #FFFFFF; color: #1B1A24; border-radius: 18px; padding: 14px 16px; box-shadow: 0 12px 32px rgba(14,13,24,.35); display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><span style="font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 17px">Werne</span><span style="font-size: 13px; color: #5F5E5A">noch 8 Tage</span></div>
+<div style="height: 8px; border-radius: 4px; background: #EFEDE6; overflow: hidden"><div style="width: 14%; height: 100%; background: #7F77DD"></div></div>
+<span style="font-size: 13px; color: #5F5E5A">14 % gesäubert · 212 dabei · 18 Teams</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<section id="so" style="max-width: 1200px; margin: 0 auto; padding: 80px max(20px, env(safe-area-inset-right, 0px)) 24px max(20px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 10px; max-width: 40em">
+<h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 38px; line-height: 1.15; font-weight: 600">So geht eine Runde</h2>
+<p style="margin: 0; font-size: 18px; color: #5F5E5A">Mit Beutel, Handschuhen und der App. Punkte zählt der Server, nicht das Handy.</p>
+</div>
+<ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px">
+<li style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 14px; font-weight: 600; color: #534AB7">Schritt 1</span>
+<h3 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 21px; font-weight: 600">Runde starten</h3>
+<p style="margin: 0; color: #5F5E5A">Die Karte zeigt die Sechsecke um dich herum. Gelb heißt: Hier war lange niemand, der Topf ist voll.</p>
+</li>
+<li style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 14px; font-weight: 600; color: #534AB7">Schritt 2</span>
+<h3 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 21px; font-weight: 600">Zehn Minuten im Sechseck</h3>
+<p style="margin: 0; color: #5F5E5A">Ein Ring zählt die Minuten. Nach zehn Minuten vibriert das Handy, die Kachel ist gewertet.</p>
+</li>
+<li style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 14px; font-weight: 600; color: #534AB7">Schritt 3</span>
+<h3 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 21px; font-weight: 600">Sackfoto, dann nach Hause</h3>
+<p style="margin: 0; color: #5F5E5A">Fotografiere nur das Gesammelte. Der Sack kommt in deine Restmülltonne oder zum Abholort einer angemeldeten Aktion.</p>
+</li>
+<li style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 14px; font-weight: 600; color: #534AB7">Schritt 4</span>
+<h3 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 21px; font-weight: 600">Farbe fürs Team</h3>
+<p style="margin: 0; color: #5F5E5A">Die Kachel trägt 15 Tage die Farbe deines Teams und verblasst dann. Wer wieder hingeht, holt sie zurück.</p>
+</li>
+</ol>
+<p style="margin: 0; font-size: 15px; color: #5F5E5A">Vor der ersten Runde zeigt die App „Sicher sammeln“: Spritzen nie anfassen, nur auf Gehwegen, Plätzen und Grünflächen. <a href="#regeln">Spielregeln lesen</a></p>
+</section>
+
+<section id="challenges" style="max-width: 1200px; margin: 0 auto; padding: 64px max(20px, env(safe-area-inset-right, 0px)) 24px max(20px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 10px; max-width: 40em">
+<h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 38px; line-height: 1.15; font-weight: 600">Laufende und geplante Challenges</h2>
+<p style="margin: 0; font-size: 18px; color: #5F5E5A">Öffentliche Challenges findet die App über deinen Standort oder deinen Ort. Private Runden stehen hier nicht, sie gehen nur per Code.</p>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px">
+<article style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 10px"><span style="font-size: 13px; font-weight: 600; color: #0F6E50; background: #E1F5EE; padding: 4px 10px; border-radius: 999px">läuft</span><span style="font-size: 14px; color: #5F5E5A; font-variant-numeric: tabular-nums">16.11. bis 6.12.2026</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><h3 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 22px; font-weight: 600">Mitmach-Challenge Werne</h3><span style="font-size: 14px; color: #5F5E5A">Kommune Werne · ganze Stadt</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; font-size: 14px"><span style="font-weight: 600">14 % gesäubert</span><span style="color: #5F5E5A">noch 8 Tage</span></div><div style="height: 8px; border-radius: 4px; background: #EFEDE6; overflow: hidden"><div style="width: 14%; height: 100%; background: #7F77DD"></div></div></div>
+<div style="display: flex; gap: 20px; font-size: 14px; color: #5F5E5A; font-variant-numeric: tabular-nums"><span><strong style="color: #1B1A24">212</strong> dabei</span><span><strong style="color: #1B1A24">18</strong> Teams</span><span><strong style="color: #1B1A24">640</strong> Säcke</span></div>
+</article>
+<article style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 10px"><span style="font-size: 13px; font-weight: 600; color: #3C3489; background: #EEEDFE; padding: 4px 10px; border-radius: 999px">geplant</span><span style="font-size: 14px; color: #5F5E5A; font-variant-numeric: tabular-nums">3.5. bis 23.5.2027</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><h3 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 22px; font-weight: 600">Mitmach-Challenge Kamen</h3><span style="font-size: 14px; color: #5F5E5A">Kommune Kamen · veranstaltet von Kamen räumt auf e. V.</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; font-size: 14px"><span style="font-weight: 600">startet am 3. Mai</span><span style="color: #5F5E5A">21 Tage</span></div><div style="height: 8px; border-radius: 4px; background: #EFEDE6"></div></div>
+<div style="display: flex; gap: 20px; font-size: 14px; color: #5F5E5A; font-variant-numeric: tabular-nums"><span><strong style="color: #1B1A24">1.204</strong> Kacheln</span><span>Teams gründen ab Start</span></div>
+</article>
+<a href="Anfragen.dc.html" style="background: #EEEDFE; border: 1.5px dashed #AFA9EC; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; justify-content: center; gap: 10px; text-decoration: none; color: #26215C; min-height: 220px">
+<span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 22px; font-weight: 600">Deine Stadt fehlt?</span>
+<span style="color: #3C3489">Frag eine Challenge an, als Kommune, Verein, Schule oder Nachbarschaft. Wir prüfen jede Anfrage von Hand.</span>
+<span style="font-weight: 600; display: flex; align-items: center; gap: 6px">Challenge anfragen<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span>
+</a>
+</div>
+</section>
+
+<section id="kommunen" style="max-width: 1200px; margin: 0 auto; padding: 64px max(20px, env(safe-area-inset-right, 0px)) 24px max(20px, env(safe-area-inset-left, 0px))">
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 28px; padding: 36px; display: flex; flex-wrap: wrap; gap: 40px">
+<div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+<p style="margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #534AB7">Für Kommunen, Vereine und Schulen</p>
+<h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 34px; line-height: 1.15; font-weight: 600; text-wrap: balance">Eine Challenge für euer Gebiet</h2>
+<p style="margin: 0; font-size: 17px; color: #5F5E5A; max-width: 34em">Ganze Kommune, ein Stadtteil, ein Postleitzahlgebiet, ein Kreis um euren Treffpunkt oder eine selbst gezeichnete Fläche. Öffentlich für alle oder privat mit Code. Kostenlos, ohne Vertrag.</p>
+<ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px">
+<li style="display: flex; gap: 14px; align-items: flex-start"><span style="width: 32px; height: 32px; border-radius: 50%; background: #26215C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 600; flex: none">1</span><span><strong>Anfragen.</strong> Konto per Anmeldelink, Name und Anschrift hinterlegen, Gebiet und Zeitraum wählen.</span></li>
+<li style="display: flex; gap: 14px; align-items: flex-start"><span style="width: 32px; height: 32px; border-radius: 50%; background: #26215C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 600; flex: none">2</span><span><strong>Prüfung.</strong> Wir sehen uns Gebiet und Zeitraum an und melden uns per Mail, meist innerhalb einer Woche.</span></li>
+<li style="display: flex; gap: 14px; align-items: flex-start"><span style="width: 32px; height: 32px; border-radius: 50%; background: #26215C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 600; flex: none">3</span><span><strong>Los geht's.</strong> Nach der Freigabe erscheint die Challenge in der App. Ihr seht Teilnehmende, Teams und den Anteil gesäubert.</span></li>
+</ol>
+<div><a href="Anfragen.dc.html" style="display: inline-block; background: #534AB7; color: #FFFFFF; text-decoration: none; font-weight: 600; padding: 14px 22px; border-radius: 14px">Challenge anfragen</a></div>
+</div>
+<div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<div style="background: #F7F6F2; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Was ihr seht</h3>
+<ul style="margin: 0; padding-left: 20px; color: #45443F; display: flex; flex-direction: column; gap: 6px">
+<li>Anteil gesäubert, Teilnehmende, Teams und Säcke</li>
+<li>die öffentliche Karte und die Teamrangliste</li>
+<li>bei privaten Runden den Einladungscode</li>
+</ul>
+</div>
+<div style="background: #F7F6F2; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Was ihr nicht seht</h3>
+<p style="margin: 0; color: #45443F">Wer wo gesammelt hat. Namen, Runden und Strecken der Mitspielenden bleiben beim Projekt, auch für Veranstalter.</p>
+</div>
+<p style="margin: 0; font-size: 14px; color: #5F5E5A">Unabhängiges Projekt, kein Angebot einer Stadt. Partner und Logos nennen wir erst mit einer Vereinbarung.</p>
+</div>
+</div>
+</section>
+
+<section id="datenschutz" style="max-width: 1200px; margin: 0 auto; padding: 64px max(20px, env(safe-area-inset-right, 0px)) 24px max(20px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 10px; max-width: 40em">
+<h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 38px; line-height: 1.15; font-weight: 600">Datenschutz in Klartext</h2>
+<p style="margin: 0; font-size: 18px; color: #5F5E5A">Die App braucht deinen Standort, damit eine Runde zählt. Mehr nicht.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px">
+<div style="display: flex; gap: 14px; padding: 18px 0; border-top: 1px solid #E4E1D8"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#534AB7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M3 11l9-8 9 8"></path><path d="M5 10v10h14V10"></path><path d="M4 4l16 16"></path></svg><div><h3 style="margin: 0 0 4px; font-size: 17px; font-weight: 600">Keine Wohnadresse</h3><p style="margin: 0; color: #5F5E5A">Die App fragt nie danach und merkt sich keinen Ort außerhalb einer Runde.</p></div></div>
+<div style="display: flex; gap: 14px; padding: 18px 0; border-top: 1px solid #E4E1D8"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#534AB7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0112 2.5a7 7 0 017 7C19 14.8 12 21 12 21z"></path><circle cx="12" cy="9.5" r="2.5"></circle></svg><div><h3 style="margin: 0 0 4px; font-size: 17px; font-weight: 600">Standort nur beim Sammeln</h3><p style="margin: 0; color: #5F5E5A">Aufgezeichnet wird nur während einer Runde. Die Strecke ist nach 7 Tagen gelöscht.</p></div></div>
+<div style="display: flex; gap: 14px; padding: 18px 0; border-top: 1px solid #E4E1D8"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#534AB7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"></path><path d="M16 4.5a3.5 3.5 0 010 7"></path><path d="M18 14.2c2.2.7 3.5 2.8 3.5 5.8"></path></svg><div><h3 style="margin: 0 0 4px; font-size: 17px; font-weight: 600">Niemand sieht, wer wo war</h3><p style="margin: 0; color: #5F5E5A">Wer im Team welche Kachel gewertet hat, steht nirgends. Fremde sehen Kacheln erst nach dem Ende einer Runde.</p></div></div>
+<div style="display: flex; gap: 14px; padding: 18px 0; border-top: 1px solid #E4E1D8"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#534AB7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path><path d="M4 20L20 4"></path></svg><div><h3 style="margin: 0 0 4px; font-size: 17px; font-weight: 600">Spielen ohne E-Mail</h3><p style="margin: 0; color: #5F5E5A">Konten in der App sind anonym. Eine Adresse braucht nur, wer sein Konto aufs neue Handy mitnehmen will.</p></div></div>
+<div style="display: flex; gap: 14px; padding: 18px 0; border-top: 1px solid #E4E1D8"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#534AB7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle><path d="M4 20L20 4"></path></svg><div><h3 style="margin: 0 0 4px; font-size: 17px; font-weight: 600">Keine Tracker</h3><p style="margin: 0; color: #5F5E5A">Keine Werbung, keine Analyse. Schriften und Karte kommen vom eigenen Server.</p></div></div>
+<div style="display: flex; gap: 14px; padding: 18px 0; border-top: 1px solid #E4E1D8"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#534AB7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><rect x="3" y="4" width="18" height="7" rx="1.5"></rect><rect x="3" y="13" width="18" height="7" rx="1.5"></rect><path d="M7 7.5h.01M7 16.5h.01"></path></svg><div><h3 style="margin: 0 0 4px; font-size: 17px; font-weight: 600">Server in der EU</h3><p style="margin: 0; color: #5F5E5A">Spieldaten liegen in Irland, die Web-App läuft auf einem eigenen Server in der EU.</p></div></div>
+</div>
+<p style="margin: 0; font-size: 15px; color: #5F5E5A; max-width: 48em">Wer eine Challenge veranstaltet, hinterlegt Name und Anschrift. Die sieht nur der Betreiber, damit im Zweifel klar ist, wer eine Challenge verantwortet. Öffentlich stehen sie nie.</p>
+</section>
+
+<section id="app" style="max-width: 1200px; margin: 0 auto; padding: 64px max(20px, env(safe-area-inset-right, 0px)) 72px max(20px, env(safe-area-inset-left, 0px))">
+<div style="background: #26215C; color: #FFFFFF; border-radius: 28px; padding: 32px 36px; display: flex; flex-wrap: wrap; gap: 24px; align-items: center; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 380px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 28px; font-weight: 600">App laden</h2>
+<p style="margin: 0; color: #CECBF6">Für das iPhone, zuerst als Test über TestFlight, dann im App Store. Android folgt, auch über F-Droid.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<a href="#app" style="background: #FFFFFF; color: #26215C; text-decoration: none; font-weight: 600; padding: 14px 20px; border-radius: 14px">Für iPhone testen</a>
+<span style="color: #CECBF6; border: 1.5px solid #534AB7; padding: 13px 20px; border-radius: 14px; font-weight: 500">Android folgt</span>
+</div>
+</div>
+</section>
+
+<footer id="regeln" style="border-top: 1px solid #E4E1D8; background: #EFEDE6">
+<div style="max-width: 1200px; margin: 0 auto; padding: 32px max(20px, env(safe-area-inset-right, 0px)) 40px max(20px, env(safe-area-inset-left, 0px)); display: flex; flex-wrap: wrap; gap: 20px 48px; justify-content: space-between; font-size: 14px; color: #5F5E5A">
+<div style="display: flex; flex-direction: column; gap: 6px; max-width: 30em">
+<span style="font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 16px; color: #1B1A24">Stadtsammeln</span>
+<span>Unabhängiges Projekt, kein Angebot einer Stadt oder eines Abfallbetriebs. Quellcode unter AGPL.</span>
+<span>Karte © OpenStreetMap-Mitwirkende</span>
+</div>
+<nav aria-label="Weitere Seiten" style="display: flex; flex-wrap: wrap; gap: 8px 24px; align-content: flex-start">
+<a href="#regeln">Spielregeln</a>
+<a href="#regeln">Sicher sammeln</a>
+<a href="#regeln">Quellcode</a>
+<a href="#regeln">Impressum</a>
+<a href="#datenschutz">Datenschutzerklärung</a>
+<a href="Meine.dc.html">Anmelden</a>
+</nav>
+</div>
+</footer>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":3000}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.hero = this.buildHero();
+  }
+
+  buildHero() {
+    let seed = 9;
+    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const out = [], dx = 37.5, dy = 31.5;
+    for (let row = 0; row < 14; row++) {
+      for (let col = -1; col < 15; col++) {
+        const cx = col * dx + (row % 2 ? dx / 2 : 0) + 4;
+        const cy = row * dy + 6;
+        const d = Math.hypot(cx - 260, (cy - 170) * 1.2);
+        const u = rnd();
+        let f;
+        if (d < 70) f = u < .55 ? '#7F77DD' : u < .8 ? '#AFA9EC' : '#F2C77F';
+        else if (d < 175) f = u < .22 ? '#7F77DD' : u < .36 ? '#1D9E75' : u < .46 ? '#F2C77F' : u < .56 ? '#AFA9EC' : u < .64 ? '#9FE1CB' : '#332D7A';
+        else f = u < .1 ? '#1D9E75' : u < .18 ? '#534AB7' : '#2E2870';
+        out.push({ left: (cx - 17.75).toFixed(1), top: (cy - 20.5).toFixed(1), fill: f, delay: Math.round(d * 2.5) });
+      }
+    }
+    return out;
+  }
+
+  renderVals() {
+    return { hero: this.hero };
+  }
+}
+</script>
+</body>
+</html>
