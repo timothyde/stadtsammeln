@@ -9,7 +9,10 @@
 --
 -- Die Spalte h3 heißt jetzt tile_key, in Tabellen, Sichten, Funktionen und JSON.
 -- Die Funktionen unten sind die bisherigen, nur mit dem neuen Namen, dazu der Umkreis
--- in send_track aus der Regel tile_edge_m statt fest 90 m.
+-- in send_track aus der Regel tile_edge_m statt fest 90 m. Die Teamminuten (game.team_minutes,
+-- game.update_owner und die Sicht map_team aus 20261128110000 und 20261128110100) kommen mit dem
+-- neuen Namen mit; game.team_minutes läuft neu mit den Rechten des Besitzers, sonst scheitert
+-- map_team für eingeloggte Personen mit „permission denied“.
 
 -- Regel: Kantenlänge der Kacheln in Metern. 75 m gibt 1,46 Hektar je Kachel (H3 Auflösung 10: 1,5).
 update game.rule_template set rules = rules || '{"tile_edge_m": 75}'::jsonb;
@@ -43,14 +46,51 @@ $$;
 -- Wo der Parametername p_h3 wechselt, geht create or replace nicht: erst löschen.
 -- Die game-Funktionen rufen nur andere Funktionen auf (security definer), Rechte hängen nicht daran.
 
+-- Erst die Sichten löschen (map_team ruft game.team_minutes auf, die anderen heißen ihre Spalte neu),
+-- sie entstehen unten wieder. challenge_header liest h3 nur intern und folgt der Umbenennung von selbst.
+
+drop view public.map_public;
+drop view public.map_team;
+drop view public.map_own;
+drop view public.my_today;
+
+drop function game.team_minutes(uuid, timestamptz, timestamptz);
 drop function game.update_owner(uuid, text, timestamptz, uuid);
 drop function game.score_tile(uuid, text, uuid, uuid, uuid, timestamptz);
 drop function game.recompute_tile(uuid, text);
 drop function game.add_collect(uuid, uuid, uuid, uuid, text, timestamptz, timestamptz, double precision);
 drop function game.tile_info(uuid, uuid, text, timestamptz);
 
--- Teamfarbe: das selbst angelegte Team mit den meisten verschiedenen Minuten im
--- Fenster team_window. Ohne solches Team ist die Kachel „gepflegt“ (offenes Team).
+-- Teamminuten je Team und Kachel: eine Personenminute zählt nur für die Kachel mit den meisten Sekunden.
+-- Läuft mit den Rechten des Besitzers, weil public.map_team sie als eingeloggte Person aufruft und diese
+-- weder game.collect_minute noch game.team lesen darf (ohne das: permission denied).
+create or replace function game.team_minutes(p_challenge uuid, p_from timestamptz, p_to timestamptz)
+returns table (team_id uuid, tile_key text, n integer)
+language sql
+stable
+security definer
+set search_path = game, pg_temp
+as $$
+  select w.team_id, w.tile_key, count(distinct w.minute)::integer
+  from (
+    select cm.team_id, cm.tile_key, cm.minute,
+           row_number() over (partition by cm.user_id, cm.minute
+                              order by cm.seconds desc, cm.tile_key) as rn
+    from game.collect_minute cm
+    where cm.challenge_id = p_challenge
+      and cm.minute > p_from
+      and cm.minute <= p_to
+  ) w
+  join game.team t on t.id = w.team_id and not t.is_open
+  where w.rn = 1
+  group by w.team_id, w.tile_key
+$$;
+
+revoke execute on function game.team_minutes(uuid, timestamptz, timestamptz) from public, anon;
+grant execute on function game.team_minutes(uuid, timestamptz, timestamptz) to authenticated;
+
+-- Teamfarbe: das selbst angelegte Team mit den meisten Teamminuten (game.team_minutes) im Fenster
+-- team_window. Ohne solches Team ist die Kachel „gepflegt“ (offenes Team).
 create or replace function game.update_owner(p_challenge uuid, p_tile_key text, p_at timestamptz, p_scorer_team uuid)
 returns uuid
 language plpgsql
@@ -73,16 +113,8 @@ begin
          array_agg(m.n order by m.n desc, coalesce(m.team_id = v_current, false) desc,
                    coalesce(m.team_id = p_scorer_team, false) desc, m.team_id)
   into v_teams, v_counts
-  from (
-    select cm.team_id, count(distinct cm.minute)::integer as n
-    from game.collect_minute cm
-    join game.team t on t.id = cm.team_id and not t.is_open
-    where cm.challenge_id = p_challenge
-      and cm.tile_key = p_tile_key
-      and cm.minute > p_at - game.secs(v_rules, 'team_window')
-      and cm.minute <= p_at
-    group by cm.team_id
-  ) m;
+  from game.team_minutes(p_challenge, p_at - game.secs(v_rules, 'team_window'), p_at) m
+  where m.tile_key = p_tile_key;
 
   if v_teams is null then
     v_owner := game.open_team(p_challenge);
@@ -749,13 +781,7 @@ end
 $$;
 
 -- Sichten ------------------------------------------------------------------------------------
--- Die Spalte der Sicht heißt neu, deshalb löschen und anlegen. challenge_header liest h3 nur
--- intern und folgt der Umbenennung von selbst.
-
-drop view public.map_public;
-drop view public.map_team;
-drop view public.map_own;
-drop view public.my_today;
+-- Die Spalte der Sicht heißt neu, deshalb waren sie gelöscht und werden neu angelegt.
 
 -- Öffentliche Karte: alle spielbaren Kacheln mit dem freigegebenen Stand.
 -- Farbe und Name nur bei Teams ab public_team_min Mitgliedern, sonst „gepflegt“.
@@ -797,7 +823,7 @@ where t.playable
   ));
 
 
--- Teamkarte, live: Kacheln in Teamfarbe und solche, in denen das Team Teamminuten hat.
+-- Teamkarte, live: Kacheln in Teamfarbe und solche, in denen das Team Teamminuten hat (game.team_minutes).
 create or replace view public.map_team with (security_barrier = true) as
 with me as (
   select tm.challenge_id, tm.team_id
@@ -806,13 +832,10 @@ with me as (
   where tm.user_id = auth.uid() and tm.until is null and not t.is_open
 ),
 mins as (
-  select cm.challenge_id, cm.tile_key, cm.team_id, count(distinct cm.minute) as n
-  from game.collect_minute cm
-  join me on me.challenge_id = cm.challenge_id
-  join game.challenge c on c.id = cm.challenge_id
-  join game.team t on t.id = cm.team_id and not t.is_open
-  where cm.minute > now() - game.secs(c.rules, 'team_window')
-  group by cm.challenge_id, cm.tile_key, cm.team_id
+  select c.id as challenge_id, tm.tile_key, tm.team_id, tm.n::bigint as n
+  from (select distinct challenge_id from me) mc
+  join game.challenge c on c.id = mc.challenge_id
+  cross join lateral game.team_minutes(c.id, now() - game.secs(c.rules, 'team_window'), now()) tm
 )
 select s.challenge_id,
        s.tile_key,
@@ -842,6 +865,7 @@ left join game.team_color otc on otc.key = ot.color
 where s.team_id = me.team_id
    or exists (select 1 from mins mm where mm.challenge_id = s.challenge_id and mm.tile_key = s.tile_key
               and mm.team_id = me.team_id);
+
 
 
 -- Eigene Kacheln im Fenster fade_open, mit Rand nur für einen selbst.
