@@ -8,7 +8,14 @@
 
 <header class="top">
   <div class="wrap bar" class:wide={!landing} class:landing>
-    <a class="brand" href="/"><span class="hex logo"></span>Stadtsammeln</a>
+    <a class="brand" href="/"
+      ><svg class="logo" viewBox="0 0 24 30" aria-hidden="true" focusable="false"
+        ><path class="bag" d="M12 30 0 23.1V10.9l8.7-5c.8-.5 1.3-.9 1.5-1.4L5.6 1.2C8.2-.1 10.6 1.2 12 3.2c1.4-2 3.8-3.3 6.4-2L13.8 4.5c.2.5.7.9 1.5 1.4l8.7 5v12.2Z" /><path
+          class="folds"
+          d="M10.6 6.8C10 8.6 8.9 10 7.3 11.2M12 7.2v4.6M13.4 6.8c.6 1.8 1.7 3.2 3.3 4.4"
+        /></svg
+      >Stadtsammeln</a
+    >
     <nav aria-label="Hauptmenü">
       {#if landing}
         <a href="#nutzen">Für Kommunen</a>
@@ -47,7 +54,10 @@
   .top { background: var(--night); color: #fff; }
   .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding-top: 14px; padding-bottom: 14px; }
   .brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-family: var(--display); font-weight: 600; font-size: 20px; }
-  .logo { width: 24px; height: 28px; background: var(--violet-2); }
+  /* Logo: die Kachel als zugebundener Müllsack (dasselbe Bild wie favicon.svg und das App-Icon). */
+  .logo { width: 24px; height: 30px; flex: none; }
+  .logo .bag { fill: var(--violet-2); }
+  .logo .folds { fill: none; stroke: var(--violet-4); stroke-width: 1.2; stroke-linecap: round; opacity: 0.6; }
   nav { display: flex; flex-wrap: wrap; gap: 4px 22px; flex: 1 1 auto; font-size: 15px; }
   nav a { color: var(--violet-4); text-decoration: none; padding: 10px 0; border-bottom: 2px solid transparent; }
   nav a:hover { color: #fff; }
