@@ -9,7 +9,6 @@ import {
   areaFromGeoJson,
   areaGeoJson,
   areaM2,
-  assembleRings,
   countCells,
   inArea,
   middle,
@@ -30,30 +29,6 @@ function square(lat: number, lon: number, halfM: number) {
     { lat: lat - d, lon: lon - d },
   ];
 }
-
-Deno.test("Ringe aus Wegen zusammensetzen, auch umgedreht", () => {
-  const [a, b, c, d] = square(0.01, 0.01, 500);
-  const members = [
-    { type: "way", role: "outer", geometry: [a, b] },
-    { type: "way", role: "outer", geometry: [d, c] }, // falsch herum
-    { type: "way", role: "outer", geometry: [b, c] },
-    { type: "way", role: "outer", geometry: [d, a] },
-  ];
-  const rings = assembleRings(members, "outer", "Testgrenze");
-  assertEquals(rings.length, 1);
-  assertEquals(rings[0].length, 5);
-});
-
-Deno.test("Offene Grenze meldet den Namen, keine Koordinaten", () => {
-  const [a, b, c] = square(0.01, 0.01, 500);
-  let message = "";
-  try {
-    assembleRings([{ type: "way", role: "outer", geometry: [a, b, c] }], "outer", "Testgrenze");
-  } catch (e) {
-    message = (e as Error).message;
-  }
-  assertEquals(message, "Die Grenze von Testgrenze ist nicht geschlossen.");
-});
 
 Deno.test("Vereinigte Zonen: Ein Loch in A stanzt B nicht aus", () => {
   const a = { outer: square(0.01, 0.01, 1000), holes: [square(0.01, 0.01, 200)] };
@@ -82,7 +57,7 @@ Deno.test("Mittelpunkt liegt in der Fläche, auch bei einem Ring", () => {
 
 Deno.test("Kacheln zählen: Quadrat von 1 km² mit 75 m Kante", () => {
   const area: Area = [{ outer: square(0.01, 0.01, 500), holes: [] }];
-  const n = countCells(area, { lat: 0.01, lon: 0.01 }, 75);
+  const n = countCells(area);
   // Ein Sechseck mit 75 m Kante hat 14.614 m², also gut 68 im Quadrat, dazu der Ring.
   assert(n.inner > 60 && n.inner < 76, `innen ${n.inner}`);
   assert(n.all > n.inner);
@@ -118,9 +93,6 @@ Deno.test("Freigabe: privat mit Code, öffentlich mit Link", () => {
 });
 
 Deno.test("Job: Vorschau einer gezeichneten Fläche, dann Anlegen und Umrisse", async () => {
-  // OpenStreetMap ohne Netz: leere Antwort.
-  const realFetch = globalThis.fetch;
-  globalThis.fetch = (() => Promise.resolve(new Response(JSON.stringify({ elements: [] })))) as typeof fetch;
   const calls: { fn: string; args?: Record<string, unknown> }[] = [];
   const uploads: string[] = [];
   const drawn = areaGeoJson([{ outer: square(0.01, 0.01, 400), holes: [] }]);
@@ -134,6 +106,9 @@ Deno.test("Job: Vorschau einer gezeichneten Fläche, dann Anlegen und Umrisse", 
       calls.push({ fn, args });
       if (fn === "job_next_request") return Promise.resolve((queue.shift() ?? null) as T);
       if (fn === "job_set_area") return Promise.resolve({ stale: false, area_km2: 0.64 } as T);
+      // Keine Kacheln mit Daten aus OpenStreetMap im Atlantik.
+      if (fn === "osm_stand") return Promise.resolve({ extract_date: "2026-11-28", loaded_at: "2026-11-28T12:00:00Z", tiles: 0 } as T);
+      if (fn === "osm_tiles") return Promise.resolve([] as T);
       if (fn === "job_set_preview") {
         stored = args!.p_tiles as unknown[];
         return Promise.resolve({ stale: false } as T);
@@ -146,11 +121,7 @@ Deno.test("Job: Vorschau einer gezeichneten Fläche, dann Anlegen und Umrisse", 
     },
   };
   const lines: string[] = [];
-  try {
-    assertEquals(await drainRequests(db, (l) => lines.push(l)), 1);
-  } finally {
-    globalThis.fetch = realFetch;
-  }
+  assertEquals(await drainRequests(db, (l) => lines.push(l)), 1);
   assert(stored.length > 40, `Kacheln ${stored.length}`);
   assert(calls.some((c) => c.fn === "job_set_area" && (c.args!.p_area as { type: string }).type === "MultiPolygon"));
   // Kein Log mit Koordinaten.

@@ -1,6 +1,6 @@
-// Legt eine Challenge an: Kreis um einen Punkt → regelmäßige Sechsecke (Raster in _shared/grid.ts,
-// Kantenlänge aus rules.tile_edge_m), Lage und Namen aus OpenStreetMap (Overpass),
-// Umrisse als GeoJSON in den Speicher.
+// Legt eine Challenge an: Kreis um einen Punkt → die Sechsecke des globalen Rasters darin
+// (_shared/grid.ts, Kante 75 m), Lage und Namen aus den vorab gerechneten Kacheln in osm.tile
+// (osm/README.md), Umrisse als GeoJSON in den Speicher.
 // Nur für Admins. Schreibt über public.admin_create_challenge, die Regeln rechnet Postgres.
 //
 // POST {name, lat, lon, radius_m, template?, starts_at?, ends_at?, overrides?, timezone?}
@@ -9,13 +9,11 @@
 // Koordinaten kommen im Body und landen nie im Log.
 
 import { cors, json, requireAdmin, serviceClient } from "../_shared/supabase.ts";
-import { HexGrid } from "../_shared/grid.ts";
-import { bbox, buildTiles, circlePolygon, fallbackNames, fetchOverpass, overpassQuery, tilesGeoJson } from "../_shared/osm.ts";
+import { globalGrid } from "../_shared/grid.ts";
+import { circlePolygon, tilesGeoJson } from "../_shared/osm.ts";
+import { checkEdge, fetchBaseTiles, finishTiles, osmStand, type Rpc, tileMode } from "../_shared/tiles.ts";
 
-// Grenzen für die Kantenlänge und die Zahl der Kacheln, damit ein falscher Wert keine
-// Million Zeilen anlegt. Die Vorlagen liegen bei 75 m.
-const EDGE_MIN = 30;
-const EDGE_MAX = 300;
+// Höchstzahl der Kacheln samt Ring, damit ein falscher Wert keine Million Zeilen anlegt.
 const TILES_MAX = 12000;
 
 type Body = {
@@ -58,32 +56,33 @@ Deno.serve(async (req) => {
   const { data: tpl, error: tplError } = await db.from("rule_templates").select("key, rules").eq("key", template).single();
   if (tplError || !tpl) return json({ error: "Unbekannte Vorlage." }, 400);
   const rules = { ...(tpl.rules as Record<string, unknown>), ...(body.overrides ?? {}) };
-  const mode = rules.tiles === "built" ? "built" : "all";
-  const osmDate = typeof rules.osm_date === "string" ? rules.osm_date : null;
-  const edge = Number(rules.tile_edge_m);
-  if (!Number.isFinite(edge) || edge < EDGE_MIN || edge > EDGE_MAX) {
-    return json({ error: `Die Kantenlänge der Kacheln braucht ${EDGE_MIN} bis ${EDGE_MAX} m.` }, 400);
+  const mode = tileMode(rules);
+  try {
+    checkEdge(rules);
+  } catch (e) {
+    return json({ error: (e as Error).message }, 400);
   }
 
   const center = { lat, lon };
-  const grid = new HexGrid(center, edge);
-  if (grid.cellsWithin(radius).all.length > TILES_MAX) {
-    return json({ error: "Zu viele Kacheln: Kreis verkleinern oder Kacheln größer wählen." }, 400);
+  const grid = globalGrid();
+  const cells = grid.cellsAround(center, radius);
+  if (cells.all.length > TILES_MAX) {
+    return json({ error: "Zu viele Kacheln: Kreis verkleinern." }, 400);
   }
-  // OSM liefert Namen und Lagefaktor. Ist Overpass zu langsam, entstehen die Kacheln
-  // trotzdem: alle spielbar, Faktor 1,0, Namen aus Richtung und Abstand.
-  let osm = true;
+  const rpc: Rpc = async <T>(fn: string, args?: Record<string, unknown>) => {
+    const { data, error } = await db.rpc(fn, args ?? {});
+    if (error) throw new Error(`${fn}: ${error.message}`);
+    return data as T;
+  };
   let tiles;
+  let stand;
   try {
-    const elements = await fetchOverpass(overpassQuery(bbox(center, radius), osmDate, mode === "built"));
-    tiles = buildTiles(center, radius, elements, mode, grid);
+    stand = await osmStand(rpc);
+    tiles = finishTiles(grid, center, cells.inner, cells.all, await fetchBaseTiles(rpc, cells.all), mode);
   } catch (e) {
-    console.error("create_challenge: Overpass", (e as Error).message);
-    osm = false;
-    tiles = buildTiles(center, radius, [], "all", grid);
-    fallbackNames(tiles.filter((t) => t.playable), center);
+    console.error("create_challenge: Kacheln", (e as Error).message);
+    return json({ error: (e as Error).message }, 500);
   }
-  const fetchedAt = osm ? new Date().toISOString() : null;
 
   const { data: created, error } = await db.rpc("admin_create_challenge", {
     p: {
@@ -96,8 +95,8 @@ Deno.serve(async (req) => {
       starts_at: body.starts_at ?? null,
       ends_at: body.ends_at ?? null,
       timezone: body.timezone ?? "Europe/Berlin",
-      osm_date: osmDate,
-      osm_fetched_at: fetchedAt,
+      osm_date: stand.extract_date,
+      osm_fetched_at: stand.loaded_at,
       tiles,
     },
   });
@@ -117,6 +116,6 @@ Deno.serve(async (req) => {
     return json({ ...created, warning: "Umrisse nicht gespeichert: " + upload.error.message }, 207);
   }
 
-  const named = osm ? tiles.filter((t) => t.playable && !t.name.startsWith("Kachel ")).length : 0;
-  return json({ ...created, named, osm, ...(osm ? {} : { warning: "OpenStreetMap war nicht erreichbar: Kacheln ohne Namen, alle mit Faktor 1,0." }) });
+  const named = tiles.filter((t) => t.playable && !t.name.startsWith("Kachel ")).length;
+  return json({ ...created, named, osm: true });
 });

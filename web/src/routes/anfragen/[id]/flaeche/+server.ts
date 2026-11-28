@@ -26,7 +26,7 @@ export const GET: RequestHandler = async (event) => {
   let geojson: unknown = null;
   let failed: string[] = [];
   if (["municipality", "district", "postal_code"].includes(r.area_kind ?? "") && r.zones.length) {
-    const z = await zonesGeometry(r.area_kind!, r.zones as Record<string, unknown>[]);
+    const z = await zonesGeometry(event.locals, r.area_kind!, r.zones as Record<string, unknown>[]);
     geojson = z.geojson;
     failed = z.failed;
   } else if (r.area_geojson) {

@@ -1,6 +1,6 @@
 # Mitmach-Challenge: Web-App
 
-**Stand:** 28.11.2026, Schritte 1 bis 3 der Reihenfolge gebaut (Datenbank, Anlege-Job, Web-App in `web/`), in `main` und mit Timothys OK in die Cloud eingespielt, dort per Skript von Ende zu Ende geprüft (technisches Konzept, „Web-App“). Lokal im Browser durchgespielt: Anmeldung, Kontaktdaten, Anfrage, Vorschau, Freigabe mit zweitem Faktor, Anlegen, Suche in der App (`find_challenges`), Ändern, Starten, Beenden, Absagen, Löschen, Ablehnen, Konto löschen. Schritt 4 liegt als Vorlage in `hosting/`, Server, Domain und Mailversand sind nicht bestellt. Was beim Bau anders entschieden wurde, steht unter „Umsetzung“.
+**Stand:** 28.11.2026, Schritte 1 bis 3 der Reihenfolge gebaut (Datenbank, Anlege-Job, Web-App in `web/`), in `main` und mit Timothys OK in die Cloud eingespielt, dort per Skript von Ende zu Ende geprüft (technisches Konzept, „Web-App“). Lokal im Browser durchgespielt: Anmeldung, Kontaktdaten, Anfrage, Vorschau, Freigabe mit zweitem Faktor, Anlegen, Suche in der App (`find_challenges`), Ändern, Starten, Beenden, Absagen, Löschen, Ablehnen, Konto löschen. Schritt 4 liegt als Vorlage in `hosting/`, Server, Domain und Mailversand sind nicht bestellt. Was beim Bau anders entschieden wurde, steht unter „Umsetzung“. Seit 28.11.2026 (Branch `claude/osm-auszug`, noch nicht in der Cloud) kommen Suche, Grenzen, Stadtteile und Kacheln aus eigenen Daten aus OpenStreetMap statt von Overpass und aus `gemeinden.json` (`osm/README.md`).
 
 Die Web-App bündelt drei Dinge: die **Landingpage** des Projekts, **Challenge-Anfragen**, die jede Person stellen kann, und die **Freigabe** durch den Super-Admin, der dort auch alle Challenges der Plattform verwaltet. Bisher legt nur Timothy Challenges per CLI an (`create_challenge`, `scripts/stadt-challenge.ts`). Künftig fragen Menschen, Vereine, Schulen und Kommunen eine Challenge über die Web-App an. Timothy prüft und gibt frei, erst danach erscheint sie in der App. Auch Städte laufen im ersten Schritt über diesen einen Server, eine eigene Instanz für eine Kommune ist nicht vorgesehen.
 
@@ -53,7 +53,7 @@ Die Spielregeln stehen im [Gamification-Konzept](konzept.md), wie gebaut wird im
 Ein Formular in vier Schritten, Entwürfe speichert der Server:
 
 1. **Gebiet** auf einer Karte, eine von fünf Arten:
-   - **Kommune:** Suche nach Name oder Gemeindeschlüssel in einem Gemeindeverzeichnis, das die Web-App mitbringt (`web/src/lib/server/gemeinden.json`, mit Kreis und OSM-Relation). Postleitzahlen sind dort nicht enthalten, die Suche nach Postleitzahl fehlt deshalb noch. Die Grenze kommt über den amtlichen Gemeindeschlüssel aus OpenStreetMap, wie heute in `scripts/stadt-challenge.ts`.
+   - **Kommune:** Suche nach Name oder Gemeindeschlüssel in den eigenen Daten aus OpenStreetMap (`search_places`, mit Kreis und OSM-Relation; bis 28.11.2026 ein mitgebrachtes Gemeindeverzeichnis `gemeinden.json`). Die Grenze kommt über den amtlichen Gemeindeschlüssel aus denselben Daten (`osm_zone`), wie in `scripts/stadt-challenge.ts`.
    - **Stadtbezirk oder Stadtteil:** Verwaltungsgrenzen unterhalb der Kommune aus OpenStreetMap (`boundary=administrative`, `admin_level` 9 und 10). Ebenen und Abdeckung schwanken je Stadt, manche Stadtteile gibt es nur als `place=suburb` ohne Fläche. Das Formular bietet nur an, was eine Grenze hat. Das ist der Weg für große Städte. Köln hätte als Ganzes rund 28.000 Kacheln, erlaubt sind höchstens 12.000.
    - **Postleitzahlgebiet:** Grenzen aus OpenStreetMap (`boundary=postal_code` mit `postal_code`), also Daten von OpenStreetMap unter ODbL, keine amtlichen. Wie vollständig sie in Deutschland sind, ist ungeprüft.
    - **Kreis** um einen Punkt auf der Karte, 300 m bis 5 km, für Aktionen vor Ort.
@@ -103,7 +103,7 @@ Die Prüfung einer Anfrage zeigt:
 **Aktionen:**
 
 - **Ändern:** Name, Kommune, Zeitraum, Vorlage, einzelne Regelwerte (`overrides` wie bei `admin_create_challenge`), Sichtbarkeit, mit einer freiwilligen Begründung fürs Protokoll. Die anfragende Person sieht die geänderten Werte. Das Gebiet bietet die Oberfläche nicht zum Ändern an; dafür gibt es die Rückfrage, und die Person ändert die Anfrage selbst.
-- **Erneut versuchen:** Scheitert der Job (etwa weil Overpass nicht antwortet), steht der Fehler an der Anfrage, und ein Knopf stellt sie wieder in die Warteschlange (`admin_retry_request`).
+- **Erneut versuchen:** Scheitert der Job (früher vor allem, weil Overpass nicht antwortete), steht der Fehler an der Anfrage, und ein Knopf stellt sie wieder in die Warteschlange (`admin_retry_request`).
 - **Freigeben:** Postgres prüft noch einmal, vor allem, dass sich keine zwei öffentlichen Challenges in Gebiet und Zeitraum überschneiden. Private dürfen sich überschneiden, weil sie nur per Code zu finden sind. Damit ist offene Frage 4 im Gamification-Konzept unter „Erststart“ für öffentliche Challenges beantwortet: eine je Ort und Zeit. Dann übernimmt der Job.
 - **Ablehnen** nur mit Begründung, die per Mail an die anfragende Person geht.
 - **Rückfragen** gehen per Mail aus der Ansicht heraus (`mailto:` an die Adresse des Kontos). Einen eigenen Status dafür gibt es vorerst nicht.
@@ -117,7 +117,7 @@ Jede Entscheidung steht mit Begründung im `admin_log` (wer, wann, was), das dam
 `create_challenge` als Edge Function kann nur Kreise. Für eine Kommune reicht die Laufzeit einer Edge Function nicht, deshalb läuft `scripts/stadt-challenge.ts` heute am Rechner. Die Web-App bekommt darum einen **Anlege-Job** auf dem Hetzner-Server, einen kleinen Deno-Dienst mit demselben Code (`grid.ts`, `osm.ts`):
 
 1. **Fläche besorgen** je nach Art:
-   - Grenze über Gemeindeschlüssel, OSM-Relation oder Postleitzahl aus Overpass,
+   - Grenze über Gemeindeschlüssel, OSM-Relation oder Postleitzahl aus den eigenen Daten (`osm_zone`, bis 28.11.2026 Overpass),
    - bei einem Kreis `circlePolygon`,
    - eine gezeichnete Fläche, wie sie ist,
    - mehrere Zonen vereinigt.
@@ -125,7 +125,7 @@ Jede Entscheidung steht mit Begründung im `admin_log` (wer, wann, was), das dam
    Die Fläche liegt danach als GeoJSON an der Anfrage.
    Mehrere Zonen werden vorher zu einem MultiPolygon vereinigt. Dann liegt ein Punkt im Gebiet, wenn ein Polygon ihn im Außenring hat und nicht in einem seiner eigenen Löcher. Das heutige `inArea` in `stadt-challenge.ts` („in irgendeinem Außenring und in keinem Innenring“) passt nur für eine Zone: Ein Loch in Zone A würde sonst Teile von Zone B ausstanzen, die es überdecken. Den Mittelpunkt verankert nur das Raster. Bei Kommunen ist es wie heute der Ort mit dem Namen der Kommune, bei gezeichneten Flächen und Zonen ein Punkt in der Fläche nahe ihrem Schwerpunkt.
 2. **Vorschau** gleich nach dem Absenden, ohne etwas anzulegen, wie `--probe`: Kacheln, spielbar, Reichweite, Mittelpunkt. Das Ergebnis geht an die Anfrage, damit Timothy es bei der Prüfung sieht.
-3. **Anlegen** nach der Freigabe: Raster, OpenStreetMap, `buildTiles` mit der Fläche als `inArea`, dann die Challenge über eine Funktion nur für den Dienst. Danach kommen die Umrisse in den Speicher, und der Status wechselt auf „angelegt“ mit Verweis auf die Challenge. Kommune und Gemeindeschlüssel stehen an der Challenge (Spalte `municipality` aus der Erststart-Migration der Session `app-wie-prototyp`).
+3. **Anlegen** nach der Freigabe: Kacheln mit Mittelpunkt in der Fläche aus dem globalen Raster, ihre Werte aus `osm_tiles` (bis 28.11.2026: eigenes Raster, Overpass und `buildTiles`), dann die Challenge über eine Funktion nur für den Dienst. Danach kommen die Umrisse in den Speicher, und der Status wechselt auf „angelegt“ mit Verweis auf die Challenge. Kommune und Gemeindeschlüssel stehen an der Challenge (Spalte `municipality` aus der Erststart-Migration der Session `app-wie-prototyp`).
 
 `stadt-challenge.ts` trennt dafür „Fläche besorgen“ und „aus Fläche anlegen“, abgestimmt mit der Session `demo-daten`, die das Skript gebaut hat. Die Edge Function `create_challenge` bleibt für Kreise, die ein Admin in der App anlegt.
 
@@ -330,7 +330,7 @@ Vor dem ersten fremden Veranstalter müssen Impressum, Datenschutzerklärung, Ve
 - **Mails ohne SMTP:** Supabase schickt Anmeldelinks dann nur an Adressen aus dem Team des Supabase-Projekts, höchstens zwei pro Stunde, und lässt die Vorlagen im kostenlosen Tarif nicht ändern (kein Code in der Mail). Für echte Veranstalter braucht es den Mailversand.
 - **Anlegen in der App** steht nicht im `admin_log`, nur Starten, Beenden und Löschen. `admin_create_challenge` müsste dafür `game.log_admin` aufrufen.
 - **Kreis und Zeichnung** sind gebaut, aber im Browser nur mit Kommunen von Ende zu Ende geprüft. Ob die App mit einer gelöschten Challenge zurechtkommt, ist weiter ungeprüft.
-- **Postleitzahlgebiete:** Vollständigkeit in OpenStreetMap und Lizenz prüfen. Das Gegenstück für die Suche ist die Tabelle `place` aus dem technischen Konzept.
-- **Suche beim Tippen** im Formular braucht eigene Daten (Gemeindeverzeichnis, Postleitzahlen), weil der öffentliche Nominatim-Dienst Vorschläge beim Tippen nicht erlaubt. Gedacht ist dieselbe Tabelle `place` wie für den Erststart (technisches Konzept, „Offen“). Die gibt es noch nicht: Der Erststart sucht bisher nur Challenges nach Name und Kommune (`search_challenges`), die Web-App nimmt bis dahin ihr Gemeindeverzeichnis ohne Postleitzahlen. Kommt `place`, ersetzt sie `gemeinden.json`.
+- **Postleitzahlgebiete:** Vollständigkeit in OpenStreetMap prüfen (Lizenz ODbL wie die übrigen Daten). Für die Suche gibt es sie als `osm.place` (`search_places`).
+- **Suche beim Tippen** im Formular braucht eigene Daten, weil der öffentliche Nominatim-Dienst Vorschläge beim Tippen nicht erlaubt. Seit 28.11.2026 sucht die Web-App in `osm.place` (`search_places`, ersetzt `gemeinden.json`). Der Erststart der App sucht bisher nur Challenges nach Name und Kommune (`search_challenges`) und kann dieselbe Tabelle für Postleitzahlen nutzen.
 - **Kommunen mit Auftrag:** Wie eine Stadt als „amtlich“ gekennzeichnet wird und ob sie dann selbst Regelwerte ändern darf, kommt mit der ersten Kommune.
 - **Zweiter Super-Admin:** Wer es wird, entscheidet sich mit dem Verein.

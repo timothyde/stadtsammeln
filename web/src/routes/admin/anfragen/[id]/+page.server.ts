@@ -15,7 +15,7 @@ export type AdminRequest = {
   template_rules: Record<string, unknown>; overrides: Record<string, unknown>; rules: Record<string, unknown>;
   visibility: string | null; host_public: boolean; admin_changes: Record<string, unknown> | null;
   submitted_at: string | null; reviewed_at: string | null; decided_at: string | null; decision_reason: string | null; closed_reason: string | null;
-  preview: { tiles?: number; playable?: number; reach_m?: number; area_km2?: number; too_large?: boolean; named?: number; osm?: boolean } | null;
+  preview: { tiles?: number; playable?: number; reach_m?: number; area_km2?: number; too_large?: boolean; named?: number; osm?: boolean; osm_date?: string } | null;
   job_task: string | null; job_attempts: number; job_error: string | null;
   challenge_id: string | null; challenge_name: string | null; challenge_status: string | null;
   warnings: DbIssue[]; errors: DbIssue[];
@@ -52,7 +52,7 @@ export const actions: Actions = {
     const ags = str(form, "municipality_ags");
     p.municipality = str(form, "municipality") || null;
     p.municipality_ags = ags || null;
-    if (ags && !p.municipality) p.municipality = municipalityByAgs(ags)?.name ?? null;
+    if (ags && !p.municipality) p.municipality = (await municipalityByAgs(locals, ags))?.name ?? null;
     for (const f of ["starts_at", "ends_at"]) {
       const raw = str(form, f);
       p[f] = raw ? fromLocalInput(raw) ?? raw : "";

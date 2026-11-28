@@ -1,6 +1,6 @@
 {
   "duration_seconds": 3024000,
-  "tiles": "built",
+  "tiles": "walkable",
   "tile_edge_m": 75,
   "min_tile_seconds": 180,
   "pot_start": 15,
