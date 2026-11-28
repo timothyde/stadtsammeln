@@ -29,6 +29,10 @@ declare
   v_rt record;
   v_rp record;
   v_total integer;
+  v_team_min integer;
+  v_named integer;
+  v_small integer;
+  v_member_small boolean;
 begin
   select id into v_leader from auth.users where email = 'demo-leitung@demo.stadtsammeln.invalid';
   select * into v_ch from game.challenge where created_by = v_leader;
@@ -37,6 +41,20 @@ begin
   end if;
   select count(*) into v_playable from game.tile where challenge_id = v_ch.id and playable;
   select id into v_member from auth.users where email = 'demo-01@demo.stadtsammeln.invalid';
+
+  -- Teams mit Farbe und Namen für alle: ab public_team_min aktiven Mitgliedern. Kleinere stehen auf
+  -- der Karte als gesäubert und in der Rangliste als „Ein kleines Team“, außer für ihre Mitglieder.
+  v_team_min := (v_ch.rules ->> 'public_team_min')::integer;
+  select count(*) filter (where x.members >= v_team_min), count(*) filter (where x.members < v_team_min)
+  into v_named, v_small
+  from (select te.id, (select count(*) from game.team_member m where m.team_id = te.id and m.until is null) as members
+        from game.team te
+        where te.challenge_id = v_ch.id and not te.is_open
+          and exists (select 1 from game.score sc where sc.team_id = te.id)) x;
+  select count(*) < v_team_min into v_member_small
+  from game.team_member m
+  where m.until is null and m.team_id = (select team_id from game.team_member
+                                         where user_id = v_member and challenge_id = v_ch.id and until is null);
 
   -- Frisches Konto: anonym angemeldet, Alter bestätigt, Einladungscode eingegeben.
   insert into auth.users (id, aud, role, is_anonymous, created_at, updated_at)
@@ -88,21 +106,24 @@ begin
        case when v_who = 'Mitglied' then h.team_name = 'Grüne Füchse' and h.team_rank is not null and h.my_points > 0
             else h.team_is_open and h.team_rank is null and h.my_points = 0 end,
        format('team=%s platz=%s teampunkte=%s meine=%s', h.team_name, h.team_rank, h.team_points, h.my_points)),
-      (v_who, 'map_public: alle spielbaren Kacheln, mehrere Teamfarben',
-       p.n = v_playable and p.colors >= 4,
-       format('kacheln=%s farben=%s', p.n, p.colors)),
+      (v_who, 'map_public: alle spielbaren Kacheln, Farben der Teams ab public_team_min',
+       p.n = v_playable and p.colors = v_named and v_named >= 3,
+       format('kacheln=%s farben=%s erwartet=%s', p.n, p.colors, v_named)),
       (v_who, 'map_public: kräftig und blass in Teamfarbe, gesäubert',
        p.strong_color > 0 and p.pale_color > 0 and p.cared > 0,
        format('kräftig=%s blass=%s gesäubert=%s', p.strong_color, p.pale_color, p.cared)),
-      (v_who, 'map_public: offen mit kleinem und großem Topf',
-       p.open_small > 0 and p.open_big > 0,
+      -- Nach zwei Wochen ist unter den Regeln der Kommune keine gewertete Kachel wieder offen, offen sind
+      -- die unberührten, und deren Topf ist voll.
+      (v_who, 'map_public: unberührte Kacheln offen mit großem Topf',
+       p.open_big > 0,
        format('topf_klein=%s topf_mittel=%s topf_groß=%s', p.open_small, p.open_mid, p.open_big)),
       (v_who, 'map_team',
        case when v_who = 'Mitglied' then t.ours_strong > 0 and t.ours_pale > 0 else t.n = 0 end,
        format('zeilen=%s eigene_kräftig=%s eigene_blass=%s umkämpft=%s fremd_mit_minuten=%s',
               t.n, t.ours_strong, t.ours_pale, t.contested, t.foreign_with_minutes)),
-      (v_who, 'ranking_team: fünf Teams mit Punkten, offenes Team außer Konkurrenz',
-       v_rt.ranked = 5 and v_rt.hidden = 0 and v_rt.open_outside = 1,
+      (v_who, 'ranking_team: fünf Teams mit Punkten, kleine ohne Namen, Sammelteam außer Konkurrenz',
+       v_rt.ranked = 5 and v_rt.hidden = v_small - case when v_who = 'Mitglied' and v_member_small then 1 else 0 end
+         and v_rt.open_outside = 1,
        v_rt.list),
       (v_who, 'ranking_person: gefüllt',
        v_rp.n >= 20 and v_rp.top > 0 and (v_who = 'Frisch' or v_rp.me = 1),
@@ -147,7 +168,7 @@ begin
      format('wertungen=%s abweichend=%s', v_total, v_n));
 
   -- Zustand je Kachel: zuletzt gewertet, Teamfarbe und „umkämpft“ wie game.update_owner zum Zeitpunkt der
-  -- letzten Wertung, öffentlicher Stand gleich (foreign_delay 0).
+  -- letzten Wertung. Der öffentliche Stand ist gleich, weil jede Runde länger als foreign_delay zurückliegt.
   with last as (
     select distinct on (sc.tile_key) sc.tile_key, sc.scored_at
     from game.score sc where sc.challenge_id = v_ch.id
@@ -182,7 +203,7 @@ begin
     ('Regeln', 'Zuletzt gewertet, Teamfarbe und umkämpft wie zur letzten Wertung',
      p.bad_time = 0 and p.bad_owner = 0 and p.bad_contested = 0 and p.tiles > 0,
      format('kacheln=%s abweichend: zeit=%s farbe=%s umkämpft=%s', p.tiles, p.bad_time, p.bad_owner, p.bad_contested)),
-    ('Regeln', 'Öffentlicher Stand gleich dem eigenen (sofort sichtbar)', p.bad_public = 0,
+    ('Regeln', 'Öffentlicher Stand gleich dem eigenen (nach foreign_delay)', p.bad_public = 0,
      format('abweichend=%s', p.bad_public));
 
   -- Wertung erst ab der Mindestzeit des Tages, eine je Person, Kachel und Tag (die Tabelle erzwingt das).

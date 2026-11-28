@@ -87,8 +87,9 @@ begin
     perform public.join_challenge(v_ch.invite_code);
     if p.team is not null then
       if p.founder then
-        -- Zwei große Teams sind offen (Beitritt ohne Code), die übrigen nur mit Code.
-        perform public.create_team(v_ch.id, p.team, p.color, p.team in ('Zangenbande', 'Sack & Pack'));
+        -- Die zwei kleinen Teams sind offen (Beitritt ohne Code), die drei großen nur mit Code: Sie
+        -- haben mindestens public_team_min (5) Mitglieder und stehen deshalb mit Schloss in der Teamliste.
+        perform public.create_team(v_ch.id, p.team, p.color, p.team in ('Grüne Füchse', 'Krümelkommando'));
       else
         select code into v_code from game.team where challenge_id = v_ch.id and name = p.team;
         perform public.join_challenge(v_code);

@@ -1,24 +1,4 @@
 {
   "duration_seconds": 3024000,
-  "tiles": "built",
-  "tile_edge_m": 75,
-  "min_tile_seconds": 180,
-  "pot_start": 15,
-  "pot_step": 1,
-  "pot_interval": 86400,
-  "pot_max": 30,
-  "fade_strong": 259200,
-  "fade_open": 604800,
-  "team_window": 604800,
-  "round_min": 180,
-  "idle_end": 600,
-  "simulated_counts": true,
-  "photo_required": true,
-  "foreign_delay": 0,
-  "foreign_after_round_end": false,
-  "public_team_min": 3,
-  "active_min": 1,
-  "team_changes_max": 3,
-  "unique_team_colors": true,
-  "visibility": "invite"
+  "tiles": "built"
 }
