@@ -132,6 +132,8 @@ export function mapSvg(dark: boolean) {
   s += "</g>";
   if (dark) s += '<g clip-path="url(#' + id + '-clip)"><rect id="' + id + '-fill" x="0" y="0" width="' + (W + 2).toFixed(1) + '" height="0" fill="#7F77DD"/></g>';
   s += img(v + "-oben");
+  s += '<defs>' + coinSymbol(id) + "</defs>";
+  s += '<g id="' + id + '-lbls" class="ad-lbls" pointer-events="none">' + labelsSvg(dark, new Set(), dark ? S : null) + "</g>";
   if (dark) {
     s += '<polygon id="' + id + '-cur" points="" fill="none" stroke="#FFFFFF" stroke-width="' + (2.6 * k).toFixed(2) + '" stroke-linejoin="round"/>';
     s += '<g id="' + id + '-dot" transform="translate(' + S.x.toFixed(2) + " " + S.y.toFixed(2) + ')"><g transform="scale(' + k.toFixed(3) + ')">' +
@@ -140,4 +142,80 @@ export function mapSvg(dark: boolean) {
     s += '<g transform="translate(' + S.x.toFixed(1) + " " + S.y.toFixed(1) + ')"><circle class="ad-ping" r="11" fill="#2F6FE4" opacity=".5"/><circle r="9.5" fill="#2F6FE4" stroke="#FFFFFF" stroke-width="3.5"/></g>';
   }
   return s + "</g></svg>";
+}
+
+type LabelKind = "value" | "top" | "full" | "done";
+
+// Schilder wie in der App (ios/Stadtsammeln/Views/TilePoints.swift): Füllung, Rand, Schrift, hell und dunkel.
+const PILL: Record<LabelKind, [light: [string, string, string], dark: [string, string, string]]> = {
+  top: [["#EF9F27", "#FFFFFF", "#412402"], ["#EF9F27", "#141325", "#412402"]],
+  full: [["rgba(255,255,255,.97)", "#EF9F27", "#854F0B"], ["rgba(20,19,37,.92)", "#EF9F27", "#F2C77F"]],
+  done: [["rgba(255,255,255,.95)", "#E4E1D8", "#0F6E56"], ["rgba(20,19,37,.9)", "rgba(255,255,255,.2)", "#9FE1CB"]],
+  value: [["rgba(255,255,255,.95)", "#E4E1D8", "#854F0B"], ["rgba(20,19,37,.9)", "rgba(255,255,255,.2)", "#F2C77F"]],
+};
+
+/** Münze wie in der App (Coin.swift), einmal je Karte; die Variante mit hellem Rand für Schilder in Amber. */
+function coinSymbol(id: string) {
+  const coin = '<circle cx="12" cy="12" r="12" fill="#BA7517"/><circle cx="12" cy="12" r="9.36" fill="#EF9F27"/>' +
+    '<path d="M12 5.9l5.28 3.05v6.1L12 18.1l-5.28-3.05v-6.1z" fill="#BA7517"/>';
+  return '<symbol id="' + id + '-coin" viewBox="0 0 24 24">' + coin + "</symbol>" +
+    '<symbol id="' + id + '-coinr" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#FFFFFF"/><g transform="translate(3 3) scale(.75)">' + coin + "</g></symbol>";
+}
+
+/**
+ * Punkte je Kachel wie in der App: was man dort jetzt bekäme, heute schon gewertete mit Haken. Die Zahl ist
+ * hier der ausgedachte Wert aus valueOf, in der App kommt sie vom Server. Hell (Startkarte, herausgezoomt)
+ * stehen nur die wertvollsten und die vollen Töpfe, wo sie sich drängen, bleiben die wertvolleren. Dunkel
+ * (Runde) stehen alle, nur nicht die eigene Kachel unter dem Punkt.
+ */
+export function labelsSvg(dark: boolean, today: Set<number>, hide: Tile | null) {
+  const id = dark ? "dm" : "lm";
+  // Maße des Schilds in der App (13 pt Schrift, 21 pt hoch) in Karteneinheiten. Die Startkarte zeigt hier
+  // mehr von der Stadt als in der App, die Schilder sind deshalb etwas kleiner; in der Runde mit ihrer
+  // Kamera etwa volle Größe.
+  const u = dark ? 0.5 : 0.8;
+  const fs = 13 * u, h = 21 * u, pad = 7 * u, coin = 10 * u, gap = 2 * u;
+  const value = (t: Tile) => (today.has(t.i) ? 0 : valueOf(t));
+  const open = tiles.map(value).filter((v) => v > 0).sort((a, b) => b - a);
+  const cut = open[Math.floor(open.length / 10)];
+  const isTop = (v: number) => open.length > 0 && v > open[open.length - 1] && (cut === open[0] ? v === open[0] : v > cut);
+  const isFull = (t: Tile) => t.kind === "potFull";
+
+  const items = [];
+  for (const t of tiles) {
+    if (t === hide) continue;
+    const v = value(t);
+    const kind: LabelKind = v === 0 ? "done" : isTop(v) ? "top" : isFull(t) ? "full" : "value";
+    if (!dark && kind !== "top" && kind !== "full") continue;
+    const text = "+" + v;
+    // Ziffern gleich breit, etwa 0,6 der Schriftgröße; der Haken ist 12 pt breit.
+    const w = Math.max(h, (kind === "done" ? 12 * u : text.length * 0.6 * fs + gap + coin) + 2 * pad);
+    items.push({ t, kind, text, w, rank: (kind === "top" ? 0 : 1000) - v });
+  }
+  if (!dark) items.sort((a, b) => a.rank - b.rank);
+
+  const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
+  let s = "";
+  for (const it of items) {
+    const { t, kind, w } = it;
+    const box = { x0: t.x - w / 2, y0: t.y - h / 2, x1: t.x + w / 2, y1: t.y + h / 2 };
+    if (!dark) {
+      if (placed.some((p) => box.x0 < p.x1 + 4 && box.x1 > p.x0 - 4 && box.y0 < p.y1 + 4 && box.y1 > p.y0 - 4)) continue;
+      placed.push(box);
+    }
+    const [fill, stroke, ink] = PILL[kind][dark ? 1 : 0];
+    const n = (x: number) => x.toFixed(2);
+    s += '<rect x="' + n(box.x0) + '" y="' + n(box.y0) + '" width="' + n(w) + '" height="' + n(h) + '" rx="' + n(h / 2) + '" fill="' + fill +
+      '" stroke="' + stroke + '" stroke-width="' + n((kind === "top" || kind === "full" ? 1.5 : 0.75) * u) + '"/>';
+    if (kind === "done") {
+      const c = 6 * u;
+      s += '<path d="M' + n(t.x - c) + " " + n(t.y + 0.2 * c) + "l" + n(0.65 * c) + " " + n(0.65 * c) + "l" + n(1.35 * c) + " " + n(-1.5 * c) +
+        '" fill="none" stroke="' + ink + '" stroke-width="' + n(2 * u) + '" stroke-linecap="round" stroke-linejoin="round"/>';
+    } else {
+      const cx = box.x1 - pad - coin;
+      s += '<text x="' + n(cx - gap) + '" y="' + n(t.y + 0.36 * fs) + '" text-anchor="end" fill="' + ink + '">' + it.text + "</text>";
+      s += '<use href="#' + id + (kind === "top" ? "-coinr" : "-coin") + '" x="' + n(cx) + '" y="' + n(t.y - coin / 2) + '" width="' + n(coin) + '" height="' + n(coin) + '"/>';
+    }
+  }
+  return '<g font-size="' + fs + '" font-weight="600" style="font-variant-numeric:tabular-nums">' + s + "</g>";
 }
