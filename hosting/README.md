@@ -2,7 +2,7 @@
 
 Ein Server mit Docker Compose, ohne Coolify (`unterlagen/web.md`, „Betrieb“): Caddy für Zertifikate, Grundkarte und Reverse Proxy, die Web-App (`web/`) und der Anlege-Job (`jobs/anlegen/`). Supabase läuft zunächst in der Cloud.
 
-**Stand:** 28.11.2026. Der Server ist angelegt und eingerichtet, die Dienste laufen noch nicht. Domain und Mailversand sind nicht bestellt.
+**Stand:** 28.11.2026. Live unter https://stadtsammeln.timothy.de: Caddy mit Zertifikat von Let's Encrypt, Web-App und Anlege-Job laufen gegen die Supabase Cloud, Grundkarte vorerst von OpenFreeMap. In Supabase stehen Site-URL und Weiterleitung auf der Domain. Es fehlt noch der Mailversand (SMTP): Bis dahin bleiben Mails des Jobs in der Warteschlange, und Anmeldelinks verschickt Supabase nur an Mitglieder des Projekts.
 
 ## Server
 
