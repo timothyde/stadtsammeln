@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Mitmach-Challenge: Startbildschirm</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#534AB7}a:hover{color:#3C3489}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:inherit}
+button:focus-visible{outline:2px solid #2F6FE4;outline-offset:2px}
+.scr{animation:fade .28s ease-out}
+.hex,.hx,.hxi{clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.hx{position:absolute;width:35.5px;height:41px;transition:transform .15s}
+.hx:hover{transform:scale(1.08)}
+.hxi{position:absolute;inset:3px}
+.hxl{width:56.8px;height:65.6px}
+.hxl .hxi{inset:4px}
+.sel{transform:scale(1.16);z-index:2}
+.pulse{animation:pulse 1.6s ease-in-out infinite}
+.flip{animation:flip .9s cubic-bezier(.3,1.5,.5,1)}
+.pop{animation:pop .6s cubic-bezier(.3,1.6,.5,1)}
+.me{position:absolute;width:12px;height:12px;margin:-9px 0 0 -9px;border-radius:50%;background:#2F6FE4;border:3px solid #FFFFFF;animation:ping 2s ease-out infinite;pointer-events:none;z-index:3}
+.sheet{animation:up .34s cubic-bezier(.2,.9,.3,1)}
+.backdrop{animation:dim .2s ease-out}
+.toast{animation:toast 2.6s ease-out forwards}
+.rowin{animation:rowin .4s ease-out both}
+.flash{animation:flash .35s ease-out forwards}
+.bar{transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes dim{from{opacity:0}to{opacity:1}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+@keyframes flip{0%{transform:scale(.2) rotate(-120deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(47,111,228,.55)}100%{box-shadow:0 0 0 18px rgba(47,111,228,0)}}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes toast{0%{opacity:0;transform:translate(-50%,24px) scale(.9)}12%{opacity:1;transform:translate(-50%,0) scale(1)}85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-12px)}}
+@keyframes rowin{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
+@keyframes flash{from{opacity:.95}to{opacity:0}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F7F6F2; font-family: Inter, system-ui, sans-serif; color: #1B1A24">
+
+<sc-if value="{{isStart}}" hint-placeholder-val="{{ true }}">
+<div class="scr" style="position: absolute; top: 0; left: 0; right: 0; bottom: 84px; overflow-y: auto; padding: 56px 16px 28px; box-sizing: border-box">
+<div style="background: #26215C; border-radius: 22px; padding: 16px 18px 16px; color: #EEEDFE">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<span style="font-size: 12px; color: #CECBF6">Testrunde Köln · noch 12 Tage</span>
+<button aria-label="Stand teilen" style="width: 44px; height: 44px; margin: -12px -12px -12px 0; display: flex; align-items: center; justify-content: center; color: #CECBF6"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"></path></svg></button>
+</div>
+<button onClick="{{goTeam}}" style="display: flex; align-items: center; gap: 8px; margin-top: 4px; color: #EEEDFE; min-height: 44px">
+<span class="hex" style="width: 20px; height: 23px; background: #AFA9EC; display: block"></span>
+<span style="font-size: 19px; font-weight: 600">Lauftreff Ehrenfeld</span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#CECBF6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+</button>
+<div style="font-size: 12px; color: #CECBF6">Platz 2 von 31 in Köln · Klasse 16–50</div>
+<div style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 36px; font-weight: 600; margin-top: 14px; line-height: 1">{{distStr}} Punkte</div>
+<div style="font-size: 13px; color: #CECBF6; margin-top: 6px">bis Platz 1 · Gassi-Runde Lindenthal</div>
+<div style="height: 8px; background: #3C3489; border-radius: 4px; margin-top: 14px; overflow: hidden"><div class="bar" style="height: 8px; width: {{barPct}}%; background: #7F77DD; border-radius: 4px"></div></div>
+<div style="display: flex; justify-content: space-between; font-size: 11px; color: #CECBF6; margin-top: 6px"><span>Ihr: {{pointsStr}}</span><span>Platz 1: 4.812</span></div>
+</div>
+
+<div style="display: flex; justify-content: space-between; align-items: baseline; margin: 24px 2px 10px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600">Euer Revier</h2>
+<span style="font-size: 12px; color: #5F5E5A">{{ownCount}} Kacheln · {{contested}} umkämpft</span>
+</div>
+<div style="position: relative; height: 236px; border-radius: 18px; overflow: hidden; background: #EFEDE6; border: 1px solid #E4E1D8">
+<sc-for list="{{hexes}}" as="h" hint-placeholder-count="80">
+<button class="hx {{h.cls}}" aria-label="{{h.label}}" onClick="{{h.open}}" style="left: {{h.left}}px; top: {{h.top}}px; background: {{h.rim}}"><span class="hxi" style="background: {{h.fill}}"></span></button>
+</sc-for>
+<div class="me" style="left: {{meX}}px; top: {{meY}}px"></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11px; color: #5F5E5A; margin: 8px 2px 0">
+<span style="display: flex; align-items: center; gap: 5px"><span class="hex" style="width: 10px; height: 11px; background: #7F77DD; display: block"></span>ihr</span>
+<span style="display: flex; align-items: center; gap: 5px"><span class="hex" style="width: 10px; height: 11px; background: #1D9E75; display: block"></span>Gassi-Runde</span>
+<span style="display: flex; align-items: center; gap: 5px"><span class="hex" style="width: 10px; height: 11px; background: #BA7517; display: block"></span>umkämpft</span>
+<span style="display: flex; align-items: center; gap: 5px"><span class="hex" style="width: 10px; height: 11px; background: #F2C77F; display: block"></span>lange niemand da</span>
+<span style="display: flex; align-items: center; gap: 5px"><span class="hex" style="width: 10px; height: 11px; background: #D9D6CC; display: block"></span>offen</span>
+</div>
+
+<h2 style="margin: 26px 2px 10px; font-size: 17px; font-weight: 600">Dein nächster Zug</h2>
+<sc-for list="{{moves}}" as="m" hint-placeholder-count="2">
+<button class="rowin" onClick="{{m.open}}" style="width: 100%; display: flex; align-items: center; gap: 12px; background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 16px; padding: 12px 14px; margin-bottom: 8px; box-sizing: border-box; min-height: 66px">
+<span class="hex {{m.cls}}" style="width: 34px; height: 39px; background: {{m.rim}}; position: relative; flex: none; display: block"><span class="hxi" style="background: {{m.fill}}"></span></span>
+<span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14px; font-weight: 600">{{m.title}}</span><span style="display: block; font-size: 12px; color: #5F5E5A; margin-top: 2px">{{m.sub}}</span></span>
+<span style="font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: {{m.rs}}px; color: {{m.rc}}">{{m.right}}</span>
+</button>
+</sc-for>
+
+<h2 style="margin: 22px 2px 10px; font-size: 17px; font-weight: 600">Du im Team · diese Woche</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 14px; padding: 10px 12px"><div style="font-size: 11px; color: #5F5E5A">Platz im Team</div><div style="font-size: 18px; font-weight: 600; margin-top: 2px">3 von 24</div></div>
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 14px; padding: 10px 12px"><div style="font-size: 11px; color: #5F5E5A">Deine Punkte</div><div style="font-size: 18px; font-weight: 600; margin-top: 2px">{{myStr}}</div></div>
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 14px; padding: 10px 12px"><div style="font-size: 11px; color: #5F5E5A">Wochensieger*in</div><div style="font-size: 15px; font-weight: 600; margin-top: 4px">Mara_K · 940</div></div>
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 14px; padding: 10px 12px"><div style="font-size: 11px; color: #5F5E5A">Säcke</div><div style="font-size: 18px; font-weight: 600; margin-top: 2px">{{sacksStr}}</div></div>
+</div>
+
+<div style="display: flex; justify-content: space-between; align-items: baseline; margin: 24px 2px 10px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600">Wochenserie</h2>
+<span style="font-size: 12px; color: #5F5E5A">{{streakText}}</span>
+</div>
+<div style="display: flex; gap: 4px; background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 16px; padding: 12px 10px">
+<sc-for list="{{weeks}}" as="w" hint-placeholder-count="7">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 5px; flex: 1">
+<span class="hex {{w.cls}}" style="width: 28px; height: 32px; background: {{w.bg}}; display: block"></span>
+<span style="font-size: 11px; color: #5F5E5A">{{w.label}}</span>
+</div>
+</sc-for>
+</div>
+
+<h2 style="margin: 24px 2px 10px; font-size: 17px; font-weight: 600">Verblasst bald</h2>
+<sc-if value="{{hasFading}}" hint-placeholder-val="{{ true }}">
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 16px; padding: 2px 14px">
+<sc-for list="{{fading}}" as="f" hint-placeholder-count="2">
+<button onClick="{{f.open}}" style="display: block; width: 100%; padding: 12px 0; min-height: 44px">
+<span style="display: flex; justify-content: space-between; font-size: 13px"><span style="font-weight: 500">{{f.name}}</span><span style="color: #5F5E5A">{{f.left}}</span></span>
+<span style="display: block; height: 5px; background: #EFEDE6; border-radius: 3px; margin-top: 8px; overflow: hidden"><span style="display: block; height: 5px; width: {{f.pct}}%; background: #AFA9EC; border-radius: 3px"></span></span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{noFading}}" hint-placeholder-val="{{ false }}">
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 16px; padding: 14px; font-size: 13px; color: #5F5E5A">In den nächsten Tagen verblasst keine eurer Kacheln.</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isTeam}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="position: absolute; top: 0; left: 0; right: 0; bottom: 84px; overflow-y: auto; box-sizing: border-box">
+<div style="background: #26215C; color: #EEEDFE; padding: 60px 20px 22px; border-radius: 0 0 28px 28px; text-align: center">
+<span class="hex pop" style="width: 60px; height: 69px; background: #7F77DD; display: block; margin: 0 auto"></span>
+<div style="font-size: 24px; font-weight: 600; margin-top: 12px">Lauftreff Ehrenfeld</div>
+<div style="font-size: 13px; color: #CECBF6; margin-top: 4px">Köln · Klasse 16–50 · 24 Mitglieder</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 18px; text-align: left">
+<div style="background: #3C3489; border-radius: 14px; padding: 10px 12px"><div style="font-size: 11px; color: #CECBF6">Platz in Köln</div><div style="font-size: 20px; font-weight: 600; margin-top: 2px">2</div></div>
+<div style="background: #3C3489; border-radius: 14px; padding: 10px 12px"><div style="font-size: 11px; color: #CECBF6">Punkte</div><div style="font-size: 20px; font-weight: 600; margin-top: 2px">{{pointsStr}}</div></div>
+<div style="background: #3C3489; border-radius: 14px; padding: 10px 12px"><div style="font-size: 11px; color: #CECBF6">Kacheln in eurer Farbe</div><div style="font-size: 20px; font-weight: 600; margin-top: 2px">{{ownCount}}</div></div>
+<div style="background: #3C3489; border-radius: 14px; padding: 10px 12px"><div style="font-size: 11px; color: #CECBF6">Abstand zu Platz 1</div><div style="font-size: 20px; font-weight: 600; margin-top: 2px">{{distStr}}</div></div>
+</div>
+<div style="font-size: 11px; color: #CECBF6; margin-top: 10px; text-align: left">Die Zahl eurer Kacheln sieht nur euer Team.</div>
+</div>
+<div style="padding: 20px 16px 24px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; margin: 0 2px 10px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600">Diese Woche im Team</h2>
+<span style="font-size: 11px; color: #5F5E5A">mit Zustimmung</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 16px; padding: 4px 14px">
+<sc-for list="{{teamWeek}}" as="r" hint-placeholder-count="4">
+<div class="rowin" style="display: flex; align-items: center; gap: 12px; padding: 11px 0; font-size: 14px; font-weight: {{r.fw}}; animation-delay: {{r.delay}}ms">
+<span style="width: 18px; color: #5F5E5A">{{r.rank}}</span><span style="flex: 1">{{r.name}}</span><span style="font-family: 'Space Grotesk', Inter, sans-serif">{{r.pts}}</span>
+</div>
+</sc-for>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 16px; padding: 16px; margin-top: 16px">
+<div style="font-size: 15px; font-weight: 600">Bring jemanden mit</div>
+<div style="font-size: 13px; color: #5F5E5A; margin-top: 4px; line-height: 1.5">Beitritt per Link oder Code. Ein Team, ein Wechsel je Zeitraum.</div>
+<div style="display: flex; gap: 8px; align-items: center; margin-top: 12px">
+<span style="flex: 1; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 20px; font-weight: 600; letter-spacing: 2px; background: #F4F2EC; border-radius: 12px; padding: 10px 12px">LTE-4821</span>
+<button style="height: 46px; padding: 0 16px; border-radius: 23px; background: #534AB7; color: #FFFFFF; font-weight: 600; font-size: 14px">Link teilen</button>
+</div>
+</div>
+<div style="font-size: 12px; color: #5F5E5A; margin: 12px 2px 0; line-height: 1.5">Wer im Team welche Kachel gewertet hat, sieht niemand.</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isRang}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="position: absolute; top: 0; left: 0; right: 0; bottom: 84px; overflow-y: auto; padding: 60px 16px 24px; box-sizing: border-box">
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 30px; font-weight: 600">Ranglisten</h1>
+<div style="font-size: 13px; color: #5F5E5A; margin-top: 4px">Testrunde Köln · Tag 9 von 21</div>
+<div style="display: flex; background: #EAE8E1; border-radius: 14px; padding: 4px; margin-top: 16px">
+<button onClick="{{tabTeams}}" style="flex: 1; height: 40px; border-radius: 11px; text-align: center; font-size: 14px; font-weight: 600; background: {{segTeamsBg}}">Teams</button>
+<button onClick="{{tabPersonen}}" style="flex: 1; height: 40px; border-radius: 11px; text-align: center; font-size: 14px; font-weight: 600; background: {{segPersBg}}">Personen</button>
+</div>
+<sc-if value="{{isTeamsTab}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap">
+<sc-for list="{{klassen}}" as="k" hint-placeholder-count="5">
+<button onClick="{{k.pick}}" style="height: 36px; padding: 0 12px; border-radius: 18px; font-size: 13px; font-weight: 500; border: 1px solid {{k.border}}; background: {{k.bg}}; color: {{k.fg}}">{{k.label}}</button>
+</sc-for>
+</div>
+</sc-if>
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 16px; padding: 4px 6px; margin-top: 12px">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="7">
+<div class="rowin" style="display: flex; align-items: center; gap: 10px; padding: 10px 8px; border-radius: 12px; background: {{r.bg}}; animation-delay: {{r.delay}}ms">
+<span style="width: 18px; font-size: 14px; color: #5F5E5A; text-align: center">{{r.rank}}</span>
+<span class="hex" style="width: 22px; height: 25px; background: {{r.c}}; display: block; flex: none"></span>
+<span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14px; font-weight: 600">{{r.name}}</span><span style="display: block; font-size: 11px; color: #5F5E5A">{{r.sub}}</span></span>
+<span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 16px; font-weight: 600">{{r.pts}}</span>
+</div>
+</sc-for>
+</div>
+<div style="font-size: 12px; color: #5F5E5A; margin: 12px 2px 0; line-height: 1.5">{{rangNote}}</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isIch}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="position: absolute; top: 0; left: 0; right: 0; bottom: 84px; overflow-y: auto; padding: 60px 16px 24px; box-sizing: border-box">
+<div style="display: flex; align-items: center; gap: 14px">
+<span class="hex" style="width: 56px; height: 64px; background: #CECBF6; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 600; color: #26215C">K</span>
+<div><div style="font-size: 22px; font-weight: 600">Krähe17</div><div style="font-size: 13px; color: #5F5E5A; margin-top: 2px">Lauftreff Ehrenfeld · dabei seit 6 Wochen</div></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 18px">
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 14px; padding: 10px 12px"><div style="font-size: 11px; color: #5F5E5A">Punkte</div><div style="font-size: 18px; font-weight: 600; margin-top: 2px">{{myStr}}</div></div>
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 14px; padding: 10px 12px"><div style="font-size: 11px; color: #5F5E5A">Kacheln</div><div style="font-size: 18px; font-weight: 600; margin-top: 2px">{{myTiles}}</div></div>
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 14px; padding: 10px 12px"><div style="font-size: 11px; color: #5F5E5A">Säcke</div><div style="font-size: 18px; font-weight: 600; margin-top: 2px">{{sacksStr}}</div></div>
+</div>
+<h2 style="margin: 24px 2px 10px; font-size: 17px; font-weight: 600">Abzeichen</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{badges}}" as="b" hint-placeholder-count="4">
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px">
+<span class="hex" style="width: 52px; height: 60px; background: {{b.bg}}; display: flex; align-items: center; justify-content: center; color: {{b.fg}}">
+<sc-if value="{{b.ok}}" hint-placeholder-val="{{ true }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if>
+<sc-if value="{{b.locked}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 018 0v4"></path></svg></sc-if>
+</span>
+<div style="font-size: 14px; font-weight: 600">{{b.name}}</div>
+<div style="font-size: 12px; color: #5F5E5A">{{b.sub}}</div>
+</div>
+</sc-for>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 16px; padding: 2px 14px; margin-top: 16px">
+<div style="display: flex; justify-content: space-between; padding: 13px 0; font-size: 14px; border-bottom: 1px solid #EFEDE6"><span>In der Personenrangliste</span><span style="color: #5F5E5A">ja, als Krähe17</span></div>
+<div style="display: flex; justify-content: space-between; padding: 13px 0; font-size: 14px; border-bottom: 1px solid #EFEDE6"><span>Spielregeln und Sicher sammeln</span><span style="color: #5F5E5A">lesen</span></div>
+<div style="padding: 13px 0; font-size: 14px; color: #A32D2D">Konto und Daten löschen</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isRunde}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="position: absolute; inset: 0; background: #141325; color: #EEEDFE">
+<sc-if value="{{runMap}}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; left: 0; right: 0; top: 0; height: 600px; overflow: hidden; background: #1E1C33">
+<sc-for list="{{runHexes}}" as="h" hint-placeholder-count="60">
+<span class="hx hxl {{h.cls}}" style="left: {{h.left}}px; top: {{h.top}}px; background: {{h.rim}}"><span class="hxi" style="background: {{h.fill}}"></span></span>
+</sc-for>
+<div class="me" style="left: 195px; top: 320px"></div>
+</div>
+<div style="position: absolute; left: 0; right: 0; top: 0; padding: 54px 20px 14px; background: rgba(20,19,37,.9)">
+<div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #CECBF6"><span style="display: flex; align-items: center; gap: 8px"><span class="pulse" style="width: 8px; height: 8px; border-radius: 50%; background: #F09595; display: block"></span>Runde läuft</span><span>Sammelzeit {{timeStr}}</span></div>
+<div style="font-size: 20px; font-weight: 600; margin-top: 6px">{{roundName}}</div>
+</div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; background: #141325; border-radius: 28px 28px 0 0; padding: 18px 20px 30px; box-sizing: border-box">
+<div style="display: flex; align-items: center; gap: 16px">
+<div style="position: relative; width: 104px; height: 104px; flex: none">
+<svg width="104" height="104" viewBox="0 0 104 104" aria-hidden="true"><circle cx="52" cy="52" r="44" fill="none" stroke="#2E2B4D" stroke-width="10"></circle><circle cx="52" cy="52" r="44" fill="none" transform="rotate(-90 52 52)" style="stroke: {{ringColor}}; stroke-width: 10px; stroke-linecap: round; stroke-dasharray: 276.5; stroke-dashoffset: {{ringOffsetSmall}}; transition: stroke-dashoffset .12s linear, stroke .4s"></circle></svg>
+<span class="hex {{ringHexCls}}" style="position: absolute; left: 37px; top: 34px; width: 30px; height: 35px; background: {{ringHexBg}}; display: block"></span>
+</div>
+<div style="flex: 1; min-width: 0">
+<div style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 40px; font-weight: 600; line-height: 1">{{ringBig}}</div>
+<div style="font-size: 13px; color: #CECBF6; margin-top: 6px">{{ringSmall}}</div>
+</div>
+<button onClick="{{toggleSpar}}" aria-label="Sparansicht ohne Karte" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #CECBF6; align-self: flex-start"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"></path></svg></button>
+</div>
+<div style="font-size: 15px; margin-top: 14px">{{ringHint}}</div>
+<div style="font-size: 11px; color: #9C98C7; margin-top: 4px; line-height: 1.5">Das helle Sechseck ist deine Kachel, es füllt sich in eurer Farbe. Prototyp: Die Zeit läuft 100-mal schneller.</div>
+<sc-if value="{{safety}}" hint-placeholder-val="{{ false }}">
+<div class="rowin" style="background: #26215C; border-radius: 16px; padding: 12px 14px; margin-top: 12px; font-size: 13px; line-height: 1.5; color: #EEEDFE">Feste Handschuhe, möglichst eine Greifzange. Spritzen nie anfassen, sondern dem Mängelmelder melden. Nur auf Gehwegen, Plätzen und Grünflächen, nie auf der Fahrbahn.</div>
+</sc-if>
+<div style="display: flex; gap: 10px; margin-top: 16px">
+<button onClick="{{toggleSafety}}" style="flex: 1; height: 54px; border-radius: 27px; border: 1px solid #534AB7; color: #EEEDFE; text-align: center; font-weight: 500; font-size: 15px">Sicherheit</button>
+<button onClick="{{endRound}}" style="flex: 1.4; height: 54px; border-radius: 27px; background: #EEEDFE; color: #26215C; text-align: center; font-weight: 600; font-size: 15px">Runde beenden</button>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{runSpar}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; padding: 60px 24px 32px; box-sizing: border-box; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #CECBF6"><span style="display: flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #F09595; display: block" class="pulse"></span>Runde läuft</span><span>Sammelzeit {{timeStr}}</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center; margin-top: 2px">
+<div style="font-size: 22px; font-weight: 600">{{roundName}}</div>
+<button onClick="{{toggleSpar}}" style="height: 44px; padding: 0 4px 0 12px; display: flex; align-items: center; gap: 6px; color: #CECBF6; font-size: 13px; font-weight: 500"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"></path><path d="M9 4v14M15 6v14"></path></svg>Karte</button>
+</div>
+<div style="position: relative; width: 264px; height: 264px; margin: 34px auto 0">
+<svg width="264" height="264" viewBox="0 0 264 264" aria-hidden="true">
+<circle cx="132" cy="132" r="112" fill="none" stroke="#2E2B4D" stroke-width="16"></circle>
+<circle cx="132" cy="132" r="112" fill="none" transform="rotate(-90 132 132)" style="stroke: {{ringColor}}; stroke-width: 16px; stroke-linecap: round; stroke-dasharray: 703.7; stroke-dashoffset: {{ringOffset}}; transition: stroke-dashoffset .12s linear, stroke .4s"></circle>
+</svg>
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center">
+<span class="hex {{ringHexCls}}" style="width: 30px; height: 35px; background: {{ringHexBg}}; display: block"></span>
+<div style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 50px; font-weight: 600; margin-top: 10px; line-height: 1">{{ringBig}}</div>
+<div style="font-size: 13px; color: #CECBF6; margin-top: 8px; max-width: 170px">{{ringSmall}}</div>
+</div>
+</div>
+<div style="text-align: center; font-size: 15px; color: #EEEDFE; margin-top: 24px">{{ringHint}}</div>
+<div style="text-align: center; font-size: 11px; color: #9C98C7; margin-top: 6px">Prototyp: Die Zeit läuft 100-mal schneller.</div>
+<sc-if value="{{safety}}" hint-placeholder-val="{{ false }}">
+<div class="rowin" style="background: #26215C; border-radius: 16px; padding: 12px 14px; margin-top: 16px; font-size: 13px; line-height: 1.5; color: #EEEDFE">Feste Handschuhe, möglichst eine Greifzange. Spritzen nie anfassen, sondern dem Mängelmelder melden. Nur auf Gehwegen, Plätzen und Grünflächen, nie auf der Fahrbahn.</div>
+</sc-if>
+<div style="margin-top: auto; display: flex; gap: 10px">
+<button onClick="{{toggleSafety}}" style="flex: 1; height: 54px; border-radius: 27px; border: 1px solid #534AB7; color: #EEEDFE; text-align: center; font-weight: 500; font-size: 15px">Sicherheit</button>
+<button onClick="{{endRound}}" style="flex: 1.4; height: 54px; border-radius: 27px; background: #EEEDFE; color: #26215C; text-align: center; font-weight: 600; font-size: 15px">Runde beenden</button>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+<div class="toast" role="status" style="position: absolute; left: 50%; top: 150px; background: #EF9F27; color: #412402; padding: 12px 20px; border-radius: 24px; font-weight: 600; font-size: 15px; white-space: nowrap">Kachel gewertet · +{{roundVal}}</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isFoto}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="position: absolute; inset: 0; background: #0E0D18; color: #EEEDFE; display: flex; flex-direction: column; padding: 58px 20px 30px; box-sizing: border-box">
+<div style="font-size: 22px; font-weight: 600">Sackfoto</div>
+<div style="font-size: 13px; color: #CECBF6; margin-top: 6px; line-height: 1.5">Nur das Gesammelte fotografieren, keine Personen, Kennzeichen oder Hauseingänge.</div>
+<div style="position: relative; margin-top: 16px; height: 320px; border-radius: 22px; background: #24223A; overflow: hidden; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{noPhoto}}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; inset: 28px; border: 2px dashed #534AB7; border-radius: 18px"></div>
+<div style="font-size: 14px; color: #CECBF6">Beutel in den Rahmen</div>
+</sc-if>
+<sc-if value="{{photo}}" hint-placeholder-val="{{ false }}">
+<div class="pop" style="display: flex; flex-direction: column; align-items: center; gap: 12px">
+<svg width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="#AFA9EC" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l-1 13H7z"></path><path d="M9 8V6a3 3 0 016 0v2"></path></svg>
+<div style="font-size: 14px; color: #CECBF6">Foto aufgenommen</div>
+</div>
+</sc-if>
+<sc-if value="{{flash}}" hint-placeholder-val="{{ false }}"><div class="flash" style="position: absolute; inset: 0; background: #FFFFFF"></div></sc-if>
+</div>
+<sc-if value="{{noPhoto}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; align-items: center; margin-top: 30px">
+<button aria-label="Foto aufnehmen" onClick="{{takePhoto}}" style="width: 78px; height: 78px; border-radius: 50%; border: 4px solid #EEEDFE; display: flex; align-items: center; justify-content: center"><span style="width: 60px; height: 60px; border-radius: 50%; background: #EEEDFE; display: block"></span></button>
+<div style="font-size: 12px; color: #CECBF6; margin-top: 12px">Ohne Foto zählt die Runde nicht.</div>
+</div>
+</sc-if>
+<sc-if value="{{photo}}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 15px; font-weight: 600; margin-top: 20px">Wie viel ist es?</div>
+<div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap">
+<sc-for list="{{mengen}}" as="o" hint-placeholder-count="4">
+<button onClick="{{o.pick}}" style="height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid {{o.border}}; background: {{o.bg}}; color: {{o.fg}}; font-size: 14px; font-weight: 500">{{o.label}}</button>
+</sc-for>
+</div>
+<div style="font-size: 12px; color: #CECBF6; margin-top: 10px">Die Menge zählt nicht für die Punkte, nur für die Säcke.</div>
+<sc-if value="{{hasHint}}" hint-placeholder-val="{{ false }}"><div style="font-size: 13px; color: #F2C77F; margin-top: 8px">{{hint}}</div></sc-if>
+<button onClick="{{toWohin}}" style="margin-top: 22px; height: 54px; border-radius: 27px; background: #EEEDFE; color: #26215C; font-weight: 600; font-size: 15px; text-align: center; width: 100%">Weiter</button>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isWohin}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="position: absolute; inset: 0; background: #F7F6F2; padding: 56px 20px 30px; box-sizing: border-box; display: flex; flex-direction: column">
+<button aria-label="Zurück zum Foto" onClick="{{backFoto}}" style="width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<h1 style="margin: 8px 0 0; font-size: 26px; font-weight: 600; line-height: 1.2">Wohin kommt der Sack?</h1>
+<div style="font-size: 14px; color: #5F5E5A; margin-top: 8px; line-height: 1.5">Säcke nie im öffentlichen Raum abstellen, auch nicht kurz neben Papierkörben oder an der Haltestelle.</div>
+<div style="display: flex; flex-direction: column; gap: 10px; margin-top: 20px">
+<sc-for list="{{wohinOpts}}" as="o" hint-placeholder-count="2">
+<button onClick="{{o.pick}}" style="display: flex; gap: 14px; align-items: center; background: #FFFFFF; border: 2px solid {{o.border}}; border-radius: 18px; padding: 16px; min-height: 76px; box-sizing: border-box">
+<span style="width: 22px; height: 22px; border-radius: 50%; border: 2px solid {{o.ring}}; display: flex; align-items: center; justify-content: center; flex: none"><span style="width: 12px; height: 12px; border-radius: 50%; background: {{o.dot}}; display: block"></span></span>
+<span><span style="display: block; font-size: 15px; font-weight: 600">{{o.label}}</span><span style="display: block; font-size: 12px; color: #5F5E5A; margin-top: 3px">{{o.sub}}</span></span>
+</button>
+</sc-for>
+</div>
+<sc-if value="{{hasHint}}" hint-placeholder-val="{{ false }}"><div style="font-size: 13px; color: #854F0B; margin-top: 12px">{{hint}}</div></sc-if>
+<button onClick="{{finish}}" style="margin-top: auto; height: 54px; border-radius: 27px; background: #534AB7; color: #FFFFFF; font-weight: 600; font-size: 15px; text-align: center; width: 100%">Runde abschließen</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isFertig}}" hint-placeholder-val="{{ false }}">
+<div class="scr" style="position: absolute; inset: 0; background: #26215C; color: #EEEDFE; padding: 64px 20px 30px; box-sizing: border-box; display: flex; flex-direction: column; overflow-y: auto">
+<sc-if value="{{scoredRound}}" hint-placeholder-val="{{ true }}">
+<span class="hex flip" style="width: 84px; height: 97px; background: #7F77DD; display: block; margin: 0 auto"></span>
+<div class="pop" style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 68px; font-weight: 600; text-align: center; margin-top: 18px; line-height: 1">+{{shown}}</div>
+<div style="text-align: center; font-size: 14px; color: #CECBF6; margin-top: 8px">Punkte für Lauftreff Ehrenfeld</div>
+<div style="text-align: center; font-size: 16px; font-weight: 600; margin-top: 14px">{{doneLine}}</div>
+<div style="background: #3C3489; border-radius: 16px; padding: 4px 14px; margin-top: 20px">
+<div style="display: flex; justify-content: space-between; padding: 10px 0; font-size: 14px; border-bottom: 1px solid #534AB7"><span>Grundwert</span><span>5</span></div>
+<div style="display: flex; justify-content: space-between; padding: 10px 0; font-size: 14px"><span>Topf {{roundTopfStr}}</span><span>{{roundTopfPts}}</span></div>
+</div>
+<div style="background: #3C3489; border-radius: 16px; padding: 14px; margin-top: 10px">
+<div style="display: flex; justify-content: space-between; font-size: 14px"><span>Abstand zu Platz 1</span><span style="font-weight: 600">{{oldDistStr}} → {{newDistStr}}</span></div>
+<div style="height: 8px; background: #26215C; border-radius: 4px; margin-top: 10px; overflow: hidden"><div class="bar" style="height: 8px; width: {{fertigPct}}%; background: #7F77DD; border-radius: 4px"></div></div>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; background: #3C3489; border-radius: 16px; padding: 12px 14px; margin-top: 10px">
+<span class="hex pop" style="width: 26px; height: 30px; background: #F2C77F; display: block"></span>
+<span style="font-size: 14px">Wochenserie: {{streakNum}} Wochen in Folge</span>
+</div>
+</sc-if>
+<sc-if value="{{notScored}}" hint-placeholder-val="{{ false }}">
+<span class="hex" style="width: 84px; height: 97px; background: #534AB7; display: block; margin: 40px auto 0"></span>
+<div style="text-align: center; font-size: 24px; font-weight: 600; margin-top: 20px">Noch nicht gewertet</div>
+<div style="text-align: center; font-size: 15px; color: #CECBF6; margin-top: 10px; line-height: 1.5">{{minIn}} von 10 Minuten in dieser Kachel. Heute noch {{restMin}}, dann zählt sie.</div>
+</sc-if>
+<button onClick="{{backStart}}" style="margin-top: auto; height: 54px; border-radius: 27px; background: #EEEDFE; color: #26215C; font-weight: 600; font-size: 15px; text-align: center; width: 100%; flex: none">Zurück zum Start</button>
+</div>
+</sc-if>
+
+<sc-if value="{{tabsVisible}}" hint-placeholder-val="{{ true }}">
+<nav style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; background: #FFFFFF; border-top: 1px solid #E4E1D8; display: flex; justify-content: space-around; align-items: flex-start; padding-top: 6px; box-sizing: border-box; z-index: 5">
+<button onClick="{{goStart}}" style="width: 64px; min-height: 48px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 500; color: {{cStart}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"></path><path d="M5 10v10h14V10"></path></svg>Start</button>
+<button onClick="{{goTeam}}" style="width: 64px; min-height: 48px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 500; color: {{cTeam}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"></path><path d="M16 4.5a3.5 3.5 0 010 7"></path><path d="M18 14.2c2.2.7 3.5 2.8 3.5 5.8"></path></svg>Team</button>
+<button onClick="{{startHere}}" aria-label="Runde starten" style="width: 76px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; color: #26215C; margin-top: -28px"><span style="width: 62px; height: 62px; border-radius: 50%; background: #534AB7; display: flex; align-items: center; justify-content: center; border: 4px solid #F7F6F2; box-sizing: border-box"><svg width="24" height="24" viewBox="0 0 24 24" fill="#FFFFFF" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg></span>Runde</button>
+<button onClick="{{goRang}}" style="width: 64px; min-height: 48px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 500; color: {{cRang}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 01-8 0z"></path><path d="M8 6H5a3 3 0 003 4"></path><path d="M16 6h3a3 3 0 01-3 4"></path><path d="M12 13v4"></path><path d="M8 20h8"></path></svg>Ranglisten</button>
+<button onClick="{{goIch}}" style="width: 64px; min-height: 48px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 500; color: {{cIch}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"></path></svg>Ich</button>
+</nav>
+</sc-if>
+
+<sc-if value="{{sheetOpen}}" hint-placeholder-val="{{ false }}">
+<button class="backdrop" aria-label="Schließen" onClick="{{closeSheet}}" style="position: absolute; inset: 0; background: rgba(20,19,37,.45); z-index: 10"></button>
+<div class="sheet" role="dialog" aria-label="{{sh.title}}" style="position: absolute; left: 0; right: 0; bottom: 0; z-index: 11; background: #FFFFFF; border-radius: 26px 26px 0 0; padding: 10px 20px 30px">
+<div style="width: 40px; height: 5px; border-radius: 3px; background: #D9D6CC; margin: 0 auto 14px"></div>
+<div style="display: flex; gap: 12px; align-items: center">
+<span class="hex {{sh.cls}}" style="width: 44px; height: 51px; background: {{sh.rim}}; position: relative; flex: none; display: block"><span class="hxi" style="background: {{sh.fill}}"></span></span>
+<div style="flex: 1; min-width: 0"><div style="font-size: 19px; font-weight: 600">{{sh.title}}</div><div style="font-size: 12px; color: #5F5E5A; margin-top: 3px">{{sh.chip}}</div></div>
+<button aria-label="Schließen" onClick="{{closeSheet}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #5F5E5A"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px">
+<sc-for list="{{sh.facts}}" as="f" hint-placeholder-count="3">
+<div style="background: #F4F2EC; border-radius: 12px; padding: 10px"><div style="font-size: 11px; color: #5F5E5A">{{f.l}}</div><div style="font-size: 14px; font-weight: 600; margin-top: 3px">{{f.v}}</div></div>
+</sc-for>
+</div>
+<div style="font-size: 14px; color: #45443F; line-height: 1.5; margin: 14px 0 16px">{{sh.text}}</div>
+<button onClick="{{sh.start}}" style="width: 100%; height: 54px; border-radius: 27px; background: #534AB7; color: #FFFFFF; font-weight: 600; font-size: 15px; text-align: center">{{sh.cta}}</button>
+<button onClick="{{toggleReport}}" style="width: 100%; height: 44px; margin-top: 6px; font-size: 13px; font-weight: 500; color: #534AB7; text-align: center">Hier wurde nicht gesammelt?</button>
+<sc-if value="{{report}}" hint-placeholder-val="{{ false }}">
+<div class="rowin" style="font-size: 12px; color: #45443F; line-height: 1.5; background: #F4F2EC; border-radius: 12px; padding: 10px 12px">Melden geht mit Foto in der Kachel, in der du stehst, bis 48 Stunden nach der letzten Wertung, und bringt keine Punkte. Ablagerungen und Spritzen bitte über den Mängelmelder der Stadt.</div>
+</sc-if>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { screen: 'start', sheet: null, report: false, target: 'spiel', secs: 0, scored: false, toast: false, safety: false, roundVal: 0, roundTopfStr: '', roundTopfPts: 0, photo: false, flash: false, menge: '', wohin: '', hint: '', captured: {}, gained: 0, shown: 0, barNew: false, total: 0, sacks: 3, weekDone: false, spar: false, rangTab: 'teams', klasse: 'alle' };
+    this.map = this.buildMap();
+  }
+
+  componentWillUnmount() { this.stopTimers(); }
+
+  stopTimers() {
+    clearInterval(this.timer); clearInterval(this.counter);
+    clearTimeout(this.t1); clearTimeout(this.t2); clearTimeout(this.t3);
+  }
+
+  buildMap() {
+    let seed = 21;
+    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const dx = 37.5, dy = 31.5, out = [];
+    for (let row = 0; row < 9; row++) {
+      for (let col = -1; col < 11; col++) {
+        const cx = col * dx + (row % 2 ? dx / 2 : 0) + 14;
+        const cy = row * dy + 14;
+        const v = cx - (205 + 26 * Math.sin(cy / 38));
+        const u = rnd();
+        let kind;
+        if (Math.abs(v) < 19) kind = v < 0 ? 'kampfUns' : 'kampfSie';
+        else if (v < 0) kind = u < .55 ? 'uns' : u < .72 ? 'unsBlass' : u < .8 ? 'gepflegt' : 'offen';
+        else kind = u < .58 ? 'sie' : u < .74 ? 'sieBlass' : 'offen';
+        out.push({ id: 'h' + row + '_' + col, cx: cx, cy: cy, kind: kind, topf: kind === 'offen' ? Math.round(4 + rnd() * 22) : 0 });
+      }
+    }
+    let seed2 = 77;
+    const rnd2 = () => (seed2 = seed2 * 16807 % 2147483647) / 2147483647;
+    for (let row = -4; row < 14; row++) {
+      for (let col = -5; col < 15; col++) {
+        if (row >= 0 && row < 9 && col >= -1 && col < 11) continue;
+        const cx = col * dx + (Math.abs(row) % 2 ? dx / 2 : 0) + 14;
+        const cy = row * dy + 14;
+        const v = cx - (205 + 26 * Math.sin(cy / 38));
+        const u = rnd2();
+        let kind;
+        if (Math.abs(v) < 19) kind = v < 0 ? 'kampfUns' : 'kampfSie';
+        else if (v < 0) kind = u < .55 ? 'uns' : u < .72 ? 'unsBlass' : u < .8 ? 'gepflegt' : 'offen';
+        else kind = u < .58 ? 'sie' : u < .74 ? 'sieBlass' : 'offen';
+        out.push({ id: 'x' + row + '_' + col, cx: cx, cy: cy, kind: kind, topf: kind === 'offen' ? Math.round(4 + rnd2() * 22) : 0, extra: true });
+      }
+    }
+    const free = h => h.id.charAt(0) === 'h' && h.cx > 20 && h.cx < 340 && h.cy > 20 && h.cy < 220;
+    const near = (x, y, pred) => out.filter(h => free(h) && pred(h)).sort((a, b) => Math.hypot(a.cx - x, a.cy - y) - Math.hypot(b.cx - x, b.cy - y))[0];
+    const set = (h, id, kind, topf) => { if (!h) return; h.id = id; h.kind = kind; if (topf !== undefined) h.topf = topf; };
+    set(near(185, 120, h => h.kind === 'kampfSie'), 'spiel', 'kampfSie');
+    set(near(70, 185, h => true), 'halt', 'offen', 30);
+    set(near(105, 50, h => h.kind !== 'kampfUns'), 'neben', 'unsBlass');
+    set(near(50, 110, h => h.kind !== 'kampfUns'), 'schul', 'unsBlass');
+    return out;
+  }
+
+  hexById(id) { return this.map.find(h => h.id === id); }
+
+  fillOf(kind, topf) {
+    const c = { uns: '#7F77DD', unsBlass: '#CECBF6', sie: '#1D9E75', sieBlass: '#9FE1CB', gepflegt: '#B4B2A9', kampfUns: '#7F77DD', kampfSie: '#1D9E75' }[kind];
+    return c || (topf >= 24 ? '#F2C77F' : topf >= 12 ? '#F6E0B9' : '#D9D6CC');
+  }
+
+  meta(h) {
+    const cap = !!this.state.captured[h.id];
+    const k = cap ? 'uns' : h.kind;
+    const names = { spiel: 'Spielplatz Körnerstraße', halt: 'Haltestelle Venloer Str./Gürtel', neben: 'Ecke Körner-/Wahlenstraße', schul: 'Wahlenstraße' };
+    const D = {
+      uns: ['Eure Kachel', 'Lauftreff Ehrenfeld · kräftig', 'Gepflegt', 'noch 9 Tage', 4, 1, 'Gepflegt hält 15 Tage, ab Tag 8 wird die Farbe blass.'],
+      unsBlass: ['Eure Kachel', 'Lauftreff Ehrenfeld · blass', 'Gepflegt', h.id === 'schul' ? 'noch 4 Tage' : 'noch 2 Tage', 26, 1, 'Eine Runde hier hält sie für euch.'],
+      sie: ['Kachel der Gassi-Runde', 'Gassi-Runde Lindenthal', 'Teamminuten', 'Gassi 34 · ihr 0', 6, 1, 'Die Farbe bekommt das Team mit den meisten Teamminuten in 15 Tagen.'],
+      sieBlass: ['Kachel der Gassi-Runde', 'Gassi-Runde Lindenthal · blass', 'Teamminuten', 'Gassi 12 · ihr 0', 20, 1, 'Noch zwei Runden, dann gehört sie euch.'],
+      kampfSie: ['Umkämpfte Kachel', 'umkämpft · Gassi-Runde führt', 'Teamminuten', 'Gassi 30 · ihr 22', 18, 1.5, 'Zehn Minuten Sammeln holen sie zu euch zurück.'],
+      kampfUns: ['Umkämpfte Kachel', 'umkämpft · ihr führt knapp', 'Teamminuten', 'ihr 26 · Gassi 21', 12, 1.5, 'Ihr führt knapp. Eine Runde sichert sie.'],
+      gepflegt: ['Kachel des offenen Teams', 'gepflegt · ohne Teamfarbe', 'Gepflegt', 'noch 6 Tage', 8, 1, 'Wer ohne Team sammelt, hält Kacheln neutral. Eine Runde färbt sie für euch.'],
+      offen: ['Offene Kachel', h.topf >= 24 ? 'offen · Topf voll' : 'offen', 'Zuletzt', h.topf >= 24 ? 'vor 3 Wochen' : 'vor ' + Math.max(2, Math.round(h.topf / 2)) + ' Tagen', h.topf, h.id === 'halt' ? 2 : 1, 'Je länger niemand hier war, desto mehr bringt sie.']
+    };
+    let d = D[k];
+    if (cap) d = ['Eure Kachel', 'Lauftreff Ehrenfeld · gerade gewertet', 'Gepflegt', 'noch 15 Tage', 0, 1, 'Gerade von dir gewertet. Der Topf füllt sich wieder.'];
+    const lage = d[5] === 2 ? ' · belebt' : d[5] === 1.5 ? ' · gemischt' : '';
+    const topfPts = Math.round(d[4] * d[5]);
+    const topfStr = d[5] > 1 ? d[4] + ' × ' + String(d[5]).replace('.', ',') : String(d[4]);
+    return { title: names[h.id] || d[0], chip: d[1] + lage, fl: d[2], fv: d[3], topfPts: topfPts, topfStr: topfStr, val: 5 + topfPts, text: d[6], kind: k };
+  }
+
+  openSheet(id) { this.setState({ sheet: id, report: false }); }
+
+  startRound(id) {
+    this.stopTimers();
+    this.setState({ screen: 'runde', sheet: null, target: id, secs: 0, scored: false, toast: false, safety: false, roundVal: 0 });
+    this.timer = setInterval(() => this.tick(), 100);
+  }
+
+  tick() {
+    const s = this.state;
+    const secs = s.secs + 10;
+    if (!s.scored && secs >= 600) {
+      const m = this.meta(this.hexById(s.target));
+      const cap = Object.assign({}, s.captured);
+      cap[s.target] = true;
+      this.setState({ secs: secs, scored: true, toast: true, roundVal: m.val, roundTopfStr: m.topfStr, roundTopfPts: m.topfPts, captured: cap });
+      clearTimeout(this.t1);
+      this.t1 = setTimeout(() => this.setState({ toast: false }), 2600);
+    } else {
+      this.setState({ secs: secs });
+    }
+    if (secs >= 1800) clearInterval(this.timer);
+  }
+
+  endRound() {
+    clearInterval(this.timer);
+    this.setState({ screen: 'foto', photo: false, flash: false, menge: '', wohin: '', hint: '', toast: false });
+  }
+
+  takePhoto() {
+    this.setState({ photo: true, flash: true });
+    clearTimeout(this.t3);
+    this.t3 = setTimeout(() => this.setState({ flash: false }), 380);
+  }
+
+  toWohin() {
+    if (!this.state.menge) { this.setState({ hint: 'Wähle die Menge, auch ein halber Sack zählt.' }); return; }
+    this.setState({ screen: 'wohin', hint: '' });
+  }
+
+  finish() {
+    const s = this.state;
+    if (!s.wohin) { this.setState({ hint: 'Wähle aus, wohin der Sack kommt.' }); return; }
+    const add = { halb: 0.5, '1': 1, '2': 2, '3': 3 }[s.menge] || 0;
+    const g = s.scored ? s.roundVal : 0;
+    this.setState({ screen: 'fertig', gained: g, shown: 0, barNew: false, total: s.total + g, sacks: s.sacks + add, weekDone: s.weekDone || s.scored, hint: '' });
+    clearInterval(this.counter);
+    this.counter = setInterval(() => {
+      const t = this.state;
+      if (t.shown >= t.gained) { clearInterval(this.counter); return; }
+      this.setState({ shown: Math.min(t.gained, t.shown + Math.max(1, Math.ceil(t.gained / 24))) });
+    }, 40);
+    clearTimeout(this.t2);
+    this.t2 = setTimeout(() => this.setState({ barNew: true }), 450);
+  }
+
+  renderVals() {
+    const s = this.state;
+    const fmt = n => n.toLocaleString('de-DE');
+    const LEAD = 4812;
+    const points = 3970 + s.total;
+    const my = 612 + s.total;
+    const go = screen => () => this.setState({ screen: screen, sheet: null });
+
+    let own = 0, cont = 0, meX = 0, meY = 0;
+    const hexes = this.map.filter(h => !h.extra).map(h => {
+      const cap = !!s.captured[h.id];
+      const k = cap ? 'uns' : h.kind;
+      const c = k.indexOf('kampf') === 0;
+      const visible = h.cx > -6 && h.cx < 364 && h.cy < 250;
+      if (visible && (k === 'uns' || k === 'unsBlass' || k === 'kampfUns')) own++;
+      if (visible && c) cont++;
+      if (h.id === 'spiel') { meX = h.cx; meY = h.cy; }
+      const f = this.fillOf(k, h.topf);
+      return { left: (h.cx - 17.75).toFixed(1), top: (h.cy - 20.5).toFixed(1), fill: f, rim: c ? '#BA7517' : f, cls: (c ? 'pulse' : '') + (cap ? ' flip' : '') + (s.sheet === h.id ? ' sel' : ''), label: this.meta(h).title, open: () => this.openSheet(h.id) };
+    });
+
+    const mv = (id, sub, right, rc, rs) => {
+      const h = this.hexById(id); const m = this.meta(h); const c = m.kind.indexOf('kampf') === 0; const f = this.fillOf(m.kind, h.topf);
+      return { title: m.title, sub: sub, right: right || '+' + m.val, rc: rc, rs: rs, rim: c ? '#BA7517' : f, fill: f, cls: c ? 'pulse' : '', open: () => this.openSheet(id) };
+    };
+    const moves = [];
+    if (!s.captured.halt) moves.push(mv('halt', '4 Min. · 3 Wochen niemand da', null, '#854F0B', 19));
+    if (!s.captured.spiel) moves.push(mv('spiel', 'Hier stehst du · Gassi führt mit 8 Teamminuten', 'Zurückholen', '#534AB7', 14));
+    if (moves.length < 2 && !s.captured.neben) moves.push(mv('neben', '2 Min. · verblasst in 2 Tagen', null, '#854F0B', 19));
+    if (moves.length < 2 && !s.captured.schul) moves.push(mv('schul', '5 Min. · verblasst in 4 Tagen', null, '#854F0B', 19));
+
+    const fading = [['neben', 'noch 2 Tage', 13], ['schul', 'noch 4 Tage', 27]].filter(x => !s.captured[x[0]]).map(x => ({ name: this.meta(this.hexById(x[0])).title, left: x[1], pct: x[2], open: () => this.openSheet(x[0]) }));
+
+    const weeks = [42, 43, 44, 45, 46, 47, 48].map((kw, i) => {
+      let bg = '#E7E4DB', cls = '';
+      if (i >= 1 && i <= 5) bg = '#7F77DD';
+      if (i === 6) { if (s.weekDone) { bg = '#7F77DD'; cls = 'pop'; } else { bg = '#CECBF6'; cls = 'pulse'; } }
+      return { label: 'KW ' + kw, bg: bg, cls: cls };
+    });
+    const streakNum = s.weekDone ? 6 : 5;
+
+    let sh = { title: '', chip: '', cls: '', rim: '#FFFFFF', fill: '#FFFFFF', facts: [], text: '', cta: '', start: () => {} };
+    if (s.sheet) {
+      const h = this.hexById(s.sheet); const m = this.meta(h); const c = m.kind.indexOf('kampf') === 0; const f = this.fillOf(m.kind, h.topf);
+      sh = { title: m.title, chip: m.chip, cls: c ? 'pulse' : '', rim: c ? '#BA7517' : f, fill: f, facts: [{ l: m.fl, v: m.fv }, { l: 'Topf', v: m.topfStr }, { l: 'Für dich', v: '+' + m.val }], text: m.text, cta: h.id === 'spiel' ? 'Runde hier starten' : 'Hinlaufen und Runde starten', start: () => this.startRound(h.id) };
+    }
+
+    const teams = [
+      { n: 'Gassi-Runde Lindenthal', k: '16–50', p: 4812, c: '#1D9E75' },
+      { n: 'Lauftreff Ehrenfeld', k: '16–50', p: points, c: '#7F77DD', me: true },
+      { n: 'Büro Deutz · Etage 4', k: '6–15', p: 2655, c: '#D85A30' },
+      { n: 'Kita-Eltern Sülz', k: '6–15', p: 2410, c: '#D4537E' },
+      { n: 'Chor Nippes', k: '16–50', p: 1980, c: '#378ADD' },
+      { n: 'WG Agnesviertel', k: '2–5', p: 1240, c: '#BA7517' },
+      { n: 'Sportverein Kalk', k: 'über 50', p: 1105, c: '#5F5E5A' }
+    ];
+    let rows;
+    if (s.rangTab === 'teams') {
+      rows = teams.filter(t => s.klasse === 'alle' || t.k === s.klasse).sort((a, b) => b.p - a.p).map((t, i) => ({ rank: String(i + 1), name: t.n, sub: 'Klasse ' + t.k, pts: fmt(t.p), c: t.c, bg: t.me ? '#EEEDFE' : '#FFFFFF', delay: i * 45 }));
+      if (s.klasse === 'alle') rows.push({ rank: '–', name: 'Offenes Team Köln', sub: 'außer Konkurrenz', pts: '9.140', c: '#B4B2A9', bg: '#FFFFFF', delay: rows.length * 45 });
+    } else {
+      rows = [['Mara_K', 940], ['kalk_läufer', 902], ['Fenja', 811], ['Jonas_R', 701], ['Du · Krähe17', my, true], ['Rheinblick', 598], ['Ole', 540]].sort((a, b) => b[1] - a[1]).map((p, i) => ({ rank: String(i + 1), name: p[0], sub: 'Pseudonym', pts: fmt(p[1]), c: p[2] ? '#7F77DD' : '#CECBF6', bg: p[2] ? '#EEEDFE' : '#FFFFFF', delay: i * 45 }));
+    }
+    const klassen = ['alle', '2–5', '6–15', '16–50', 'über 50'].map(k => {
+      const on = s.klasse === k;
+      return { label: k === 'alle' ? 'Alle' : k, bg: on ? '#26215C' : '#FFFFFF', fg: on ? '#FFFFFF' : '#1B1A24', border: on ? '#26215C' : '#D9D6CC', pick: () => this.setState({ klasse: k }) };
+    });
+    const teamWeek = [['Mara_K', 940], ['Jonas_R', 701], ['Du · Krähe17', my, true], ['Fenja', 455]].sort((a, b) => b[1] - a[1]).map((r, i) => ({ rank: String(i + 1), name: r[0], pts: fmt(r[1]), fw: r[2] ? 600 : 400, delay: i * 50 }));
+
+    const mengen = [['halb', 'halber Sack'], ['1', '1'], ['2', '2'], ['3', '3 oder mehr']].map(o => {
+      const on = s.menge === o[0];
+      return { label: o[1], bg: on ? '#EEEDFE' : 'transparent', fg: on ? '#26215C' : '#EEEDFE', border: on ? '#EEEDFE' : '#534AB7', pick: () => this.setState({ menge: o[0], hint: '' }) };
+    });
+    const wohinOpts = [['tonne', 'Nehme ich mit in meine Restmülltonne', 'bis zu einem vollen Sack'], ['abhol', 'Zum Abholort meiner angemeldeten Aktion', 'mehr als ein Sack nur als angemeldete Aktion']].map(o => {
+      const on = s.wohin === o[0];
+      return { label: o[1], sub: o[2], border: on ? '#534AB7' : '#E4E1D8', ring: on ? '#534AB7' : '#B4B2A9', dot: on ? '#534AB7' : 'transparent', pick: () => this.setState({ wohin: o[0], hint: '' }) };
+    });
+
+    const kach = Math.min(s.secs, 600);
+    const mmss = x => Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0');
+    const target = this.hexById(s.target);
+    const before = points - s.gained;
+    const SC = 1.6;
+    const runHexes = target ? this.map.map(h => {
+      const left = 195 + (h.cx - target.cx) * SC - 28.4;
+      const top = 320 + (h.cy - target.cy) * SC - 32.8;
+      if (left < -60 || left > 400 || top < -70 || top > 600) return null;
+      if (h.id === target.id) {
+        const orig = this.fillOf(h.kind, h.topf);
+        const pct = Math.round(kach / 6);
+        return { left: left.toFixed(1), top: top.toFixed(1), rim: '#FFFFFF', fill: s.scored ? '#7F77DD' : 'linear-gradient(to top, #7F77DD ' + pct + '%, ' + orig + ' ' + pct + '%)', cls: s.scored ? 'flip' : 'pulse' };
+      }
+      const k = s.captured[h.id] ? 'uns' : h.kind;
+      const c = k.indexOf('kampf') === 0;
+      const f = this.fillOf(k, h.topf);
+      return { left: left.toFixed(1), top: top.toFixed(1), rim: c ? '#BA7517' : f, fill: f, cls: c ? 'pulse' : '' };
+    }).filter(Boolean) : [];
+    const tab = (name, active) => active ? '#534AB7' : '#6B6A66';
+    const scr = s.screen;
+
+    return {
+      isStart: scr === 'start', isTeam: scr === 'team', isRang: scr === 'rang', isIch: scr === 'ich', isRunde: scr === 'runde', isFoto: scr === 'foto', isWohin: scr === 'wohin', isFertig: scr === 'fertig',
+      tabsVisible: ['start', 'team', 'rang', 'ich'].indexOf(scr) >= 0,
+      cStart: tab('start', scr === 'start'), cTeam: tab('team', scr === 'team'), cRang: tab('rang', scr === 'rang'), cIch: tab('ich', scr === 'ich'),
+      goStart: go('start'), goTeam: go('team'), goRang: go('rang'), goIch: go('ich'),
+      startHere: () => this.startRound('spiel'),
+      distStr: fmt(LEAD - points), pointsStr: fmt(points), barPct: (points / LEAD * 100).toFixed(1),
+      hexes: hexes, ownCount: own, contested: cont, meX: meX.toFixed(1), meY: meY.toFixed(1),
+      moves: moves, fading: fading, hasFading: fading.length > 0, noFading: fading.length === 0,
+      myStr: fmt(my), sacksStr: fmt(s.sacks), myTiles: 14 + Object.keys(s.captured).length,
+      weeks: weeks, streakNum: streakNum, streakText: s.weekDone ? '6 Wochen · diese Woche geschafft' : '5 Wochen · diese Woche noch offen',
+      sheetOpen: !!s.sheet, sh: sh, report: s.report,
+      closeSheet: () => this.setState({ sheet: null }), toggleReport: () => this.setState({ report: !s.report }),
+      rows: rows, klassen: klassen, isTeamsTab: s.rangTab === 'teams', teamWeek: teamWeek,
+      tabTeams: () => this.setState({ rangTab: 'teams' }), tabPersonen: () => this.setState({ rangTab: 'personen' }),
+      segTeamsBg: s.rangTab === 'teams' ? '#FFFFFF' : 'transparent', segPersBg: s.rangTab === 'personen' ? '#FFFFFF' : 'transparent',
+      rangNote: s.rangTab === 'teams' ? 'Endgültig sieben Tage nach dem Ende, die ersten drei Plätze werden vorher geprüft.' : 'Nur wer zugestimmt hat, erscheint hier, und nur unter Pseudonym.',
+      badges: [
+        { name: 'Erste Runde', sub: 'erreicht', ok: true, locked: false, bg: '#7F77DD', fg: '#FFFFFF' },
+        { name: 'Wochenserie 4', sub: 'erreicht', ok: true, locked: false, bg: '#7F77DD', fg: '#FFFFFF' },
+        { name: 'Wochenserie 12', sub: 'noch ' + (12 - streakNum) + ' Wochen', ok: false, locked: true, bg: '#E7E4DB', fg: '#5F5E5A' },
+        { name: 'Mitgebracht', sub: '0 von 1 Person', ok: false, locked: true, bg: '#E7E4DB', fg: '#5F5E5A' }
+      ],
+      timeStr: mmss(s.secs), roundName: target ? this.meta(target).title : '',
+      ringOffset: (703.7 * (1 - kach / 600)).toFixed(1), ringColor: s.scored ? '#EF9F27' : '#7F77DD',
+      ringBig: s.scored ? '+' + s.roundVal : mmss(kach), ringSmall: s.scored ? 'Punkte · Kachel gewertet' : 'von 10:00 in dieser Kachel',
+      ringHint: s.scored ? 'Weiter sammeln oder Runde beenden' : (s.secs < 120 ? 'Bleib in diesem Sechseck' : 'Noch ' + Math.ceil((600 - kach) / 60) + ' Min., dann zählt die Kachel'),
+      ringHexBg: s.scored ? '#7F77DD' : (target ? this.fillOf(target.kind, target.topf) : '#7F77DD'), ringHexCls: s.scored ? 'flip' : '',
+      runHexes: runHexes, runMap: !s.spar, runSpar: s.spar, toggleSpar: () => this.setState({ spar: !s.spar }),
+      ringOffsetSmall: (276.5 * (1 - kach / 600)).toFixed(1),
+      roundVal: s.roundVal, toast: s.toast, safety: s.safety,
+      toggleSafety: () => this.setState({ safety: !s.safety }), endRound: () => this.endRound(),
+      photo: s.photo, noPhoto: !s.photo, flash: s.flash, takePhoto: () => this.takePhoto(), mengen: mengen,
+      hint: s.hint, hasHint: !!s.hint, toWohin: () => this.toWohin(), wohinOpts: wohinOpts,
+      backFoto: () => this.setState({ screen: 'foto', hint: '' }), finish: () => this.finish(),
+      scoredRound: s.scored, notScored: !s.scored, shown: s.shown,
+      doneLine: s.target === 'spiel' ? 'Der Spielplatz ist wieder eure Farbe.' : (target ? this.meta(target).title : '') + ' ist jetzt eure Farbe.',
+      roundTopfStr: s.roundTopfStr, roundTopfPts: s.roundTopfPts,
+      oldDistStr: fmt(LEAD - before), newDistStr: fmt(LEAD - points), fertigPct: ((s.barNew ? points : before) / LEAD * 100).toFixed(1),
+      minIn: Math.floor(kach / 60), restMin: 10 - Math.floor(kach / 60),
+      backStart: () => this.setState({ screen: 'start', sheet: null })
+    };
+  }
+}
+</script>
+</body>
+</html>
