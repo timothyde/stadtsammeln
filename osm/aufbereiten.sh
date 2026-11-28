@@ -1,15 +1,20 @@
 #!/usr/bin/env bash
-# Bereitet den Deutschland-Auszug von OpenStreetMap auf und lädt Kacheln, Grenzen und Suche in die
-# Datenbank (osm/README.md). Braucht osmium-tool, Deno und psql.
+# Bereitet einen Auszug von OpenStreetMap (ein Land oder ganz Deutschland) auf und lädt Kacheln,
+# Grenzen und Suche in die Datenbank (osm/README.md). Braucht osmium-tool, Deno und psql.
 #
-#   osm/aufbereiten.sh laden-auszug   Auszug von Geofabrik holen (gut 4,5 GB) und prüfen
-#   osm/aufbereiten.sh rechnen        Merkmale filtern, Kacheln und Grenzen rechnen (TSV)
-#   osm/aufbereiten.sh einspielen     TSV in die Datenbank, osm.take_over()
+#   osm/aufbereiten.sh laden-auszug   Auszug von Geofabrik holen (NRW knapp 1 GB, Deutschland 4,9 GB) und prüfen
+#   osm/aufbereiten.sh rechnen        Merkmale filtern, Kacheln und Grenzen rechnen, nach osm/daten/
+#   osm/aufbereiten.sh einspielen     osm/daten/ in die Datenbank, osm.take_over(); braucht keinen Auszug
 #   osm/aufbereiten.sh alles          alle drei nacheinander
 #
 # Umgebung:
+#   REGION   Name bei Geofabrik: ein Land (Standard nordrhein-westfalen) oder germany. Bei einem Land
+#            bleiben nur dessen Gemeinden, Kreise und Stadtteile und die Postleitzahlen darin.
 #   OSM_DIR  Arbeitsordner (Standard ~/Library/Caches/stadtsammeln/osm), nie im Repository
-#   PBF      Auszug (Standard $OSM_DIR/germany-latest.osm.pbf)
+#   PBF      Auszug (Standard $OSM_DIR/$REGION-latest.osm.pbf)
+#   STAND    Stand des Auszugs (JJJJ-MM-TT), nur nötig, wenn der Auszug keinen im Kopf trägt
+#   QUELLE   Herkunft für osm.stand (Standard „Geofabrik <Datei>“)
+#   DATEN    fertige Tabellen (Standard osm/daten, im Repository)
 #   PSQL     psql-Aufruf; Standard die lokale Supabase im Docker. Für die Cloud etwa
 #            PSQL='psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1' (Verbindung nie ins Log)
 #   TEILE    parallele Rechner für die Kacheln (Standard 8)
@@ -17,13 +22,28 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+REGION="${REGION:-nordrhein-westfalen}"
 OSM_DIR="${OSM_DIR:-$HOME/Library/Caches/stadtsammeln/osm}"
-PBF="${PBF:-$OSM_DIR/germany-latest.osm.pbf}"
+PBF="${PBF:-$OSM_DIR/$REGION-latest.osm.pbf}"
 PSQL="${PSQL:-docker exec -i supabase_db_stadtsammeln psql -U postgres -d postgres -X -q -v ON_ERROR_STOP=1}"
 TEILE="${TEILE:-8}"
+DATEN="${DATEN:-osm/daten}"
 NAH="${NAH:-}"
-WORK="$OSM_DIR/arbeit"
-URL="https://download.geofabrik.de/europe/germany-latest.osm.pbf"
+WORK="$OSM_DIR/arbeit-$REGION"
+# Erste Stellen des Gemeindeschlüssels je Land, leer = ganz Deutschland.
+case "$REGION" in
+  germany) LAND="" ;;
+  schleswig-holstein) LAND=01 ;; hamburg) LAND=02 ;; niedersachsen) LAND=03 ;; bremen) LAND=04 ;;
+  nordrhein-westfalen) LAND=05 ;; hessen) LAND=06 ;; rheinland-pfalz) LAND=07 ;; baden-wuerttemberg) LAND=08 ;;
+  bayern) LAND=09 ;; saarland) LAND=10 ;; berlin) LAND=11 ;; brandenburg) LAND=12 ;;
+  mecklenburg-vorpommern) LAND=13 ;; sachsen) LAND=14 ;; sachsen-anhalt) LAND=15 ;; thueringen) LAND=16 ;;
+  *) echo "Unbekannte REGION: $REGION" >&2; exit 2 ;;
+esac
+if [ "$REGION" = germany ]; then
+  URL="https://download.geofabrik.de/europe/germany-latest.osm.pbf"
+else
+  URL="https://download.geofabrik.de/europe/germany/$REGION-latest.osm.pbf"
+fi
 DENO=(deno run --allow-read --allow-write --v8-flags=--max-old-space-size=6144)
 
 laden_auszug() {
@@ -49,7 +69,14 @@ laden_auszug() {
 }
 
 stand() {
-  osmium fileinfo -g header.option.osmosis_replication_timestamp "$PBF" | cut -c1-10
+  local s
+  s="$(osmium fileinfo -g header.option.osmosis_replication_timestamp "$PBF" | cut -c1-10)"
+  s="${s:-${STAND:-}}"
+  if ! [[ "$s" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+    echo "Der Auszug trägt keinen Stand im Kopf, bitte STAND=JJJJ-MM-TT setzen." >&2
+    exit 1
+  fi
+  echo "$s"
 }
 
 rechnen() {
@@ -62,20 +89,37 @@ rechnen() {
   osmium export -O -c osm/export.json -f geojsonseq --geometry-types=point,polygon -o "$WORK/grenzen.geojsonseq" "$WORK/grenzen.osm.pbf"
   echo "Gefiltert und exportiert nach $((SECONDS - t0)) s"
   "${DENO[@]}" osm/grenzen.ts "$WORK/grenzen.geojsonseq" "$WORK/grenzen.tsv" "$WORK/orte.tsv"
+  if [ -n "$LAND" ]; then
+    # Nur das Land: Gemeinden, Kreise und das Land selbst nach Schlüssel (Spalten ags und rs). Stadtteile
+    # und Postleitzahlen ohne Schlüssel bleiben, take_over behält nur die in einer Gemeinde.
+    awk -F'\t' -v land="$LAND" '$3 == "postal_code" || $2 == 9 || $2 == 10 || index($5, land) == 1 || index($6, land) == 1' \
+      "$WORK/grenzen.tsv" > "$WORK/grenzen.land.tsv"
+    mv "$WORK/grenzen.land.tsv" "$WORK/grenzen.tsv"
+  fi
   "${DENO[@]}" osm/kacheln.ts teilen "$WORK/kacheln.geojsonseq" "$WORK/bloecke"
   seq 1 "$TEILE" | xargs -P "$TEILE" -I{} "${DENO[@]}" osm/kacheln.ts rechnen "$WORK/bloecke" "{}/$TEILE" $NAH
   cat "$WORK"/bloecke/kacheln-*.tsv > "$WORK/kacheln.tsv"
-  echo "$(wc -l < "$WORK/kacheln.tsv" | tr -d ' ') Kacheln, $(wc -l < "$WORK/grenzen.tsv" | tr -d ' ') Grenzen nach $((SECONDS - t0)) s"
+  local kacheln grenzen f
+  kacheln="$(wc -l < "$WORK/kacheln.tsv" | tr -d ' ')"
+  grenzen="$(wc -l < "$WORK/grenzen.tsv" | tr -d ' ')"
+  # Fertige Tabellen ins Repository, gepackt ohne Zeitstempel (gleiche Daten, gleiche Datei).
+  mkdir -p "$DATEN"
+  for f in kacheln grenzen orte; do gzip -n -6 -c "$WORK/$f.tsv" > "$DATEN/$f.tsv.gz"; done
+  printf 'stand=%s\nregion=%s\nquelle=%s\nkacheln=%s\ngrenzen=%s\n' \
+    "$(stand)" "$REGION" "${QUELLE:-Geofabrik $(basename "$PBF")}" "$kacheln" "$grenzen" > "$DATEN/stand"
+  echo "$kacheln Kacheln, $grenzen Grenzen nach $((SECONDS - t0)) s, in $DATEN: $(du -sh "$DATEN" | cut -f1)"
 }
 
 einspielen() {
-  local s
-  s="$(stand)"
+  local s q
+  s="$(sed -n 's/^stand=//p' "$DATEN/stand")"
+  q="$(sed -n 's/^quelle=//p' "$DATEN/stand" | tr -d "'")"
+  [[ "$s" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "Kein Stand in $DATEN/stand." >&2; exit 1; }
   $PSQL -c "truncate osm.load_tile, osm.load_boundary, osm.load_place"
-  $PSQL -c "\\copy osm.load_tile from stdin" < "$WORK/kacheln.tsv"
-  $PSQL -c "\\copy osm.load_boundary from stdin" < "$WORK/grenzen.tsv"
-  $PSQL -c "\\copy osm.load_place from stdin" < "$WORK/orte.tsv"
-  $PSQL -c "select osm.take_over('$s', 'Geofabrik $(basename "$PBF")')"
+  gzip -dc "$DATEN/kacheln.tsv.gz" | $PSQL -c "\\copy osm.load_tile from stdin"
+  gzip -dc "$DATEN/grenzen.tsv.gz" | $PSQL -c "\\copy osm.load_boundary from stdin"
+  gzip -dc "$DATEN/orte.tsv.gz" | $PSQL -c "\\copy osm.load_place from stdin"
+  $PSQL -c "select osm.take_over('$s', '$q')"
 }
 
 case "${1:-}" in
