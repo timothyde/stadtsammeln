@@ -19,6 +19,9 @@ struct ProfileView: View {
           head
           facts.padding(.top, 18)
           settings.padding(.top, 16)
+          #if DEBUG
+          pointsDebug.padding(.top, 16)
+          #endif
           roundsCard
           challengeCard
           if app.isAdmin {
@@ -154,6 +157,24 @@ struct ProfileView: View {
       if !last { Rectangle().fill(Palette.divider).frame(height: 1) }
     }
   }
+
+  #if DEBUG
+  /// Versuch „Punkte im Sechseck“: Varianten nur im Debug-Build.
+  private var pointsDebug: some View {
+    Menu {
+      Picker("Punkte auf der Karte", selection: Binding(get: { app.tilePoints }, set: { app.tilePoints = $0 })) {
+        ForEach(TilePointsStyle.allCases) { Text($0.title).tag($0) }
+      }
+    } label: {
+      row("Punkte auf der Karte (Debug)", value: app.tilePoints.title, chevron: true, last: true)
+    }
+    .buttonStyle(.plain)
+    .padding(.horizontal, 14)
+    .padding(.vertical, 2)
+    .background(Palette.card, in: RoundedRectangle(cornerRadius: 16))
+    .overlay(RoundedRectangle(cornerRadius: 16).stroke(Palette.border))
+  }
+  #endif
 
   // MARK: Runden
 
