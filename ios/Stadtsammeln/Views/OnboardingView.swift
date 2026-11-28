@@ -110,6 +110,7 @@ struct JoinView: View {
         }
         .padding(24)
       }
+      .background(Palette.background)
       .navigationDestination(isPresented: $showAdmin) { AdminView() }
     }
   }

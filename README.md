@@ -2,7 +2,7 @@
 
 Arbeitstitel für die Mitmach-Challenge, entstanden auf dem AI for Good Retreat (27.–29.11.2026): wie das Stadtradeln, nur fürs Müllsammeln. Teams sammeln in Sechseck-Kacheln Punkte, wer dorthin geht, wo lange niemand war, bekommt mehr, und Kommunen vergleichen, wie viel ihres bebauten Gebiets gepflegt ist. Kostenlos und Open Source unter AGPL, zuerst als native iOS-App mit Supabase, danach Android.
 
-**Stand:** 28.11.2026
+**Stand:** 28.11.2026, Kurztest gebaut
 
 ## Inhalt
 
@@ -10,10 +10,39 @@ Arbeitstitel für die Mitmach-Challenge, entstanden auf dem AI for Good Retreat 
 |---|---|
 | `unterlagen/` | [Gamification-Konzept](unterlagen/konzept.md) (Teams, Kacheln, Wertung, Gegencheck, Datenschutz; Fassung 2 nach einem Rat aus Verteidiger und fünf Kritikern), [technisches Konzept](unterlagen/technik.md) (Architektur, Datenmodell, Challenges, Fahrplan), [Protokoll des Rats](unterlagen/rat-protokoll.md) und [Recherche](unterlagen/recherche.md) zu ähnlichen Apps |
 | `prototyp/` | Quelle des [klickbaren Prototyps des Startbildschirms](https://claude.ai/artifact/Srix2UzQBzSLTPiUT7yGSh) vom 27.11.2026 (Design-Artifact: `Main.dc.html` mit `canvas.json`) |
+| `supabase/` | Migrationen (Schema `game`, Regeln als SQL, Sichten, Speicher, Cron), Edge Functions `create_challenge` und `delete_challenge`, Prüfung der Wertung in `checks/scoring.sql` |
+| `ios/` | SwiftUI-App (XcodeGen-Projekt `project.yml`, erzeugtes `Stadtsammeln.xcodeproj`) |
+| `scripts/` | `ios-config.sh` (Verbindung für die App), `admin-setzen.sh` (Admin-Rolle) |
 
-Der Code kommt daneben: `ios/`, später `android/`, und `supabase/` mit Schema, SQL-Funktionen und Edge Functions.
+Wie gebaut wird und was für den Kurztest steht: [technisches Konzept](unterlagen/technik.md), Abschnitt „Gebaut für den Kurztest“.
 
 **Vor dem Veröffentlichen prüfen,** ob `unterlagen/` mit ins öffentliche Repository soll. Konzept und Protokoll sind Arbeitsstände und nennen Timothy mit Namen.
+
+## App aufs iPhone
+
+Einmal am Mac:
+
+1. `scripts/ios-config.sh` ausführen. Es schreibt Adresse und Schlüssel des Cloud-Projekts nach `ios/Config/Secrets.xcconfig` (nicht im Repository).
+2. `ios/Stadtsammeln.xcodeproj` in Xcode öffnen. Unter Target „Stadtsammeln“ → „Signing & Capabilities“ das eigene Team wählen (eingetragen ist `FAE33P42H2`). Die Pakete lädt Xcode beim ersten Öffnen.
+
+Für jedes iPhone (auch die der anderen):
+
+1. iPhone per Kabel anschließen, entsperren, „Diesem Computer vertrauen“.
+2. Auf dem iPhone den Entwicklermodus einschalten: Einstellungen → Datenschutz & Sicherheit → Entwicklermodus, dann Neustart. Der Schalter erscheint erst, nachdem das iPhone einmal an Xcode hing.
+3. In Xcode oben das iPhone als Ziel wählen und ⌘R drücken. Xcode registriert das Gerät im Entwicklerkonto. Mit einem kostenlosen Apple-Konto geht das für höchstens drei Geräte, und die App läuft nur sieben Tage.
+4. Beim ersten Start auf dem iPhone: Einstellungen → Allgemein → VPN & Geräteverwaltung → Entwickler-App → „Vertrauen“.
+
+Zum Spielen braucht jede Person den Einladungscode der Challenge. Admin wird man, indem man die Nutzer-ID aus der App (Beitrittsbildschirm oder „Ich“) an `scripts/admin-setzen.sh <nutzer-id>` gibt.
+
+## Lokal entwickeln
+
+```
+supabase start -x studio,imgproxy,vector,logflare,supavisor,mailpit
+supabase migration up --local
+scripts/ios-config.sh lokal
+```
+
+Danach baut Xcode gegen das lokale Supabase, der Simulator erreicht es unter 127.0.0.1. Mit `scripts/ios-config.sh` geht es zurück zur Cloud. Die Prüfung der Wertung: `supabase db query --linked -f supabase/checks/scoring.sql` (Cloud) bzw. über `psql` im Container `supabase_db_stadtsammeln` (lokal).
 
 ## Herkunft
 

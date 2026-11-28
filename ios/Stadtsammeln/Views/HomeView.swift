@@ -83,7 +83,8 @@ struct HeaderView: View {
     switch h.status {
     case "running": return "noch \(Format.duration(Int(h.endsAt.timeIntervalSinceNow)))"
     case "ended": return "beendet"
-    default: return "Start \(Format.dayTime(h.startsAt))"
+    case "scheduled": return "Start \(Format.dayTime(h.startsAt))"
+    default: return "noch nicht gestartet"
     }
   }
 

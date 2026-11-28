@@ -1,6 +1,6 @@
 # Mitmach-Challenge: Technisches Konzept
 
-**Stand:** 28.11.2026
+**Stand:** 28.11.2026, Kurztest gebaut (Supabase in der Cloud, Edge Functions, iOS-App; siehe „Gebaut für den Kurztest“)
 
 Ergänzt das [Gamification-Konzept](konzept.md). Die Spielregeln stehen dort, hier steht, wie sie gebaut werden. Was sich durch die Technik am Gamification-Konzept ändert, steht unter „Abweichungen“. Alle Zahlen sind wie dort Startwerte.
 
@@ -37,14 +37,14 @@ Entschieden am 28.11.2026:
 iOS-App (SwiftUI)              Supabase, EU-Region Irland
   Standort (CoreLocation)        Auth: anonym, später E-Mail-Code
   Karte (MapLibre Native)  --->  Postgres + PostGIS: Tabellen, RLS, Regeln als SQL-Funktionen
-  Kamera (AVFoundation)          Realtime: Broadcast je Challenge und je Team
-  supabase-swift                 Storage: Sackfotos, privat
-                                 Edge Function: Challenge anlegen (H3, OpenStreetMap)
+  Kamera (UIImagePicker)         Realtime: Broadcast je Challenge und je Team
+  supabase-swift                 Storage: Sackfotos und Kachelumrisse, privat
+                                 Edge Functions: Challenge anlegen (H3, OpenStreetMap) und löschen
                                  pg_cron: Runden beenden, Freigaben, Mitternacht, Löschjobs
-Grundkarte: PMTiles aus OpenStreetMap im eigenen Speicher
+Grundkarte: im Kurztest OpenFreeMap, später PMTiles aus OpenStreetMap im eigenen Speicher
 ```
 
-- **Die App schreibt nie direkt in Tabellen.** Gelesen wird über Sichten mit Row Level Security, geschrieben nur über SQL-Funktionen (`security definer`), die `auth.uid()` prüfen.
+- **Die App schreibt nie direkt in Tabellen.** Gelesen wird über Sichten mit Row Level Security, geschrieben nur über SQL-Funktionen (`security definer`), die `auth.uid()` prüfen. Die Tabellen liegen im Schema `game`, das die API nicht freigibt, mit RLS an und ohne Policies. Die Sichten in `public` gehören `postgres`, filtern selbst nach `auth.uid()` und sind `security_barrier`.
 - **Alle Spielregeln rechnet Postgres:** Kachel, Sammelzeit, Punkte, Teamfarbe, Verblassen. Android baut später nur die Oberfläche nach.
 - **Kacheln hängen am H3-Index, gespeichert ist nur ihr Mittelpunkt.** Supabase hat keine H3-Erweiterung (geprüft am 28.11.2026), deshalb findet ein Spurpunkt seine Kachel über den nächsten Mittelpunkt (`order by center <-> point limit 1` über einen räumlichen Index). Bei Sechsecken ist das genau die Kachel, in der der Punkt liegt. Die Verzerrung von H3 macht bei 150 m Zentimeter aus, GPS irrt um 5 bis 10 m. Dafür stehen alle Zellen des Gebiets in der Tabelle, auch gesperrte und unbebaute, sonst rutscht ein Punkt aus einer Lücke in die Nachbarkachel. H3 braucht nur das Anlegen einer Challenge (h3-js), Umrisse nur die Karte.
 - **Realtime brauchen nur zwei Dinge:** die Teamkarte und die Freigabe fremder Wertungen. Alles andere holt die App beim Öffnen.
@@ -78,7 +78,7 @@ Rechenregeln, die keinen eigenen Job brauchen:
 
 1. **Start:** `start_round(challenge)` prüft Zeitraum, Teilnahme und dass keine andere Runde läuft.
 2. **Aufzeichnen:** Die App liest den Standort alle paar Sekunden (`CLLocationUpdate.liveUpdates` mit `CLBackgroundActivitySession`, ab iOS 17). Die Freigabe „Beim Verwenden“ reicht, weil die Runde im Vordergrund startet, nach „Immer“ fragt die App nie. Simulierte Standorte markiert sie (`sourceInformation.isSimulatedBySoftware`).
-3. **Senden:** Alle 30 Sekunden geht ein Stapel an `send_track(round, device_now, points)`. Ohne Netz puffert die App bis 15 Minuten. Der Server rechnet die Gerätezeit über den Versatz zur eigenen Uhr um und verwirft, was älter als 15 Minuten ist.
+3. **Senden:** Alle `send_interval_seconds` (Kommune 30, Kurztest 15 Sekunden) geht ein Stapel an `send_track(round, device_now, points)`. Ohne Netz puffert die App bis 15 Minuten. Der Server rechnet die Gerätezeit über den Versatz zur eigenen Uhr um und verwirft, was älter als 15 Minuten ist.
 4. **Werten:** Der Server ordnet die Punkte Kacheln zu, rechnet Tempo und Sammelzeit nach Abschnitt 2 (0,5 bis 4 km/h, Stillstand bis drei Minuten eingeschlossen, nie über 6 km/h) und schreibt Sammelminuten. Erreicht eine Person in einer Kachel an dem Tag die Mindestzeit, entsteht eine Wertung: Grundwert plus Topf mal Lagefaktor, dann ist der Topf leer und die Teamfarbe neu gerechnet. Die Antwort enthält, was die App anzeigt: Kachel mit Name, Minuten heute, Topf, gerade gewertet.
 5. **Ende:** `end_round(round)`, sonst beendet ein Job die Runde nach 20 Minuten Stillstand oder drei Stunden.
 6. **Abschluss:** Die App lädt das Sackfoto hoch (`bags/<challenge>/<round>.jpg`, nur in den eigenen Pfad) und ruft `finish_round(round, bags, destination)`. Erst dann werden die Wertungen der Runde gültig und zählen für Team und Ranglisten, bis dahin sieht man sie selbst als vorläufig. Ohne Foto bis Mitternacht fallen sie weg, und der Server rechnet die Kacheln neu.
@@ -102,7 +102,11 @@ Im Gamification-Konzept sieht man die eigenen Kacheln und die des eigenen Teams 
 - **In der App**, nur für Admins: Name, Gebiet als Kreis um den eigenen Standort oder einen Punkt auf der Karte (300 m bis 5 km), Start und Ende, Vorlage und Sichtbarkeit. Einzelne Werte der Vorlage lassen sich überschreiben. Danach zeigt die App die Kacheln zur Vorschau, mit „Starten“ beginnt die Challenge (oder zur Startzeit).
 - **Edge Function `create_challenge`:** rechnet die H3-Zellen des Gebiets (h3-js, `polygonToCells`), holt über die Overpass-API aus OpenStreetMap Flächennutzung, Orte für den Lagefaktor und Namen, für Kommunen zum Stand eines Datums (`[date:…]`), markiert unbebaute Zellen als nicht spielbar (Abschnitt 2), benennt die Kacheln nach der Regel aus „Entschieden nach dem Prototyp“, schreibt `tile` mit allen Zellen und `tile_state` mit dem Starttopf. Die Umrisse der spielbaren Kacheln legt sie einmal als GeoJSON in den Speicher, nur für die Karte.
 - **Für ganze Städte** läuft derselbe Code als Skript am Rechner (`deno run`, die OSM-Relation der Kommune als Gebiet), weil Overpass und H3 für Köln länger brauchen, als eine Edge Function laufen darf.
-- **Löschen:** `delete_challenge` entfernt alles, was an einer Challenge hängt, auch die Fotos. So endet der Kurztest.
+- **Löschen:** Die Edge Function `delete_challenge` entfernt zuerst Sackfotos und Umrisse über die Storage-API (per SQL lässt Supabase keine Dateien löschen), dann ruft sie die SQL-Funktion `delete_challenge`, die alles Übrige per Kaskade löscht und vorher prüft, dass der Speicher leer ist. So endet der Kurztest.
+- **Overpass** wird bei zwei Servern parallel gefragt (maps.mail.ru und overpass-api.de) und nach 30 Sekunden abgebrochen. Dann entstehen die Kacheln trotzdem, alle spielbar, mit Faktor 1,0 und Namen aus Richtung und Abstand („Nordost, 250 m“). Overpass braucht nur das Anlegen, nie das Spiel.
+- **Bebaut** heißt vorerst: Der Mittelpunkt liegt in einer Wohn-, Gewerbe-, Handels-, Dorfanger-, Freizeit-, Kirchen-, Schul- oder Baufläche, einer Freizeitanlage (Park, Spielplatz, Platz) oder einer Fläche mit `amenity`, oder die Kachel enthält mindestens 100 m benannte Straße. Gesperrte Flächen, Autobahnen und Gleise gehen vor. Gilt nur für `tiles = built`, der Kurztest nimmt alle Zellen im Kreis.
+- **Gleiche Namen** bekommen die Himmelsrichtung vom Mittelpunkt („· Nord“), liegen zwei in derselben Richtung, zusätzlich den Abstand („, 300 m“).
+- **Starten:** `admin_start_challenge` setzt den Start auf jetzt und die Töpfe auf `pot_start`. Ein Ende in der Zukunft bleibt stehen, sonst gilt Start plus `duration_seconds`.
 
 **Vorlagen** (`rules` je Challenge, Zeiten in Sekunden):
 
@@ -120,15 +124,30 @@ Im Gamification-Konzept sieht man die eigenen Kacheln und die des eigenen Teams 
 | Fremde Wertungen sichtbar | `foreign_delay` | nach Rundenende, frühestens nach 30 Minuten | sofort |
 | Farbe und Name öffentlich | `public_team_min` | ab 5 Mitgliedern | ab 1 |
 | „Gerade aktiv“ | `active_min` | ab 3 Personen | ab 1 |
-| Sichtbarkeit | | öffentlich | mit Einladungscode |
+| Sichtbarkeit | `visibility` | öffentlich | mit Einladungscode |
+| Dauer ohne festes Ende | `duration_seconds` | 21 Tage | 4 Stunden |
+| Topf nach einer Wertung | `pot_after_score` | 0 | 0 |
+| Topfstufen auf der Karte | `pot_level_ratios` | ab 40 und 80 % von `pot_max` | gleich |
+| Lagefaktor | `location_counts`, `location_factors` | ab 3 Orten ×1,5, ab 10 ×2 | gleich |
+| Stillstand, Lücke, Genauigkeit | `still_max_seconds`, `gap_max_seconds`, `accuracy_max_m` | 3 Minuten, 2 Minuten, 50 m | gleich |
+| Simulierte Standorte zählen | `simulated_counts` | nein | ja, für den Simulator |
+| Sammelzeit je Tag | `daily_max_seconds` | 4 Stunden | gleich |
+| Puffer und Sendetakt | `track_buffer_seconds`, `send_interval_seconds` | 15 Minuten, 30 Sekunden | 15 Minuten, 15 Sekunden |
+| Säcke | `bags_max`, `bags_hint_min` | bis 3, Hinweis ab 2 | gleich |
+| Umkämpft | `contested_ratio` | ab 67 % der Minuten des Besitzers | gleich |
+| Teamwechsel | `team_changes_max` | 1 | 3 |
+| Teamfarben nur einmal | `unique_team_colors` | nein | ja |
+| Fremde erst nach Rundenende | `foreign_after_round_end` | ja | nein |
+| OSM-Stand | `osm_date` | 1.11.2026 | aktuell |
 
 ## iOS-App
 
-- Swift 6 und SwiftUI, ab iOS 17 (wegen `CLLocationUpdate` und `CLBackgroundActivitySession`).
-- Pakete: `supabase-swift` (Auth, Datenbank, Realtime, Speicher) und MapLibre Native. Kein H3 auf dem Gerät: Die Umrisse kommen als GeoJSON aus dem Speicher, die aktuelle Kachel bestimmt die App bis zur nächsten Serverantwort selbst über den nächsten Mittelpunkt.
+- SwiftUI ab iOS 17 (wegen `CLLocationUpdate` und `CLBackgroundActivitySession`), Swift-6-Compiler im Sprachmodus 5. Das Projekt entsteht mit XcodeGen aus `ios/project.yml`, das erzeugte `Stadtsammeln.xcodeproj` liegt mit im Repository.
+- Pakete: `supabase-swift` (Auth, Datenbank, Realtime, Speicher, Functions) und MapLibre Native, Grundkarte im Kurztest der Stil „positron“ von OpenFreeMap. Kein H3 auf dem Gerät: Die Umrisse kommen als GeoJSON aus dem Speicher. Welche Kachel gerade zählt, sagt nur der Server in der Antwort von `send_track`, die App rechnet nichts nach.
+- **Verbindung:** `scripts/ios-config.sh` schreibt Adresse und anon-Schlüssel in `ios/Config/Secrets.xcconfig` (nicht im Repository), mit `lokal` für das lokale Supabase.
 - `Info.plist`: `NSLocationWhenInUseUsageDescription`, `NSCameraUsageDescription` und der Hintergrundmodus `location`. Während der Runde zeigt iOS die blaue Standortanzeige.
-- **Kamera** nur in der App (AVFoundation), kein Zugriff auf die Fotomediathek. Das Bild wird auf 1.200 Pixel und rund 300 KB verkleinert und neu kodiert, damit keine Metadaten wie Ort oder Gerät mitgehen.
-- **Mindestzeit erreicht:** Vibration und Ton, bei gesperrtem Bildschirm eine lokale Mitteilung. Später eine Live Activity auf dem Sperrbildschirm mit Kachel und Minuten.
+- **Kamera** nur in der App (`UIImagePickerController` mit Quelle Kamera), kein Zugriff auf die Fotomediathek. Das Bild wird auf 1.280 Pixel und höchstens 900 KB verkleinert und neu gezeichnet, damit keine Metadaten wie Ort oder Gerät mitgehen. Im Simulator gibt es ein Ersatzbild.
+- **Mindestzeit erreicht:** Vibration und der Hinweis „Kachel gewertet · +N“, sobald der Server die Wertung meldet. Noch nicht gebaut: Ton, lokale Mitteilung bei gesperrtem Bildschirm, später eine Live Activity.
 - **Anmeldung:** beim ersten Start `signInAnonymously()`, die Sitzung liegt im Schlüsselbund. „Konto sichern“ verknüpft später eine E-Mail-Adresse per Code.
 - **Bildschirme** wie im [Prototyp](../prototyp/): Start (Kopfzeile, Karte, nächster Zug, Team, Serie, verblasst bald), Runde (Karte und Sparansicht), Sackfoto, Wohin, Ergebnis, Team, Ranglisten, Ich, Kachelblatt mit Gegencheck, dazu die erste Nutzung aus Abschnitt 7 und für Admins „Challenge anlegen“.
 
@@ -159,6 +178,17 @@ Damit ein Umzug klein bleibt, liegt alles von Anfang an als Code in `supabase/`:
 
 Coolify lohnt sich erst bei mehreren Diensten oder Projekten. Für einen Server ist es eine weitere Software, die selbst Updates und 1 bis 2 GB Arbeitsspeicher braucht.
 
+## Gebaut für den Kurztest
+
+Stand 28.11.2026, nachts. Alles in `supabase/` ist in der Cloud eingespielt.
+
+- **Migrationen** in `supabase/migrations/`: Schema `game` mit allen Tabellen des Kurztests und den Vorlagen, Regeln als SQL-Funktionen, die RPCs für die App (`confirm_age`, `set_profile`, `join_challenge`, `create_team`, `join_team`, `leave_team`, `start_round`, `send_track`, `end_round`, `finish_round`, `round_result` und die `admin_*`-Funktionen), die Sichten, die Buckets `bags` und `tiles`, die Realtime-Policy und der Job `stadtsammeln-tick` jede Minute.
+- **Prüfung der Wertung:** `supabase/checks/scoring.sql` spielt zwei Personen mit künstlichen Koordinaten durch (18 Prüfungen, alles in einer Transaktion mit Rollback). Aufruf in der Cloud mit `supabase db query --linked -f supabase/checks/scoring.sql`, lokal mit `docker exec -i supabase_db_stadtsammeln psql -U postgres -f - < supabase/checks/scoring.sql`.
+- **Edge Functions** `create_challenge` und `delete_challenge`, beide prüfen das Token selbst über `is_admin()` (`verify_jwt = false` in `config.toml`).
+- **Admin werden:** Die Nutzer-ID steht in der App auf dem Beitrittsbildschirm und unter „Ich“. `scripts/admin-setzen.sh <nutzer-id>` setzt die Rolle in der Cloud, `--lokal` im lokalen Supabase, `--zurueck` nimmt sie wieder weg. Ein `admin_log` gibt es noch nicht.
+- **Lokal entwickeln:** `supabase start -x studio,imgproxy,vector,logflare,supavisor,mailpit` (Docker), dann `supabase migration up --local` und `scripts/ios-config.sh lokal`. Der Simulator erreicht das lokale Supabase unter 127.0.0.1. Stolperstein: Liegt in `supabase/.temp/rest-version` eine PostgREST-Version, die es als Image nicht gibt (zuletzt v17.1), bricht `supabase start` ab, dann die Datei für den Start beiseitelegen. Edge Functions lokal mit `supabase functions serve`.
+- **Nicht gebaut** (wie geplant): Gegencheck, Topf teilen um Mitternacht, Abzeichen, E-Mail-Verknüpfung, eigene Grundkarte, Android, `admin_log`, „Gerade aktiv“ in der App, Vorschau der Kacheln vor dem Start.
+
 ## Betrieb und Datenschutz
 
 - **Anmeldung:** Supabase begrenzt anonyme Anmeldungen je IP-Adresse (Standard 30 je Stunde). Im WLAN einer Veranstaltung hängen alle an einer Adresse, für neun Leute reicht das, für größere Aktionen hochsetzen. E-Mail-Codes brauchen einen eigenen Versanddienst in der EU, der eingebaute von Supabase ist nur für Tests gedacht.
@@ -169,14 +199,14 @@ Coolify lohnt sich erst bei mehreren Diensten oder Projekten. Für einen Server 
 
 ## Verteilung
 
-- **Sonntag:** Am schnellsten installiert Xcode die App direkt auf die iPhones der Teilnehmenden, jedes Gerät wird dabei im Entwicklerkonto registriert. TestFlight für interne Tester braucht keine Prüfung durch Apple, setzt aber voraus, dass alle als Nutzer im App-Store-Connect-Team stehen. Ein öffentlicher TestFlight-Link braucht eine Beta-Prüfung, die beim ersten Build bis zu einem Tag dauern kann.
+- **Sonntag:** Am schnellsten installiert Xcode die App direkt auf die iPhones der Teilnehmenden, jedes Gerät wird dabei im Entwicklerkonto registriert. Die Schritte stehen im [README](../README.md#app-aufs-iphone). TestFlight für interne Tester braucht keine Prüfung durch Apple, setzt aber voraus, dass alle als Nutzer im App-Store-Connect-Team stehen. Ein öffentlicher TestFlight-Link braucht eine Beta-Prüfung, die beim ersten Build bis zu einem Tag dauern kann.
 - **Öffentlich:** App Store nach der Prüfung, Android über Google Play und F-Droid.
 
 ## Fahrplan
 
 **Kurztest am Sonntag:**
 
-- Supabase-Projekt `stadtsammeln` (Irland, steht seit 28.11. mit anonymer Anmeldung, PostGIS und pg_cron), per CLI eingerichtet, Schema mit `challenge`, `tile`, `tile_state`, `profile`, `team`, `round`, `track_point`, `collect_minute` und `score`, dazu die Funktionen für Start, Spur, Ende und Abschluss.
+- Erledigt am 28.11. (siehe „Gebaut für den Kurztest“): Supabase-Projekt `stadtsammeln` (Irland, mit anonymer Anmeldung, PostGIS und pg_cron), per CLI eingerichtet, Schema mit `challenge`, `tile`, `tile_state`, `profile`, `team`, `round`, `track_point`, `collect_minute` und `score`, dazu die Funktionen für Start, Spur, Ende und Abschluss.
 - `create_challenge` für einen Kreis mit allen Kacheln, Namen und Lagefaktor aus Overpass.
 - App: Start mit Karte und Kopfzeile, Runde mit Ring, Sackfoto, Wohin, Ergebnis, Team per Code, Ranglisten und „Challenge anlegen“. Teamkarte live, alles andere beim Öffnen.
 - Noch nicht: Gegencheck, Topf teilen, Abzeichen, E-Mail, eigene Grundkarte.

@@ -31,7 +31,6 @@ struct TileMapView: UIViewRepresentable {
     }
     map.addGestureRecognizer(tap)
     context.coordinator.map = map
-    context.coordinator.fit(animated: false)
     return map
   }
 
@@ -67,6 +66,13 @@ struct TileMapView: UIViewRepresentable {
     }
 
     func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
+      // Erst jetzt hat die Karte ihre Größe, vorher landet der Ausschnitt im Nirgendwo.
+      if parent.followUser {
+        mapView.setCenter(parent.center, zoomLevel: 16.5, animated: false)
+        mapView.setUserTrackingMode(.follow, animated: false, completionHandler: nil)
+      } else {
+        fit(animated: false)
+      }
       let src = MLNShapeSource(identifier: "tiles", shape: nil, options: nil)
       style.addSource(src)
       source = src
