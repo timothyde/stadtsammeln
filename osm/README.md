@@ -1,8 +1,8 @@
 # Daten aus OpenStreetMap
 
-**Stand:** 28.11.2026, in `main`, lokal mit dem Auszug vom 27.11.2026 eingespielt (Zahlen unter „Erster Lauf“), noch nicht in der Cloud. Dort braucht es Supabase Pro (siehe „Größe“).
+**Stand:** 28.11.2026, in `main`. Vorerst nur Nordrhein-Westfalen (Stand 27.11.2026, fertige Tabellen in `osm/daten/`, lokal eingespielt), 218 MB in der Datenbank, passt in Supabase Free. Noch nicht in der Cloud. Ganz Deutschland einmal lokal gerechnet (1,52 GB, braucht Pro oder den eigenen Server, siehe „Größe“).
 
-Seit 28.11.2026 fragt Stadtsammeln keinen fremden Dienst mehr nach Daten aus OpenStreetMap (vorher Overpass). Einmal im Monat bereitet ein Skript am Mac den Deutschland-Auszug von Geofabrik auf und spielt das Ergebnis in Postgres ein. Gespeichert werden keine Rohdaten, nur drei Dinge:
+Seit 28.11.2026 fragt Stadtsammeln keinen fremden Dienst mehr nach Daten aus OpenStreetMap (vorher Overpass). Einmal im Monat bereitet ein Skript am Mac einen Auszug von Geofabrik auf (vorerst nur Nordrhein-Westfalen, später ganz Deutschland), legt die fertigen Tabellen gepackt in `osm/daten/` ins Repository und spielt sie in Postgres ein. Gespeichert werden keine Rohdaten von OpenStreetMap, nur drei Dinge:
 
 | Tabelle | Inhalt | Wofür |
 |---|---|---|
@@ -38,26 +38,31 @@ Namen und Lagefaktor wie vorher beim Anlegen über Overpass: auffälligster bena
 
 ## Monatlich aufbereiten
 
-Braucht `osmium-tool` (`brew install osmium-tool`), Deno und die lokale Supabase im Docker. Arbeitsordner ist `~/Library/Caches/stadtsammeln/osm` (nie im Repository).
+Braucht `osmium-tool` (`brew install osmium-tool`), Deno und die lokale Supabase im Docker. Auszug und Zwischenstände liegen im Arbeitsordner `~/Library/Caches/stadtsammeln/osm` (nie im Repository), die fertigen Tabellen in `osm/daten/` (im Repository, gut 28 MB für NRW).
 
 ```bash
-osm/aufbereiten.sh laden-auszug   # Auszug von Geofabrik (gut 4,5 GB), Prüfsumme
-osm/aufbereiten.sh rechnen        # filtern, Grenzen und Kacheln als TSV
-osm/aufbereiten.sh einspielen     # in die lokale Datenbank, osm.take_over()
+osm/aufbereiten.sh laden-auszug   # Auszug von Geofabrik (NRW knapp 1 GB), Prüfsumme
+osm/aufbereiten.sh rechnen        # filtern, Grenzen und Kacheln rechnen, nach osm/daten/
+osm/aufbereiten.sh einspielen     # osm/daten/ in die lokale Datenbank, osm.take_over()
 ```
+
+Danach `osm/daten/` committen. Die Region wählt `REGION` (Name bei Geofabrik, Standard `nordrhein-westfalen`, `germany` für alles). Bei einem Land bleiben nur dessen Gemeinden, Kreise und das Land selbst (erste Stellen des Gemeindeschlüssels), dazu Stadtteile und Postleitzahlen, die in einer dieser Gemeinden liegen; die Suche findet also nur dieses Land. `einspielen` braucht keinen Auszug und kein osmium, nur `osm/daten/` und `psql`, und geht so auch von einem anderen Rechner oder Server aus.
 
 1. **Filtern:** `osmium tags-filter` mit `kacheln.filter` und `grenzen.filter`, dann `osmium export` als GeoJSON-Zeilen (`export.json`).
 2. **Grenzen:** `grenzen.ts` schreibt Relationen mit `boundary=administrative` (Stufe 4 bis 10) oder `postal_code` und die Orte (`place=city` bis `quarter`) als TSV.
 3. **Kacheln:** `kacheln.ts teilen` rechnet die Merkmale in Meter der Ebene um und verteilt sie auf Blöcke von 25 × 25 km mit 1 km Rand, `kacheln.ts rechnen i/n` rechnet die Blöcke parallel (`TEILE`, Standard 8).
-4. **Einspielen:** Ladetabellen per `\copy`, dann `osm.take_over(stand, quelle)`. Gemeinden sind Grenzen mit achtstelligem Gemeindeschlüssel (kreisfreie Städte einmal, mit der feineren Stufe), ihr Mittelpunkt ist der Ort mit ihrem Namen darin, sonst die Mitte der Fläche. Stadtteile gehören zu der Gemeinde, in der ihr innerer Punkt liegt, Postleitzahlen zählen nur mit fünf Ziffern und innerhalb einer Gemeinde.
+4. **Ablegen:** Kacheln, Grenzen und Orte als `kacheln.tsv.gz`, `grenzen.tsv.gz` und `orte.tsv.gz` nach `osm/daten/` (gepackt ohne Zeitstempel, gleiche Daten ergeben dieselbe Datei), dazu `stand` mit Stand, Region, Quelle und Zeilen.
+5. **Einspielen:** Ladetabellen per `\copy` aus `osm/daten/`, dann `osm.take_over(stand, quelle)`. Gemeinden sind Grenzen mit achtstelligem Gemeindeschlüssel (kreisfreie Städte einmal, mit der feineren Stufe), ihr Mittelpunkt ist der Ort mit ihrem Namen darin, sonst die Mitte der Fläche. Stadtteile gehören zu der Gemeinde, in der ihr innerer Punkt liegt, Postleitzahlen zählen nur mit fünf Ziffern und innerhalb einer Gemeinde.
 
-**In die Cloud** nur mit Timothys OK und erst, wenn das Projekt auf Pro ist (siehe „Größe“): Migration wie üblich, dann die fertigen Tabellen aus der lokalen Datenbank übertragen, statt dort neu zu rechnen (`pg_dump --data-only --schema=osm` lokal, `psql` gegen die Cloud). Die Verbindung zur Cloud nie ins Log.
+**In die Cloud** nur mit Timothys OK: Migration wie üblich, dann `osm/aufbereiten.sh einspielen` mit `PSQL` gegen die Cloud (siehe Kopf des Skripts). NRW passt in Free, ganz Deutschland erst mit Pro (siehe „Größe“). Vorher in der Cloud die Größe der Datenbank ansehen, damit sie mit den Daten unter 500 MB bleibt. Die Verbindung zur Cloud nie ins Log.
 
 > **Reihenfolge beachten:** Edge Functions (`create_challenge`), Anlege-Job und Web-App aus diesem Stand brauchen die Migration `20261128160000_osm.sql` und gefüllte Tabellen `osm.*`. Wer sie vorher aus `main` in die Cloud deployt, legt keine Challenge mehr an („Keine Daten aus OpenStreetMap geladen“) und die Suche im Formular bleibt leer. Also erst Migration, dann Daten, dann `osm_stand()` in der Cloud prüfen, erst danach Functions, Job und Web-App.
 
 ## Erster Lauf
 
-Am 28.11.2026 mit dem Auszug vom 27.11.2026 auf dem MacBook, `TEILE` 8:
+**Nordrhein-Westfalen,** 28.11.2026: aus dem Deutschland-Auszug vom 27.11.2026 mit `osmium extract` ausgeschnitten (Landesgrenze mit 3 km Rand, Strategie `smart` mit vollständigen Grenzen; 948 MB, 37 s), damit die Kacheln an der Landesgrenze ihre Nachbarn sehen. Filtern und Export 64 s, Kacheln und Grenzen 32 s, Einspielen 10 s: 1.827.399 Kacheln, 396 Gemeinden (alle in NRW), 2.225 Stadtteile, 865 Postleitzahlen, 31 Kreise. Werne ergibt dieselben Kacheln wie mit ganz Deutschland. Künftige Läufe laden den Länderauszug direkt von Geofabrik. Ob der an der Grenze genug Rand hat, ist ungeprüft: beim ersten Monatslauf an einer Grenzgemeinde (etwa Gronau oder Aachen) die Stufen der Kacheln am Rand gegen diesen Stand vergleichen, sonst wieder aus dem Deutschland-Auszug schneiden.
+
+**Ganz Deutschland,** zum Vergleich einmal lokal, mit dem Auszug vom 27.11.2026 auf dem MacBook, `TEILE` 8:
 
 | Schritt | Dauer | Ergebnis |
 |---|---|---|
@@ -72,12 +77,18 @@ Stufen über ganz Deutschland: 7.493.277 Kacheln mit Stufe 2, davon 3.791.476 nu
 
 ## Größe
 
-Das Schema `osm` belegt 1,52 GB: `osm.tile` 1,21 GB (davon 0,31 GB Index), `osm.boundary` 0,30 GB, der Rest wenige MB. Geometrie gibt es nur bei den Grenzen; eine Kachel ist nur ihr Schlüssel `q,r` mit Stufe, Zahl der Orte und Name, Mittelpunkt und Umriss rechnet `grid.ts`.
+Geometrie gibt es nur bei den Grenzen; eine Kachel ist nur ihr Schlüssel `q,r` mit Stufe, Zahl der Orte und Name, Mittelpunkt und Umriss rechnet `grid.ts`.
 
-- **Supabase Free** erlaubt 500 MB Datenbank, über der Grenze schaltet Supabase das Projekt auf nur lesen. Die Daten also erst einspielen, wenn das Projekt auf Pro ist (8 GB inklusive), oder auf dem eigenen Server (`hosting/`).
-- **Kleiner** ginge es mit einem Auszug nur für ein Land (etwa Nordrhein-Westfalen bei Geofabrik, grob ein Zehntel der Fläche, geschätzt 200 bis 250 MB), ohne Kacheln der Stufe 0 (12 % der Zeilen, dann fehlen nur bei `tiles = all` die Namen) oder mit Namen in einer eigenen Tabelle. Für Free reicht davon nur der Länderauszug.
+| | Datenbank | davon Kacheln | davon Grenzen | `osm/daten/` |
+|---|---|---|---|---|
+| Nordrhein-Westfalen | 218 MB | 152 MB | 25 MB | 28 MB |
+| ganz Deutschland | 1,52 GB | 1,21 GB | 0,30 GB | etwa 0,25 GB (geschätzt) |
+
+- **Supabase Free** erlaubt 500 MB Datenbank, über der Grenze schaltet Supabase das Projekt auf nur lesen. NRW passt, ganz Deutschland erst mit Pro (8 GB inklusive) oder auf dem eigenen Server (`hosting/`, etwa bei Hetzner, dort ohne solche Grenze).
+- **Kleiner** ginge es noch ohne Kacheln der Stufe 0 (12 % der Zeilen, dann fehlen nur bei `tiles = all` die Namen) oder mit Namen in einer eigenen Tabelle.
+- **Im Repository** kommt jeder Monatslauf als neue Fassung von `osm/daten/` dazu, bei NRW also bis zu 28 MB je Monat in der Git-Historie. Ändert sich nichts, bleibt die Datei gleich.
 - `NAH=--nah` ist nicht nötig: Es speichert nur zusätzlich Kacheln ohne Eigenes nahe einer Straße für schönere Namen bei `tiles = all`.
 
 ## Lizenz
 
-Die Daten stammen von OpenStreetMap unter der Open Database License (ODbL). Die Web-App nennt das in Fußzeile, Impressum und am Formular („© OpenStreetMap-Mitwirkende“). Gespeichert werden abgeleitete Daten (Grenzen, Namen, Kachelwerte), die unter der ODbL bleiben.
+Die Daten stammen von OpenStreetMap unter der Open Database License (ODbL). Die Web-App nennt das in Fußzeile, Impressum und am Formular („© OpenStreetMap-Mitwirkende“). Gespeichert werden abgeleitete Daten (Grenzen, Namen, Kachelwerte), die unter der ODbL bleiben, auch die Tabellen in `osm/daten/`: Wer sie weitergibt, nennt OpenStreetMap und gibt sie unter der ODbL weiter.
