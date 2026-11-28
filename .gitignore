@@ -17,3 +17,6 @@ xcuserdata/
 # iOS: Schlüssel und URL, erzeugt von scripts/ios-config.sh
 ios/Config/Secrets.xcconfig
 .build-ios/
+
+# Hosting: Grundkarte (mehrere GB), liegt nur auf dem Server
+hosting/karte/

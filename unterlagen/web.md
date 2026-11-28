@@ -1,6 +1,6 @@
 # Mitmach-Challenge: Web-App
 
-**Stand:** 28.11.2026, Konzept mit Timothy abgestimmt, klickbares Mockup in `prototyp/web/`, Anlegen mit der Session `demo-daten` abgeglichen (Vereinigung mehrerer Zonen, Rechte des Jobs, keine Grenze von 5 km), Übersicht aller Challenges für den Super-Admin mit Beenden, Absagen und Ändern ergänzt (siehe „Challenges verwalten“), nichts gebaut
+**Stand:** 28.11.2026, Schritte 1 bis 3 der Reihenfolge gebaut (Datenbank, Anlege-Job, Web-App in `web/`) und lokal von Ende zu Ende im Browser durchgespielt: Anmeldung, Kontaktdaten, Anfrage, Vorschau, Freigabe mit zweitem Faktor, Anlegen, Suche in der App (`find_challenges`), Ändern, Starten, Beenden, Absagen, Löschen, Ablehnen, Konto löschen. Schritt 4 liegt als Vorlage in `hosting/`, Server, Domain und Mailversand sind nicht bestellt. Was beim Bau anders entschieden wurde, steht unter „Umsetzung“.
 
 Die Web-App bündelt drei Dinge: die **Landingpage** des Projekts, **Challenge-Anfragen**, die jede Person stellen kann, und die **Freigabe** durch den Super-Admin, der dort auch alle Challenges der Plattform verwaltet. Bisher legt nur Timothy Challenges per CLI an (`create_challenge`, `scripts/stadt-challenge.ts`). Künftig fragen Menschen, Vereine, Schulen und Kommunen eine Challenge über die Web-App an. Timothy prüft und gibt frei, erst danach erscheint sie in der App. Auch Städte laufen im ersten Schritt über diesen einen Server, eine eigene Instanz für eine Kommune ist nicht vorgesehen.
 
@@ -37,7 +37,7 @@ Die Spielregeln stehen im [Gamification-Konzept](konzept.md), wie gebaut wird im
 
 ## Konto und Kontaktdaten
 
-- **Anmelden per Magic Link** über Supabase Auth. Die Mail enthält zusätzlich einen sechsstelligen Code für den Fall, dass man den Link auf einem anderen Gerät öffnet. Ein Passwort gibt es nicht.
+- **Anmelden per Magic Link** über Supabase Auth. Die Mail enthält zusätzlich einen sechsstelligen Code für den Fall, dass man den Link auf einem anderen Gerät öffnet. Ein Passwort gibt es nicht. Den Code zeigt die Mail nur, wenn die Vorlagen „Confirm signup“ und „Magic Link“ in den Auth-Einstellungen `{{ .Token }}` enthalten. Die lokalen Standardvorlagen haben nur den Link.
 - **Pflichtangaben** vor der ersten Anfrage:
   - Vor- und Nachname,
   - Anschrift mit Straße, Hausnummer, Postleitzahl und Ort,
@@ -53,7 +53,7 @@ Die Spielregeln stehen im [Gamification-Konzept](konzept.md), wie gebaut wird im
 Ein Formular in vier Schritten, Entwürfe speichert der Server:
 
 1. **Gebiet** auf einer Karte, eine von fünf Arten:
-   - **Kommune:** Suche nach Name oder Postleitzahl, die Grenze kommt über den amtlichen Gemeindeschlüssel aus OpenStreetMap, wie heute in `scripts/stadt-challenge.ts`.
+   - **Kommune:** Suche nach Name oder Gemeindeschlüssel in einem Gemeindeverzeichnis, das die Web-App mitbringt (`web/src/lib/server/gemeinden.json`, mit Kreis und OSM-Relation). Postleitzahlen sind dort nicht enthalten, die Suche nach Postleitzahl fehlt deshalb noch. Die Grenze kommt über den amtlichen Gemeindeschlüssel aus OpenStreetMap, wie heute in `scripts/stadt-challenge.ts`.
    - **Stadtbezirk oder Stadtteil:** Verwaltungsgrenzen unterhalb der Kommune aus OpenStreetMap (`boundary=administrative`, `admin_level` 9 und 10). Ebenen und Abdeckung schwanken je Stadt, manche Stadtteile gibt es nur als `place=suburb` ohne Fläche. Das Formular bietet nur an, was eine Grenze hat. Das ist der Weg für große Städte. Köln hätte als Ganzes rund 28.000 Kacheln, erlaubt sind höchstens 12.000.
    - **Postleitzahlgebiet:** Grenzen aus OpenStreetMap (`boundary=postal_code` mit `postal_code`), also Daten von OpenStreetMap unter ODbL, keine amtlichen. Wie vollständig sie in Deutschland sind, ist ungeprüft.
    - **Kreis** um einen Punkt auf der Karte, 300 m bis 5 km, für Aktionen vor Ort.
@@ -87,7 +87,7 @@ Kein Captcha eines Dritten. Gegen alles andere hilft, dass jede Anfrage von Hand
 Die Übersicht zeigt alle Anfragen mit Status:
 
 - **Neu:** abgeschickt, Vorschau läuft oder ist fertig.
-- **In Prüfung:** Timothy hat sie geöffnet oder geändert.
+- **In Prüfung:** Timothy hat sie geöffnet (`admin_review_request` setzt den Status beim Öffnen) oder geändert.
 - **Freigegeben:** Der Job legt an, oder die Challenge ist angelegt.
 - **Abgelehnt** mit Begründung.
 - **Zurückgezogen** von der anfragenden Person.
@@ -102,10 +102,11 @@ Die Prüfung einer Anfrage zeigt:
 
 **Aktionen:**
 
-- **Ändern:** Name, Kommune, Gebiet, Zeitraum, Vorlage, einzelne Regelwerte (`overrides` wie bei `admin_create_challenge`), Sichtbarkeit. Die anfragende Person sieht die geänderten Werte.
+- **Ändern:** Name, Kommune, Zeitraum, Vorlage, einzelne Regelwerte (`overrides` wie bei `admin_create_challenge`), Sichtbarkeit, mit einer freiwilligen Begründung fürs Protokoll. Die anfragende Person sieht die geänderten Werte. Das Gebiet bietet die Oberfläche nicht zum Ändern an; dafür gibt es die Rückfrage, und die Person ändert die Anfrage selbst.
+- **Erneut versuchen:** Scheitert der Job (etwa weil Overpass nicht antwortet), steht der Fehler an der Anfrage, und ein Knopf stellt sie wieder in die Warteschlange (`admin_retry_request`).
 - **Freigeben:** Postgres prüft noch einmal, vor allem, dass sich keine zwei öffentlichen Challenges in Gebiet und Zeitraum überschneiden. Private dürfen sich überschneiden, weil sie nur per Code zu finden sind. Damit ist offene Frage 4 im Gamification-Konzept unter „Erststart“ für öffentliche Challenges beantwortet: eine je Ort und Zeit. Dann übernimmt der Job.
 - **Ablehnen** nur mit Begründung, die per Mail an die anfragende Person geht.
-- **Rückfragen** gehen per Mail aus der Ansicht heraus. Einen eigenen Status dafür gibt es vorerst nicht.
+- **Rückfragen** gehen per Mail aus der Ansicht heraus (`mailto:` an die Adresse des Kontos). Einen eigenen Status dafür gibt es vorerst nicht.
 
 Jede Entscheidung steht mit Begründung im `admin_log` (wer, wann, was), das damit gebaut wird.
 
@@ -140,7 +141,7 @@ Der Job holt Arbeit per Abfrage alle 30 Sekunden (`job_next_request`). Er läuft
 
 - **Öffentlich:** Ab „angelegt“ findet der Erststart sie über `find_challenges` (Standort) und `search_challenges` (Ort). Beide sind in der Session `app-wie-prototyp` als Migration `20261128130000_erststart.sql` entworfen. Vor dem Start zeigt die App „startet am …“, wie im Gamification-Konzept unter „Erststart“, offene Frage 2, vorgeschlagen. Mit dem Start (`admin_start_challenge` oder zur Startzeit) kann man mitmachen.
 - **Privat:** nie in der Suche. Den Einladungscode sehen die Veranstalter in ihrer Ansicht und geben ihn weiter. Die App prüft ihn mit `challenge_by_code`.
-- **Mails an die Veranstalter:** „Freigegeben“ mit dem Datum und bei privaten Runden dem Code, „Abgelehnt“ mit der Begründung, „Gestartet“ und „Beendet“ mit dem Endstand. Dazu „Geändert“, „Vorzeitig beendet“ und „Abgesagt“ aus „Challenges verwalten“.
+- **Mails an die Veranstalter:** „Freigegeben“ mit dem Datum und bei privaten Runden dem Code, „Abgelehnt“ mit der Begründung, „Gestartet“ und „Beendet“ mit dem Endstand. Dazu „Geändert“, „Vorzeitig beendet“ und „Abgesagt“ aus „Challenges verwalten“. „Gestartet“ entfällt, wenn die Challenge binnen 15 Minuten nach „Freigegeben“ startet. „Geändert“ geht nur bei Name, Sichtbarkeit, Zeitraum, Vorlage oder Regelwerten raus, nicht beim öffentlichen Hinweis.
 
 ## Challenges verwalten
 
@@ -175,13 +176,13 @@ Neben den Anfragen hat der Super-Admin eine zweite Übersicht: alle Challenges d
   - Von privat auf öffentlich prüft Postgres die Überschneidung. Der Code gilt weiter.
 - **Vorzeitig beenden:** `admin_end_challenge` gibt es schon. Die Funktion setzt das Ende auf jetzt und schließt laufende Runden wie zum regulären Ende (`close_round(…, 'challenge_end')`). Die Wertung bis dahin bleibt stehen.
   - Neu ist die Pflicht zur Begründung. Sie bleibt intern im `admin_log` und geht per Mail an die Veranstalter.
-  - Neu ist auch ein freiwilliger öffentlicher Hinweis, den die App und die Challenge-Seite zeigen, etwa „Wegen Sturmschäden vorzeitig beendet“.
+  - Neu ist auch ein freiwilliger öffentlicher Hinweis (höchstens 280 Zeichen), den die App und die Challenge-Seite zeigen, etwa „Wegen Sturmschäden vorzeitig beendet“.
 - **Absagen vor dem Start:** Für geplante Challenges taugt `admin_end_challenge` heute nicht. Das Ende läge vor dem Start, und die Prüfung `ends_at > starts_at` der Tabelle schlägt fehl.
   - Absagen löscht die Challenge deshalb über `delete_challenge`. Vor dem Start gibt es noch keine Runden, höchstens Beitritte und Teams (`join_challenge` nimmt alles an, was nicht beendet ist).
   - Die Anfrage dazu bekommt den Status „Abgesagt“ mit der Begründung, die Veranstalter bekommen eine Mail.
   - Wer schon beigetreten war, landet beim nächsten Öffnen wieder im Erststart. Wie die App eine gelöschte Challenge heute behandelt, ist ungeprüft.
 - **Löschen** erst nach dem Ende. `delete_challenge` entfernt alles, was an der Challenge hängt, auch Fotos und Ranglisten. Deshalb muss man den Namen eintippen. Eine laufende Challenge wird zuerst beendet.
-- **Schutz und Protokoll:** wie bei der Freigabe nur mit zweitem Faktor (`aal2`). Jede Aktion steht mit Begründung im `admin_log`, mit den Werten vorher und nachher.
+- **Schutz und Protokoll:** wie bei der Freigabe nur mit zweitem Faktor (`aal2`). Jede Aktion steht mit Begründung im `admin_log`, mit den Werten vorher und nachher. In der Web-App ist die Begründung Pflicht (mindestens 5 Zeichen), beim Ändern einer Anfrage freiwillig.
 - **Wer davon erfährt:** Die Veranstalter bekommen eine Mail. Mitspielende sehen den neuen Stand beim nächsten Laden der App. Eine Mitteilung aufs Handy gibt es dafür nicht, die hängt an der offenen Frage 1 im Gamification-Konzept unter „Erststart“.
 
 ## Ansicht der eigenen Challenge
@@ -196,6 +197,7 @@ Neben den Anfragen hat der Super-Admin eine zweite Übersicht: alle Challenges d
   - Teamrangliste wie öffentlich, also Farbe und Name nur ab `public_team_min`.
 - **Karte** im öffentlichen Stand (wie `map_public`, verzögert und ohne Teamfarben kleiner Teams).
 - **Teilen:** bei privaten Runden der Einladungscode, bei öffentlichen der Link zur Challenge-Seite.
+- **Nach dem Anlegen zählt die Challenge:** Liste und Detail zeigen Zeitraum, Sichtbarkeit und Status der Challenge, nicht mehr den Vorschlag der Anfrage (etwa nach „Jetzt starten“ oder vorzeitigem Ende). Ist sie gelöscht, steht die Anfrage als „Gelöscht“ unter „Abgeschlossen“.
 - **Aktionen:** Anfrage ändern oder zurückziehen, solange nicht entschieden ist. Nach der Freigabe laufen Änderungen über eine Mail an Timothy.
 
 ## Landingpage
@@ -215,7 +217,7 @@ Neben den Anfragen hat der Super-Admin eine zweite Übersicht: alle Challenges d
 
 ## Technik
 
-- **SvelteKit** in TypeScript mit Server-Rendering (`adapter-node`). Landingpage, Spielregeln, Impressum und Datenschutz sind beim Bauen vorgerendert. Die Formulare funktionieren auch ohne JavaScript, die Karte braucht es.
+- **SvelteKit** in TypeScript mit Server-Rendering (`adapter-node`). Die Formulare funktionieren auch ohne JavaScript, die Karte braucht es. Vorgerendert wird nichts: Kopfzeile und Live-Zahlen hängen an Sitzung und Datenbank, die Umgebung (`$env/dynamic`) kommt erst zur Laufzeit. Stattdessen bekommen Besuche ohne Sitzung `Cache-Control: public` mit kurzer Laufzeit.
 - **Supabase:** `@supabase/ssr` mit der Sitzung im Cookie (`httpOnly`, `SameSite=Lax`), dasselbe Projekt und dieselbe Auth wie die App. Der anon-Schlüssel steht in der Web-App, der Dienstschlüssel nur im Anlege-Job.
 - **Karte:** MapLibre GL JS mit einer eigenen Grundkarte als PMTiles (Auszug Deutschland aus OpenStreetMap), die Caddy vom selben Server ausliefert. So lädt kein Besuch Kacheln von Dritten, und das Ziel „eigene Grundkarte“ aus dem technischen Konzept ist für das Web gleich erfüllt. Die App kann später dieselbe Datei nutzen. Zeichnen mit Terra Draw. Kacheln (Sechsecke) zeigt die Web-App nur aus den Umrissen im Speicher oder der Vorschau des Jobs, sie rechnet kein Raster selbst.
 - **Regeln nur in Postgres:** Die Web-App zeigt Vorlagen und Zahlen, die der Server liefert. Prüfungen rechnen SQL-Funktionen:
@@ -226,12 +228,13 @@ Neben den Anfragen hat der Super-Admin eine zweite Übersicht: alle Challenges d
   - erlaubte Statuswechsel.
 - **Neu in der Datenbank** (Schema `game`, Bezeichner englisch, nur Entwurf):
   - Tabelle `organizer` (Konto, Name, Anschrift, Organisation, Telefon, gesperrt, Zeitstempel) und Tabelle `challenge_request` (Konto, Status, Gebietsart und Quelle, Fläche, Mittelpunkt, Radius, Vorschau, Kommune und Gemeindeschlüssel, Name, Zeitraum, Vorlage, Überschreibungen, Sichtbarkeit, Anlass, „öffentlich nennen“, Entscheidung mit Begründung, Verweis auf die Challenge).
-  - Für Veranstalter: `set_organizer`, `save_request`, `submit_request`, `withdraw_request`, `delete_organizer`, dazu die Sichten `my_organizer`, `my_requests` und `my_challenges` (nur Zahlen ohne Personenbezug).
-  - Für den Super-Admin: `admin_update_request`, `admin_approve_request`, `admin_reject_request` und `admin_block_organizer`, dazu die Sicht `admin_requests`.
+  - Für Veranstalter: `set_organizer`, `save_request`, `submit_request`, `withdraw_request`, `delete_organizer`, `estimate_area`, dazu die Sichten `my_organizer`, `my_requests` (mit Zeitraum, Sichtbarkeit und Status der angelegten Challenge) und `my_hosted_challenges` (nur Zahlen ohne Personenbezug; der Name `my_challenges` war in der App schon vergeben).
+  - Für den Super-Admin: `admin_review_request`, `admin_update_request`, `admin_approve_request`, `admin_reject_request`, `admin_retry_request` und `admin_block_organizer`, dazu die Sicht `admin_requests`.
   - Für „Challenges verwalten“: die Sicht `admin_challenges` (alle Challenges mit Zahlen und Herkunft) und `admin_update_challenge` (Name, Hinweis, Sichtbarkeit, Start, Ende, Vorlage und Überschreibungen, mit Begründung). Postgres prüft dort je Status, was sich ändern darf, und die Überschneidung. `admin_start_challenge`, `admin_end_challenge` und die Edge Function `delete_challenge` bekommen eine Begründung und schreiben ins `admin_log`. Die Challenge bekommt eine Spalte `notice` für den öffentlichen Hinweis.
-  - Für den Job: `job_next_request`, `job_set_area`, `job_set_preview`, `job_create_challenge`.
-  - Für Besuchende ohne Konto: `list_public_challenges` (Rolle `anon`, wie die Erststart-Funktionen).
-- **Mails:** Supabase Auth und die Web-App versenden über denselben SMTP-Dienst in der EU mit Vertrag zur Auftragsverarbeitung. Den braucht das technische Konzept ohnehin für E-Mail-Codes.
+  - Für die Detailansicht: `admin_challenge_detail` und `admin_log_entries`.
+  - Für den Job: `job_next_request`, `job_set_area`, `job_set_preview`, `job_create_challenge`, `job_tiles_done`, `job_fail`, dazu `job_next_mails` und `job_mail_done` für die Mails.
+  - Für Besuchende ohne Konto: `list_public_challenges`, `challenge_page` und `challenge_page_map` (Rolle `anon`, wie die Erststart-Funktionen).
+- **Mails:** Supabase Auth und die Web-App versenden über denselben SMTP-Dienst in der EU mit Vertrag zur Auftragsverarbeitung. Den braucht das technische Konzept ohnehin für E-Mail-Codes. Die Web-App selbst schickt nichts: Postgres legt jede Mail in eine Warteschlange (`game.mail_outbox`), der Anlege-Job verschickt sie per SMTP. Ohne SMTP bleiben sie dort liegen. Den Inhalt löscht er nach dem Versand, den Eintrag nach 30 Tagen.
 
 ## Betrieb
 
@@ -242,7 +245,7 @@ Neben den Anfragen hat der Super-Admin eine zweite Übersicht: alle Challenges d
 
   Für den Anfang reicht ein kleiner Server. Zieht Supabase später um, kommt es auf denselben oder einen größeren Server, dann mit 4 vCPU und 8 GB.
 - **Zuerst gegen Supabase Cloud** in Irland. Ein Umzug tauscht nur Adresse und Schlüssel in der Umgebungsdatei.
-- Compose, Caddyfile und Umgebung als Vorlage (ohne Werte) liegen unter `hosting/` im Repository, die Web-App unter `web/`. Ein CI-Job baut das Image und spielt es auf den Server.
+- Compose, Caddyfile und Umgebung als Vorlage (ohne Werte) liegen unter `hosting/` im Repository, mit README, die Web-App unter `web/`, Dockerfiles in `web/` und `jobs/anlegen/`. Beide Images bauen lokal, auf einem Server ausprobiert ist es noch nicht. Ein CI-Job, der das Image baut und auf den Server spielt, fehlt noch.
 - **Logs:**
   - Caddy schreibt keine vollständigen IP-Adressen (gekürzt) und löscht nach 7 Tagen.
   - Gebiete und Kontaktdaten gehen nur im Body, nie in der URL. Gezeichnete Flächen und Mittelpunkte von Kreisen gelten wie Standortdaten, weil sie eine Wohnadresse verraten können. Sie stehen nie in Logs, URLs, Commits oder Testdateien.
@@ -280,6 +283,8 @@ Neben den Anfragen hat der Super-Admin eine zweite Übersicht: alle Challenges d
 
 ## Reihenfolge
 
+Erledigt sind 1 bis 3 (28.11.2026), 4 als Vorlage in `hosting/`.
+
 1. Datenbank: `organizer`, `challenge_request`, Funktionen, Sichten, `admin_log`, Prüfungen in `supabase/checks/`.
 2. Anlege-Job mit dem geteilten Code aus `stadt-challenge.ts`. Das Skript ist dafür fast schon geteilt, nur „Fläche besorgen“ hängt am Gemeindeschlüssel. Zuerst kommen Kommune und Kreis, dann gezeichnet, Stadtteil und Postleitzahl, mit `inArea` für vereinigte Zonen.
 3. Web-App: Anmeldung, Kontaktdaten, Anfrage, Freigabe, Challenges verwalten, eigene Challenge, dann Landingpage und Challenge-Seiten.
@@ -288,6 +293,32 @@ Neben den Anfragen hat der Super-Admin eine zweite Übersicht: alle Challenges d
 
 Vor dem ersten fremden Veranstalter müssen Impressum, Datenschutzerklärung, Verträge und Löschjobs stehen, wie die Abbruchregel in Abschnitt 8 des Gamification-Konzepts es für echte Konten verlangt.
 
+## Umsetzung
+
+**Seiten** (`web/src/routes/`):
+
+| Adresse | Inhalt |
+|---|---|
+| `/` | Landingpage mit Live-Karte der ersten laufenden Challenge und den öffentlichen Challenges |
+| `/spielregeln`, `/impressum`, `/datenschutz` | Texte; Impressum und Datenschutz mit sichtbaren Platzhaltern wie [ANSCHRIFT] |
+| `/challenge/[id]` | öffentliche Seite einer Challenge, Kacheln aus `/challenge/[id]/karte` |
+| `/anmelden`, `/auth/callback` | Magic Link und Code |
+| `/konto` | Kontaktdaten, abmelden, Konto löschen |
+| `/anfragen` | Einstieg, nimmt `#ags=` aus „Challenge anregen“ an |
+| `/anfragen/[id]/gebiet`, `zeitraum`, `sicht`, `anlass`, `fertig` | die vier Schritte; Kreis und Zeichnung gehen nur im Body an `/anfragen/[id]/flaeche` |
+| `/meine`, `/meine/[id]` | eigene Anfragen und Challenges |
+| `/admin/faktor` | zweiten Faktor (TOTP) einrichten und bestätigen |
+| `/admin/anfragen`, `/admin/anfragen/[id]` | Prüfung mit Vorschau aus `/admin/anfragen/[id]/kacheln` |
+| `/admin/challenges`, `/admin/challenges/[id]` | alle Challenges verwalten |
+
+**Entscheidungen beim Bau:**
+
+- **Admins nach Art der Sitzung** (`game.admin_via`): `web` mit bestätigtem zweitem Faktor (`aal2`), `mfa` mit eingerichtetem Faktor, aber ohne Bestätigung in dieser Sitzung (darf nichts), `app` für Admins ohne Faktor, die wie bisher in der App Kurztests anlegen. Funktionen nur für die Web-App verlangen `web`.
+- **Anlegen in drei Schritten des Jobs** (`job_task`): `preview`, `create` und `tiles` (Umrisse in den Speicher). Scheitert das Hochladen, bleibt die Challenge angelegt und nur `tiles` wird wiederholt.
+- **Grundkarte für die Entwicklung:** ein regionaler Auszug (`web/static/karte/dev.pmtiles`, etwa 20 MB, Werne und Umgebung, nicht im Git), Glyphen und Symbole liegen im Repository. Auf dem Server kommt der Deutschland-Auszug unter `PUBLIC_BASEMAP` dazu.
+- **Löschen** geht über die Edge Function `delete_challenge`, weil nur sie Fotos und Umrisse im Speicher entfernen darf. Lokal braucht das `supabase functions serve`.
+- **Prüfungen:** `supabase/checks/web_flow.sql` (56) und `web_retention.sql` (10), Tests der Web-App mit `npm test` in `web/`, Typprüfung mit `npm run check`.
+
 ## Mockup
 
 [Klickbares Design-Artifact](https://claude.ai/artifact/5wP5N1TNdus4BrWTXw5sFQ) im Stil des App-Prototyps, Quelle in `prototyp/web/` (`canvas.json` und je Tafel eine `.dc.html`). Es zeigt die Landingpage, „Challenge anfragen“, die Übersicht der Anfragen mit der Freigabe für Timothy, die Übersicht aller Challenges mit Beenden, Absagen und Ändern und die Ansicht der eigenen Challenge, alles mit ausgedachten Daten.
@@ -295,7 +326,9 @@ Vor dem ersten fremden Veranstalter müssen Impressum, Datenschutzerklärung, Ve
 ## Offen
 
 - **Domain und Name:** `stadtsammeln` ist Arbeitstitel, die Domain hängt am Produktnamen (technisches Konzept, „Offen“).
+- **Vor dem Betrieb:** Server, Domain, Mailversand (SMTP) und der Deutschland-Auszug der Grundkarte; in Supabase Cloud die Migrationen, Site-URL und Weiterleitung, SMTP, TOTP und die Mailvorlagen mit Code (Ablauf in `hosting/README.md`). Dazu `PUBLIC_APP_LINK` (TestFlight), `PUBLIC_SOURCE_URL` und die Platzhalter in Impressum und Datenschutz.
+- **Kreis und Zeichnung** sind gebaut, aber im Browser nur mit Kommunen von Ende zu Ende geprüft. Ob die App mit einer gelöschten Challenge zurechtkommt, ist weiter ungeprüft.
 - **Postleitzahlgebiete:** Vollständigkeit in OpenStreetMap und Lizenz prüfen. Das Gegenstück für die Suche ist die Tabelle `place` aus dem technischen Konzept.
-- **Suche beim Tippen** im Formular braucht eigene Daten (Gemeindeverzeichnis, Postleitzahlen), weil der öffentliche Nominatim-Dienst Vorschläge beim Tippen nicht erlaubt. Dieselbe Tabelle `place` wie im Erststart.
+- **Suche beim Tippen** im Formular braucht eigene Daten (Gemeindeverzeichnis, Postleitzahlen), weil der öffentliche Nominatim-Dienst Vorschläge beim Tippen nicht erlaubt. Gedacht ist dieselbe Tabelle `place` wie für den Erststart (technisches Konzept, „Offen“). Die gibt es noch nicht: Der Erststart sucht bisher nur Challenges nach Name und Kommune (`search_challenges`), die Web-App nimmt bis dahin ihr Gemeindeverzeichnis ohne Postleitzahlen. Kommt `place`, ersetzt sie `gemeinden.json`.
 - **Kommunen mit Auftrag:** Wie eine Stadt als „amtlich“ gekennzeichnet wird und ob sie dann selbst Regelwerte ändern darf, kommt mit der ersten Kommune.
 - **Zweiter Super-Admin:** Wer es wird, entscheidet sich mit dem Verein.

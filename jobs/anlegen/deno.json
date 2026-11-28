@@ -1,0 +1,9 @@
+{
+  "tasks": {
+    "start": "deno run --allow-net --allow-env --allow-read main.ts",
+    "once": "deno run --allow-net --allow-env --allow-read main.ts --once",
+    "test": "deno test --allow-env",
+    "check": "deno check main.ts work.ts mails.ts ../../scripts/stadt-challenge.ts"
+  },
+  "fmt": { "lineWidth": 140 }
+}
