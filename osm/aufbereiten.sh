@@ -5,18 +5,20 @@
 #   osm/aufbereiten.sh laden-auszug   Auszug von Geofabrik holen (NRW knapp 1 GB, Deutschland 4,9 GB) und prüfen
 #   osm/aufbereiten.sh rechnen        Merkmale filtern, Kacheln und Grenzen rechnen, nach osm/daten/
 #   osm/aufbereiten.sh einspielen     osm/daten/ in die Datenbank, osm.take_over(); braucht keinen Auszug
+#   osm/aufbereiten.sh einspielen-server  osm/daten/ per rsync auf den Hetzner-Server und dort einspielen
+#                                     (Supabase dort, hosting/README.md; braucht ssh stadtsammeln)
 #   osm/aufbereiten.sh einspielen-cloud  dasselbe in die Supabase Cloud über die Management-API der CLI
 #                                     (ohne Datenbankpasswort, mit supabase.key, aus dem Hauptordner)
 #   osm/aufbereiten.sh alles          alle drei nacheinander
 #
 # Umgebung:
-#   REGION   Name bei Geofabrik: ein Land (Standard nordrhein-westfalen) oder germany. Bei einem Land
+#   REGION   Name bei Geofabrik: germany (Standard, seit 28.11.2026) oder ein Land. Bei einem Land
 #            bleiben nur dessen Gemeinden, Kreise und Stadtteile und die Postleitzahlen darin.
 #   OSM_DIR  Arbeitsordner (Standard ~/Library/Caches/stadtsammeln/osm), nie im Repository
 #   PBF      Auszug (Standard $OSM_DIR/$REGION-latest.osm.pbf)
 #   STAND    Stand des Auszugs (JJJJ-MM-TT), nur nötig, wenn der Auszug keinen im Kopf trägt
 #   QUELLE   Herkunft für osm.stand (Standard „Geofabrik <Datei>“)
-#   DATEN    fertige Tabellen (Standard osm/daten, im Repository)
+#   DATEN    fertige Tabellen (Standard osm/daten; im Repository nur osm/daten/stand)
 #   PSQL     psql-Aufruf; Standard die lokale Supabase im Docker. Für die Cloud etwa
 #            PSQL='psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1' (Verbindung nie ins Log)
 #   TEILE    parallele Rechner für die Kacheln (Standard 8)
@@ -24,7 +26,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-REGION="${REGION:-nordrhein-westfalen}"
+REGION="${REGION:-germany}"
 OSM_DIR="${OSM_DIR:-$HOME/Library/Caches/stadtsammeln/osm}"
 PBF="${PBF:-$OSM_DIR/$REGION-latest.osm.pbf}"
 PSQL="${PSQL:-docker exec -i supabase_db_stadtsammeln psql -U postgres -d postgres -X -q -v ON_ERROR_STOP=1}"
@@ -124,6 +126,19 @@ einspielen() {
   $PSQL -c "select osm.take_over('$s', '$q')"
 }
 
+# Auf den Hetzner-Server: Dateien nach /opt/stadtsammeln/osm-daten (rsync setzt Abbrüche fort, bis zu
+# fünf Versuche), dann dort einspielen mit psql im Container. Das Skript auf dem Server muss aktuell
+# sein (Deploy in hosting/README.md).
+einspielen_server() {
+  local i
+  for i in 1 2 3 4 5; do
+    rsync -a --partial --timeout=60 "$DATEN/" stadtsammeln:/opt/stadtsammeln/osm-daten/ && break
+    [ "$i" = 5 ] && { echo "rsync auf den Server gescheitert." >&2; exit 1; }
+    sleep 5
+  done
+  ssh stadtsammeln 'cd /opt/stadtsammeln && DATEN=/opt/stadtsammeln/osm-daten PSQL="docker exec -i stadtsammeln-db-1 psql -U postgres -d postgres -X -q -v ON_ERROR_STOP=1" bash osm/aufbereiten.sh einspielen'
+}
+
 # Die Management-API nimmt höchstens gut 2 MB je Anfrage: Zeilen in Stücke von 1,5 MB, jedes als
 # INSERT mit den Zeilen als Text. Die Tabellen enthalten außer \N keine Escapes (rechnen schreibt keine).
 api_sql() {
@@ -174,6 +189,7 @@ case "${1:-}" in
   rechnen) rechnen ;;
   einspielen) einspielen ;;
   einspielen-cloud) einspielen_cloud ;;
+  einspielen-server) einspielen_server ;;
   alles) laden_auszug && rechnen && einspielen ;;
-  *) sed -n 2,17p "$0"; exit 2 ;;
+  *) sed -n 2,19p "$0"; exit 2 ;;
 esac

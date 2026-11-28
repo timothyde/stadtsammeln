@@ -1,8 +1,8 @@
 # Daten aus OpenStreetMap
 
-**Stand:** 28.11.2026, in `main`. Vorerst nur Nordrhein-Westfalen (Stand 27.11.2026, fertige Tabellen in `osm/daten/`, lokal eingespielt), 218 MB in der Datenbank, passt in Supabase Free. Seit 28.11.2026 abends mit Timothys OK auch in der Cloud: Migration, Daten (Datenbank dort 221 MB) und `create_challenge` (Version 5), siehe „In die Cloud“. Ganz Deutschland einmal lokal gerechnet (1,52 GB, braucht Pro oder den eigenen Server, siehe „Größe“).
+**Stand:** 28.11.2026, in `main`. Ganz Deutschland (Auszug vom 27.11.2026) liegt auf dem Hetzner-Server, eingespielt in 328 s, Datenbank dort 1,54 GB; `supabase/checks/osm.sql` 28 von 28. Die fertigen Tabellen sind seit 28.11.2026 nicht mehr im Repository, nur `osm/daten/stand` (entschieden, `unterlagen/umzug-hetzner.md`). Vorher lag nur Nordrhein-Westfalen in der Supabase Cloud (221 MB, passte in Free), siehe „Bis 28.11.2026 in der Cloud“.
 
-Seit 28.11.2026 fragt Stadtsammeln keinen fremden Dienst mehr nach Daten aus OpenStreetMap (vorher Overpass). Einmal im Monat bereitet ein Skript am Mac einen Auszug von Geofabrik auf (vorerst nur Nordrhein-Westfalen, später ganz Deutschland), legt die fertigen Tabellen gepackt in `osm/daten/` ins Repository und spielt sie in Postgres ein. Gespeichert werden keine Rohdaten von OpenStreetMap, nur drei Dinge:
+Seit 28.11.2026 fragt Stadtsammeln keinen fremden Dienst mehr nach Daten aus OpenStreetMap (vorher Overpass). Einmal im Monat bereitet ein Skript am Mac den Auszug für ganz Deutschland von Geofabrik auf, legt die fertigen Tabellen gepackt in `osm/daten/` ab (nicht im Repository, nur `stand`) und spielt sie auf dem Server in Postgres ein. Gespeichert werden keine Rohdaten von OpenStreetMap, nur drei Dinge:
 
 | Tabelle | Inhalt | Wofür |
 |---|---|---|
@@ -38,15 +38,16 @@ Namen und Lagefaktor wie vorher beim Anlegen über Overpass: auffälligster bena
 
 ## Monatlich aufbereiten
 
-Braucht `osmium-tool` (`brew install osmium-tool`), Deno und die lokale Supabase im Docker. Auszug und Zwischenstände liegen im Arbeitsordner `~/Library/Caches/stadtsammeln/osm` (nie im Repository), die fertigen Tabellen in `osm/daten/` (im Repository, gut 28 MB für NRW).
+Braucht `osmium-tool` (`brew install osmium-tool`), Deno und die lokale Supabase im Docker. Auszug und Zwischenstände liegen im Arbeitsordner `~/Library/Caches/stadtsammeln/osm` (nie im Repository), die fertigen Tabellen in `osm/daten/` (gut 250 MB für ganz Deutschland, von Git ausgeschlossen; im Repository nur `osm/daten/stand`). Auf dem Server liegen sie in `/opt/stadtsammeln/osm-daten`, dort braucht sie auch das Zurückspielen einer Sicherung (`hosting/README.md`, „Backups“).
 
 ```bash
-osm/aufbereiten.sh laden-auszug   # Auszug von Geofabrik (NRW knapp 1 GB), Prüfsumme
-osm/aufbereiten.sh rechnen        # filtern, Grenzen und Kacheln rechnen, nach osm/daten/
-osm/aufbereiten.sh einspielen     # osm/daten/ in die lokale Datenbank, osm.take_over()
+osm/aufbereiten.sh laden-auszug       # Auszug von Geofabrik (Deutschland 4,9 GB), Prüfsumme
+osm/aufbereiten.sh rechnen            # filtern, Grenzen und Kacheln rechnen, nach osm/daten/
+osm/aufbereiten.sh einspielen         # osm/daten/ in die lokale Datenbank, osm.take_over()
+osm/aufbereiten.sh einspielen-server  # osm/daten/ per rsync auf den Server und dort einspielen
 ```
 
-Danach `osm/daten/` committen. Die Region wählt `REGION` (Name bei Geofabrik, Standard `nordrhein-westfalen`, `germany` für alles). Bei einem Land bleiben nur dessen Gemeinden, Kreise und das Land selbst (erste Stellen des Gemeindeschlüssels), dazu Stadtteile und Postleitzahlen, die in einer dieser Gemeinden liegen; die Suche findet also nur dieses Land. `einspielen` braucht keinen Auszug und kein osmium, nur `osm/daten/` und `psql`, und geht so auch von einem anderen Rechner oder Server aus.
+Danach `osm/daten/stand` committen. `einspielen-server` braucht das aktuelle Skript auf dem Server (Deploy in `hosting/README.md`) und dauert für Deutschland gut 5 Minuten; Web-App, Job und App laufen dabei weiter, `osm.take_over()` tauscht die Tabellen in einer Transaktion. Die Region wählt `REGION` (Name bei Geofabrik, Standard seit 28.11.2026 `germany`, sonst ein Land wie `nordrhein-westfalen`). Bei einem Land bleiben nur dessen Gemeinden, Kreise und das Land selbst (erste Stellen des Gemeindeschlüssels), dazu Stadtteile und Postleitzahlen, die in einer dieser Gemeinden liegen; die Suche findet also nur dieses Land. `einspielen` braucht keinen Auszug und kein osmium, nur `osm/daten/` und `psql`, und geht so auch von einem anderen Rechner oder Server aus.
 
 1. **Filtern:** `osmium tags-filter` mit `kacheln.filter` und `grenzen.filter`, dann `osmium export` als GeoJSON-Zeilen (`export.json`).
 2. **Grenzen:** `grenzen.ts` schreibt Relationen mit `boundary=administrative` (Stufe 4 bis 10) oder `postal_code` und die Orte (`place=city` bis `quarter`) als TSV.
@@ -54,9 +55,15 @@ Danach `osm/daten/` committen. Die Region wählt `REGION` (Name bei Geofabrik, S
 4. **Ablegen:** Kacheln, Grenzen und Orte als `kacheln.tsv.gz`, `grenzen.tsv.gz` und `orte.tsv.gz` nach `osm/daten/` (gepackt ohne Zeitstempel, gleiche Daten ergeben dieselbe Datei), dazu `stand` mit Stand, Region, Quelle und Zeilen.
 5. **Einspielen:** Ladetabellen per `\copy` aus `osm/daten/`, dann `osm.take_over(stand, quelle)`. Gemeinden sind Grenzen mit achtstelligem Gemeindeschlüssel (kreisfreie Städte einmal, mit der feineren Stufe), ihr Mittelpunkt ist der Ort mit ihrem Namen darin, sonst die Mitte der Fläche. Stadtteile gehören zu der Gemeinde, in der ihr innerer Punkt liegt, Postleitzahlen zählen nur mit fünf Ziffern und innerhalb einer Gemeinde.
 
+### Bis 28.11.2026 in der Cloud
+
 **In die Cloud** nur mit Timothys OK, aus dem Hauptordner (dort liegen `supabase.key` und die Verknüpfung): Migration wie üblich mit `supabase db push --linked`, dann `osm/aufbereiten.sh einspielen-cloud`. Das braucht kein Datenbankpasswort: Es schickt die Zeilen über die Management-API der CLI (`supabase db query --linked`) in Stücken von 1,5 MB, weil die API Anfragen ab etwa 2 bis 3 MB ablehnt (413), und ruft danach `osm.take_over` in der Cloud. Mit einem Datenbankpasswort ginge auch `einspielen` mit `PSQL` gegen die Cloud (siehe Kopf des Skripts). NRW passt in Free, ganz Deutschland erst mit Pro (siehe „Größe“). Vorher in der Cloud die Größe der Datenbank ansehen, damit sie mit den Daten unter 500 MB bleibt. Die Verbindung zur Cloud nie ins Log.
 
-Am 28.11.2026 so eingespielt: Migration (der erste Versuch brach ab, weil `geometry` ohne Schema `extensions` stand; korrigiert, nichts war halb angelegt), dann NRW in 270 s (Kacheln in 43 Stücken, Grenzen in 40, Übernahme gut eine Minute), Ergebnis wie lokal. Danach in der Cloud geprüft: `supabase/checks/osm.sql` 28 von 28, Suche als Gast über die API, Kacheln für Gäste abgelehnt, Werne über `area.ts` mit 2.351 bebauten und 2.526 Kacheln mit Weg wie lokal. Erst dann `create_challenge` deployt. Die Retreat-Challenge behält ihre Kacheln und Regeln (`tiles` = `built`).
+Am 28.11.2026 so eingespielt (NRW): Migration (der erste Versuch brach ab, weil `geometry` ohne Schema `extensions` stand; korrigiert, nichts war halb angelegt), dann NRW in 270 s (Kacheln in 43 Stücken, Grenzen in 40, Übernahme gut eine Minute), Ergebnis wie lokal. Danach in der Cloud geprüft: `supabase/checks/osm.sql` 28 von 28, Suche als Gast über die API, Kacheln für Gäste abgelehnt, Werne über `area.ts` mit 2.351 bebauten und 2.526 Kacheln mit Weg wie lokal. Erst dann `create_challenge` deployt. Die Retreat-Challenge behält ihre Kacheln und Regeln (`tiles` = `built`).
+
+### Auf dem Server
+
+Seit 28.11.2026 läuft Supabase auf dem Hetzner-Server (`hosting/README.md`). Ganz Deutschland dort am 28.11.2026: Dateien per rsync nach `/opt/stadtsammeln/osm-daten` (die Verbindung brach mehrmals ab, `rsync --partial` setzte fort), dann `einspielen` mit psql im Container in 328 s: 14.556.567 Kacheln, 39.702 Grenzen (die 41.101 Zeilen enthalten Doppelte, `take_over` nimmt je Schlüssel eine), 19.107 Einträge für die Suche (10.936 Gemeinden und 8.171 Postleitzahlen), 10.936 Gemeinden, 20.287 Stadtteile, 8.171 Postleitzahlen. Danach `osm.sql` 28 von 28, alle anderen Prüfungen grün, Suche findet etwa München und Görlitz, `osm_districts` die Stadtbezirke von München, und `create_challenge` legt über das Gateway eine Challenge mit Kacheln und Namen aus `osm.*` an.
 
 > **Reihenfolge beachten:** Edge Functions (`create_challenge`), Anlege-Job und Web-App aus diesem Stand brauchen die Migration `20261128160000_osm.sql` und gefüllte Tabellen `osm.*`. Wer sie vorher aus `main` in die Cloud deployt, legt keine Challenge mehr an („Keine Daten aus OpenStreetMap geladen“) und die Suche im Formular bleibt leer. Also erst Migration, dann Daten, dann `osm_stand()` in der Cloud prüfen, erst danach Functions, Job und Web-App.
 
@@ -84,11 +91,11 @@ Geometrie gibt es nur bei den Grenzen; eine Kachel ist nur ihr Schlüssel `q,r` 
 | | Datenbank | davon Kacheln | davon Grenzen | `osm/daten/` |
 |---|---|---|---|---|
 | Nordrhein-Westfalen | 218 MB | 152 MB | 25 MB | 28 MB |
-| ganz Deutschland | 1,52 GB | 1,21 GB | 0,30 GB | etwa 0,25 GB (geschätzt) |
+| ganz Deutschland | 1,52 GB lokal, 1,54 GB auf dem Server | 1,21 GB | 0,30 GB | 0,25 GB |
 
-- **Supabase Free** erlaubt 500 MB Datenbank, über der Grenze schaltet Supabase das Projekt auf nur lesen. NRW passt, ganz Deutschland erst mit Pro (8 GB inklusive) oder auf dem eigenen Server (`hosting/`, etwa bei Hetzner, dort ohne solche Grenze).
+- **Supabase Free** erlaubt 500 MB Datenbank, über der Grenze schaltet Supabase das Projekt auf nur lesen. NRW passte, ganz Deutschland erst mit Pro (8 GB inklusive). Deshalb seit 28.11.2026 der eigene Server (`hosting/`), dort ohne solche Grenze; die Platte hat 80 GB.
 - **Kleiner** ginge es noch ohne Kacheln der Stufe 0 (12 % der Zeilen, dann fehlen nur bei `tiles = all` die Namen) oder mit Namen in einer eigenen Tabelle.
-- **Im Repository** kommt jeder Monatslauf als neue Fassung von `osm/daten/` dazu, bei NRW also bis zu 28 MB je Monat in der Git-Historie. Ändert sich nichts, bleibt die Datei gleich.
+- **Nicht im Repository** (seit 28.11.2026): Jeder Monatslauf wären gut 250 MB mehr in der Git-Historie. Im Repository steht nur `osm/daten/stand` mit Stand, Region, Quelle und Zeilen; die Dateien liegen am Mac und auf dem Server.
 - `NAH=--nah` ist nicht nötig: Es speichert nur zusätzlich Kacheln ohne Eigenes nahe einer Straße für schönere Namen bei `tiles = all`.
 
 ## Lizenz
