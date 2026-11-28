@@ -3,7 +3,9 @@
 
 import { createServerClient } from "@supabase/ssr";
 import { env } from "$env/dynamic/public";
+import { env as privateEnv } from "$env/dynamic/private";
 import type { Handle, HandleServerError } from "@sveltejs/kit";
+import { authCookieName, visitorAddress } from "$lib/server/supabase";
 import { zugang } from "$lib/server/zugang";
 
 function claims(token: string | undefined): Record<string, unknown> {
@@ -19,7 +21,10 @@ function claims(token: string | undefined): Record<string, unknown> {
 
 export const handle: Handle = async ({ event, resolve }) => {
   const secure = event.url.protocol === "https:";
-  event.locals.supabase = createServerClient(env.PUBLIC_SUPABASE_URL!, env.PUBLIC_SUPABASE_ANON_KEY!, {
+  const publicUrl = env.PUBLIC_SUPABASE_URL!;
+  // Auf dem Server im Docker-Netz, mit der Adresse des Besuchers für die Rate Limits von Auth.
+  event.locals.supabase = createServerClient(privateEnv.SUPABASE_INTERNAL_URL || publicUrl, env.PUBLIC_SUPABASE_ANON_KEY!, {
+    global: { headers: { "X-Real-IP": visitorAddress(() => event.getClientAddress()) } },
     cookies: {
       getAll: () => event.cookies.getAll(),
       setAll: (list) => {
@@ -28,7 +33,7 @@ export const handle: Handle = async ({ event, resolve }) => {
         }
       },
     },
-    cookieOptions: { httpOnly: true, sameSite: "lax", secure },
+    cookieOptions: { name: authCookieName(publicUrl), httpOnly: true, sameSite: "lax", secure },
   });
 
   event.locals.user = null;

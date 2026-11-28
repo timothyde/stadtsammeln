@@ -17,18 +17,29 @@ services:
   caddy:
     image: caddy:2.11.1-alpine
     restart: unless-stopped
-    ports: ["80:80", "443:443", "443:443/udp"]
+    # Im Netz des Hosts, damit Caddy die echte Adresse der Besucher sieht, auch über IPv6 und
+    # HTTP/3 (mit Portweiterleitung von Docker käme IPv6 über docker-proxy mit der Adresse des
+    # Docker-Netzes an). Lauscht direkt auf 80 und 443 (TCP und UDP), Web-App und Gateway
+    # erreicht er über 127.0.0.1.
+    network_mode: host
     environment:
       DOMAIN: ${DOMAIN}
       API_DOMAIN: ${API_DOMAIN}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./karte:/srv/karte:ro                       # Grundkarte als PMTiles, siehe README
-      - ../supabase/templates:/srv/vorlagen:ro      # Mailvorlagen für Auth, nur im Docker-Netz
       - caddy_data:/data
       - caddy_config:/config
       - caddy_logs:/var/log/caddy
-    depends_on: [web]
+    depends_on: [web, api-gw]
+
+  # Mailvorlagen (supabase/templates) für Auth, nur im Docker-Netz: der Port ist nicht veröffentlicht.
+  vorlagen:
+    image: caddy:2.11.1-alpine
+    restart: unless-stopped
+    command: ["caddy", "file-server", "--root", "/srv", "--listen", ":8088"]
+    volumes:
+      - ../supabase/templates:/srv:ro
 
   web:
     build: { context: .., dockerfile: web/Dockerfile }
@@ -39,15 +50,21 @@ services:
       # Umschalten am 28.11.2026). Die Werte der Cloud liegen für den Rückweg in .env.cloud.
       PUBLIC_SUPABASE_URL: ${SUPABASE_URL:-https://${API_DOMAIN}}
       PUBLIC_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-${ANON_KEY}}
+      # Der Server der Web-App spricht Supabase im Docker-Netz an und gibt die Adresse des
+      # Besuchers als X-Real-IP mit, für die Rate Limits von Auth (hosting/README.md, „Adressen“).
+      SUPABASE_INTERNAL_URL: ${SUPABASE_URL:-http://api-gw:8000}
       PUBLIC_APP_LINK: ${APP_LINK:-}
       PUBLIC_SOURCE_URL: ${SOURCE_URL:-}
       # Grundkarte: leer = Stil „positron“ von OpenFreeMap, sonst z. B. /karte/deutschland.pmtiles
       PUBLIC_BASEMAP: ${BASEMAP:-https://tiles.openfreemap.org/styles/positron}
-      # Hinter Caddy: echte Adresse und Protokoll aus den Kopfzeilen (nur für Cookies und Links).
+      # Hinter Caddy: echte Adresse und Protokoll aus den Kopfzeilen (für Cookies und Links), die
+      # Adresse des Besuchers aus X-Real-IP (setzt Caddy, überschreibt, was der Client schickt).
       PROTOCOL_HEADER: x-forwarded-proto
       HOST_HEADER: x-forwarded-host
+      ADDRESS_HEADER: x-real-ip
       BODY_SIZE_LIMIT: 2M
-    expose: ["3000"]
+    # Nur für Caddy im Netz des Hosts, nie öffentlich.
+    ports: ["127.0.0.1:3000:3000"]
 
   job:
     build: { context: .., dockerfile: jobs/anlegen/Dockerfile }
@@ -159,7 +176,8 @@ services:
       GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
       GOTRUE_MFA_MAX_ENROLLED_FACTORS: 10
 
-      # Rate Limits wie in der Cloud, je Besucher-IP aus X-Real-IP (setzt Caddy).
+      # Rate Limits wie in der Cloud, je Besucher-IP aus X-Real-IP (setzt Caddy, für Anfragen der
+      # Web-App deren Server). Ohne den Kopf zählt Auth gar nicht. Mails (30) gelten für alle zusammen.
       GOTRUE_RATE_LIMIT_HEADER: X-Real-IP
       GOTRUE_RATE_LIMIT_EMAIL_SENT: 30
       GOTRUE_RATE_LIMIT_ANONYMOUS_USERS: 100
@@ -180,9 +198,9 @@ services:
       GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
       GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
       GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /auth/v1/verify
-      # Vorlagen aus supabase/templates, ausgeliefert von Caddy nur im Docker-Netz.
-      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: http://caddy:8088/anmelden.html
-      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://caddy:8088/erste-anmeldung.html
+      # Vorlagen aus supabase/templates, ausgeliefert vom Dienst vorlagen nur im Docker-Netz.
+      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: http://vorlagen:8088/anmelden.html
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://vorlagen:8088/erste-anmeldung.html
       GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: Dein Code für Stadtsammeln
       GOTRUE_MAILER_SUBJECTS_CONFIRMATION: "Willkommen bei Stadtsammeln: dein Code"
 
@@ -330,7 +348,9 @@ services:
       interval: 10s
       timeout: 5s
       retries: 3
-    # Kein Port nach außen: Caddy spricht api-gw:8000 im Docker-Netz an.
+    # Nur für Caddy im Netz des Hosts, nie öffentlich. Im Docker-Netz heißt es api-gw:8000
+    # (Web-App, Edge Functions).
+    ports: ["127.0.0.1:8000:8000"]
     volumes:
       - ./supabase/api/envoy.yaml:/etc/envoy/envoy.yaml:ro
       - ./supabase/api/cds.yaml:/etc/envoy/cds.yaml:ro

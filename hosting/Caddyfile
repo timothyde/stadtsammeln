@@ -1,10 +1,12 @@
-# Caddy: Zertifikate, Grundkarte, Reverse Proxy für Web-App und Supabase-API, Mailvorlagen.
+# Caddy: Zertifikate, Grundkarte, Reverse Proxy für Web-App und Supabase-API.
 # Logs ohne volle IP-Adressen (IPv4 /24, IPv6 /48), ohne Cookies, Schlüssel und Query, nach 7 Tagen gelöscht.
+# Caddy läuft im Netz des Hosts (docker-compose.yml) und ist der einzige öffentliche Eingang.
+# {remote_host} ist deshalb immer die echte Adresse des Besuchers, auch über IPv6 und HTTP/3.
 {
 	# Ohne E-Mail: Let's Encrypt verschickt seit 2025 keine Ablauf-Mails mehr.
-	servers {
-		trusted_proxies static private_ranges
-	}
+	# Keine Admin-API: im Netz des Hosts hörte sie auf dessen localhost:2019. Neue Konfiguration
+	# per docker compose restart caddy. Kein trusted_proxies: vor Caddy steht niemand.
+	admin off
 }
 
 (zugriffslog) {
@@ -46,7 +48,10 @@
 	}
 
 	handle {
-		reverse_proxy web:3000
+		reverse_proxy 127.0.0.1:3000 {
+			# Besucher-IP für die Web-App, die sie an Auth weitergibt; überschreibt, was der Client schickt.
+			header_up X-Real-IP {remote_host}
+		}
 	}
 }
 
@@ -57,7 +62,7 @@
 
 	@api path /auth/v1/* /rest/v1/* /realtime/v1/* /storage/v1/* /functions/v1/*
 	handle @api {
-		reverse_proxy api-gw:8000 {
+		reverse_proxy 127.0.0.1:8000 {
 			# Besucher-IP für die Rate Limits von Auth; überschreibt, was der Client schickt.
 			header_up X-Real-IP {remote_host}
 		}
@@ -66,10 +71,4 @@
 	handle {
 		respond 404
 	}
-}
-
-# Mailvorlagen (supabase/templates) für Auth, nur im Docker-Netz: der Port ist nicht veröffentlicht.
-http://:8088 {
-	root * /srv/vorlagen
-	file_server
 }
