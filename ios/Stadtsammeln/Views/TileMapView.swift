@@ -25,7 +25,8 @@ struct TileMapView: UIViewRepresentable {
     map.isZoomEnabled = interactive
     map.delegate = context.coordinator
     map.logoView.isHidden = false
-    map.attributionButtonPosition = .bottomLeft
+    // Logo unten links, die Quellenangabe („i“) unten rechts, sonst liegen beide übereinander.
+    map.attributionButtonPosition = .bottomRight
     map.compassView.isHidden = true
     map.showsUserLocation = showsUser
     map.minimumZoomLevel = 11
@@ -87,23 +88,79 @@ struct TileMapView: UIViewRepresentable {
       let fill = MLNFillStyleLayer(identifier: "tiles-fill", source: src)
       fill.fillColor = NSExpression(mglJSONObject: ["to-color", ["get", "fill"]])
       fill.fillOpacity = NSExpression(mglJSONObject: ["get", "fo"])
-      style.addLayer(fill)
 
       // Benachbarte Kacheln teilen sich ihre Kanten. Hervorgehobene Ränder (gewählt, umkämpft)
       // liegen deshalb in einer eigenen Ebene obendrauf, sonst malt ein Nachbar seinen weißen
       // Rand je nach Reihenfolge über einzelne Kanten.
-      for (id, predicate) in [("tiles-line", "sw <= 1"), ("tiles-line-top", "sw > 1")] {
+      let lines = [("tiles-line", "sw <= 1"), ("tiles-line-top", "sw > 1")].map { id, predicate in
         let line = MLNLineStyleLayer(identifier: id, source: src)
         line.predicate = NSPredicate(format: predicate)
         line.lineColor = NSExpression(mglJSONObject: ["to-color", ["get", "stroke"]])
         line.lineWidth = NSExpression(mglJSONObject: ["get", "sw"])
         line.lineOpacity = NSExpression(forConstantValue: 0.95)
         line.lineJoin = NSExpression(forConstantValue: "round")
-        style.addLayer(line)
+        return line
       }
+      insertTileLayers(fill: fill, lines: lines, in: style)
+      if parent.dark { tuneDarkBaseMap(style) } else { tuneLightBaseMap(style) }
 
       shown = []
       apply(parent.features)
+    }
+
+    /// Legt die Kacheln wie eine Flächennutzung in die Grundkarte: die Fläche über die Gebäude und unter die
+    /// Straßen, damit man sieht, welche Straßen zu einer Kachel gehören, die Ränder über die Straßen und alle
+    /// Namen obendrauf. Die Ebenen kommen aus dem Stil selbst (OpenFreeMap, Schema OpenMapTiles), erkannt an
+    /// Typ und Quellebene, nicht an ihren Namen.
+    private func insertTileLayers(fill: MLNFillStyleLayer, lines: [MLNLineStyleLayer], in style: MLNStyle) {
+      func sourceLayer(_ l: MLNStyleLayer) -> String? { (l as? MLNVectorStyleLayer)?.sourceLayerIdentifier }
+      func index(_ l: MLNStyleLayer) -> Int? { style.layers.firstIndex { $0.identifier == l.identifier } }
+      let base = style.layers
+      if let building = base.last(where: { sourceLayer($0) == "building" }) {
+        style.insertLayer(fill, above: building)
+      } else if let firstLabel = base.first(where: { $0 is MLNSymbolStyleLayer }) {
+        style.insertLayer(fill, below: firstLabel)
+      } else {
+        style.addLayer(fill)
+      }
+      var below: MLNStyleLayer = fill
+      if let road = base.last(where: { $0 is MLNLineStyleLayer && sourceLayer($0) == "transportation" }),
+         let r = index(road), let f = index(fill), r > f { below = road }
+      for line in lines { style.insertLayer(line, above: below); below = line }
+      // Beschriftungen, die jetzt unter den Kacheln liegen (im dunklen Stil der Gewässername),
+      // kommen über die Ränder, in ihrer bisherigen Reihenfolge.
+      guard let f = index(fill) else { return }
+      for label in style.layers[..<f].compactMap({ $0 as? MLNSymbolStyleLayer }) {
+        style.removeLayer(label)
+        style.insertLayer(label, above: below)
+        below = label
+      }
+    }
+
+    /// Heller Stil: Straßennamen haben dort keinen Halo und verschwimmen auf den Teamfarben.
+    private func tuneLightBaseMap(_ style: MLNStyle) {
+      for case let label as MLNSymbolStyleLayer in style.layers {
+        label.textHaloColor = NSExpression(forConstantValue: UIColor(white: 1, alpha: 0.85))
+        label.textHaloWidth = NSExpression(forConstantValue: 1.3)
+        label.textHaloBlur = NSExpression(forConstantValue: 0.4)
+      }
+    }
+
+    /// Dunkler Stil (Runde): Straßen und Wege sind dort fast schwarz und drängen sich auf den Teamfarben vor,
+    /// die Namen sind grau mit schwarzem Halo. Straßen werden zart weiß, wie im Stil selbst heller als der
+    /// Grund, auf den Kacheln wie auf dem Schwarz daneben; die Namen weiß mit dunklem Halo.
+    private func tuneDarkBaseMap(_ style: MLNStyle) {
+      for layer in style.layers {
+        if let road = layer as? MLNLineStyleLayer, road.sourceLayerIdentifier == "transportation" {
+          road.lineColor = NSExpression(forConstantValue: UIColor.white)
+          road.lineOpacity = NSExpression(forConstantValue: 0.16)
+        } else if let label = layer as? MLNSymbolStyleLayer {
+          label.textColor = NSExpression(forConstantValue: UIColor(white: 1, alpha: 0.92))
+          label.textHaloColor = NSExpression(forConstantValue: UIColor(white: 0, alpha: 0.6))
+          label.textHaloWidth = NSExpression(forConstantValue: 1.2)
+          label.textHaloBlur = NSExpression(forConstantValue: 0.4)
+        }
+      }
     }
 
     func apply(_ features: [TileFeature]) {
@@ -114,8 +171,9 @@ struct TileMapView: UIViewRepresentable {
       let shapes: [MLNPolygonFeature] = sorted.map { f in
         var coords = f.ring
         let poly = MLNPolygonFeature(coordinates: &coords, count: UInt(coords.count))
+        // Hell 75 %: Straßen liegen über der Fläche, sie muss sie nicht mehr durchscheinen lassen.
         poly.attributes = ["tileKey": f.tileKey, "fill": f.fill, "stroke": f.stroke, "sw": f.strokeWidth, "mine": f.mine,
-                           "fo": f.fillOpacity ?? (parent.dark ? 0.9 : 0.62)]
+                           "fo": f.fillOpacity ?? (parent.dark ? 0.9 : 0.75)]
         return poly
       }
       source.shape = MLNShapeCollectionFeature(shapes: shapes)
