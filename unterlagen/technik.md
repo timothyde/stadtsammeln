@@ -1,6 +1,6 @@
 # Mitmach-Challenge: Technisches Konzept
 
-**Stand:** 28.11.2026, Kurztest gebaut (Supabase in der Cloud, Edge Functions, iOS-App; siehe „Gebaut für den Kurztest“), Ring zählt zwischen den Antworten weiter, Kacheln sind regelmäßige Sechsecke statt H3 (siehe „Kachelraster“), Teamminuten zählen nur für die Kachel mit den meisten Sekunden der Minute (siehe „Datenmodell“; beides am 28.11. in die Cloud eingespielt), App sagt „gesäubert“ statt „gepflegt“, iOS-App wie im Prototyp umgebaut mit Erststart ohne Code (siehe „App wie im Prototyp“, auf eigenem Branch; Migration `20261128130000_erststart.sql` noch nicht in der Cloud)
+**Stand:** 28.11.2026, Kurztest gebaut (Supabase in der Cloud, Edge Functions, iOS-App; siehe „Gebaut für den Kurztest“), Ring zählt zwischen den Antworten weiter, Kacheln sind regelmäßige Sechsecke statt H3 (siehe „Kachelraster“), Teamminuten zählen nur für die Kachel mit den meisten Sekunden der Minute (siehe „Datenmodell“; beides am 28.11. in die Cloud eingespielt), App sagt „gesäubert“ statt „gepflegt“, Demo-Challenge „Demo Werne“ über ganz Werne mit Vorlage „Demo“ in der Cloud, Challenges für ganze Städte mit `scripts/stadt-challenge.ts`, `max_rows` 10.000 (siehe „Demo-Challenge“), iOS-App wie im Prototyp umgebaut mit Erststart ohne Code (siehe „App wie im Prototyp“, auf eigenem Branch; Migration `20261128130000_erststart.sql` noch nicht in der Cloud)
 
 Ergänzt das [Gamification-Konzept](konzept.md). Die Spielregeln stehen dort, hier steht, wie sie gebaut werden. Was sich durch die Technik am Gamification-Konzept ändert, steht unter „Abweichungen“. Alle Zahlen sind wie dort Startwerte.
 
@@ -101,7 +101,7 @@ Im Gamification-Konzept sieht man die eigenen Kacheln und die des eigenen Teams 
 - **Admins** sind Profile mit der Rolle Admin, gesetzt per SQL, laut Abschnitt 4 mindestens zwei benannte Personen.
 - **In der App**, nur für Admins: Name, Gebiet als Kreis um den eigenen Standort oder einen Punkt auf der Karte (300 m bis 5 km), Start und Ende, Vorlage und Sichtbarkeit. Einzelne Werte der Vorlage lassen sich überschreiben. Danach zeigt die App die Kacheln zur Vorschau, mit „Starten“ beginnt die Challenge (oder zur Startzeit).
 - **Edge Function `create_challenge`:** rechnet die Sechsecke des Gebiets (`grid.ts`, Kantenlänge aus `tile_edge_m`), holt über die Overpass-API aus OpenStreetMap Flächennutzung, Orte für den Lagefaktor und Namen, für Kommunen zum Stand eines Datums (`[date:…]`), markiert unbebaute Kacheln als nicht spielbar (Abschnitt 2), benennt die Kacheln nach der Regel aus „Entschieden nach dem Prototyp“, schreibt `tile` mit allen Kacheln und `tile_state` mit dem Starttopf. Die Umrisse der spielbaren Kacheln legt sie einmal als GeoJSON in den Speicher, nur für die Karte.
-- **Für ganze Städte** läuft derselbe Code als Skript am Rechner (`deno run`, die OSM-Relation der Kommune als Gebiet), weil Overpass und das Raster für Köln länger brauchen, als eine Edge Function laufen darf.
+- **Für ganze Städte** läuft derselbe Code als Skript am Rechner, weil Overpass und das Raster für eine Stadt länger brauchen, als eine Edge Function laufen darf: `scripts/stadt-challenge.ts` (Deno) holt die Stadtgrenze über den amtlichen Gemeindeschlüssel aus OpenStreetMap, nimmt den Ort mit dem Namen der Kommune als Mittelpunkt, rechnet mit `grid.ts` und `osm.ts` die Kacheln mit Mittelpunkt in der Grenze (dazu ein nicht spielbarer Rand) und legt die Challenge über `admin_create_challenge` mit dem Token eines Admins an, die Grenze als `area`. `radius_m` ist dann nur der Kartenausschnitt der App: größter Abstand vom Mittelpunkt zur Grenze, höchstens 5 km (Prüfung in der Tabelle). Bei Städten, die weiter reichen, schneidet der erste Ausschnitt den Rand ab. Mit `--probe` rechnet es nur. Für Werne (05978040) dauert das gut eine Minute, die meiste Zeit fragt es Overpass.
 - **Löschen:** Die Edge Function `delete_challenge` entfernt zuerst Sackfotos und Umrisse über die Storage-API (per SQL lässt Supabase keine Dateien löschen), dann ruft sie die SQL-Funktion `delete_challenge`, die alles Übrige per Kaskade löscht und vorher prüft, dass der Speicher leer ist. So endet der Kurztest.
 - **Overpass** wird bei zwei Servern parallel gefragt (maps.mail.ru und overpass-api.de) und nach 30 Sekunden abgebrochen. Dann entstehen die Kacheln trotzdem, alle spielbar, mit Faktor 1,0 und Namen aus Richtung und Abstand („Nordost, 250 m“). Overpass braucht nur das Anlegen, nie das Spiel.
 - **Bebaut** heißt vorerst: Der Mittelpunkt liegt in einer Wohn-, Gewerbe-, Handels-, Dorfanger-, Freizeit-, Kirchen-, Schul- oder Baufläche, einer Freizeitanlage (Park, Spielplatz, Platz) oder einer Fläche mit `amenity`, oder die Kachel enthält mindestens 100 m benannte Straße. Gesperrte Flächen, Autobahnen und Gleise gehen vor. Gilt nur für `tiles = built`, der Kurztest nimmt alle Kacheln im Kreis.
@@ -110,36 +110,38 @@ Im Gamification-Konzept sieht man die eigenen Kacheln und die des eigenen Teams 
 
 **Vorlagen** (`rules` je Challenge, Zeiten in Sekunden):
 
-| Regel | Schlüssel | Kommune, 21 Tage | Kurztest vor Ort |
-|---|---|---|---|
-| Kacheln | `tiles` | nur bebautes Gebiet | alle im Kreis |
-| Kantenlänge der Kacheln | `tile_edge_m` | 75 m | 75 m |
-| Mindestzeit je Kachel | `min_tile_seconds` | 10 Minuten | 3 Minuten |
-| Topf | `pot_start`, `pot_step`, `pot_interval`, `pot_max` | Start 15, 2 je Tag, höchstens 30 | Start 15, 2 je 10 Minuten, höchstens 30 |
-| Verblassen | `fade_strong`, `fade_open` | kräftig 7 Tage, offen nach 15 | kräftig 30 Minuten, offen nach 60 |
-| Fenster für die Teamfarbe | `team_window` | 15 Tage | 60 Minuten |
-| Runde | `round_min`, `round_max`, `idle_end` | 10 Minuten bis 3 Stunden, Ende nach 20 Minuten Stillstand | 3 Minuten bis 3 Stunden, Ende nach 10 Minuten |
-| Tempo | `speed_min_kmh`, `speed_max_kmh` | 0,5 bis 4 km/h | gleich |
-| Sackfoto | `photo_required` | Pflicht | Pflicht, damit der Ablauf mitgetestet wird |
-| Gegencheck | `report_after` | Konto ab 7 Tagen mit Wertungen an 3 Tagen | sofort |
-| Fremde Wertungen sichtbar | `foreign_delay` | nach Rundenende, frühestens nach 30 Minuten | sofort |
-| Farbe und Name öffentlich | `public_team_min` | ab 5 Mitgliedern | ab 1 |
-| „Gerade aktiv“ | `active_min` | ab 3 Personen | ab 1 |
-| Sichtbarkeit | `visibility` | öffentlich | mit Einladungscode |
-| Dauer ohne festes Ende | `duration_seconds` | 21 Tage | 4 Stunden |
-| Topf nach einer Wertung | `pot_after_score` | 0 | 0 |
-| Topfstufen auf der Karte | `pot_level_ratios` | ab 40 und 80 % von `pot_max` | gleich |
-| Lagefaktor | `location_counts`, `location_factors` | ab 3 Orten ×1,5, ab 10 ×2 | gleich |
-| Stillstand, Lücke, Genauigkeit | `still_max_seconds`, `gap_max_seconds`, `accuracy_max_m` | 3 Minuten, 2 Minuten, 50 m | gleich |
-| Simulierte Standorte zählen | `simulated_counts` | nein | ja, für den Simulator |
-| Sammelzeit je Tag | `daily_max_seconds` | 4 Stunden | gleich |
-| Puffer und Sendetakt | `track_buffer_seconds`, `send_interval_seconds` | 15 Minuten, 30 Sekunden | 15 Minuten, 15 Sekunden |
-| Säcke | `bags_max`, `bags_hint_min` | bis 3, Hinweis ab 2 | gleich |
-| Umkämpft | `contested_ratio` | ab 67 % der Minuten des Besitzers | gleich |
-| Teamwechsel | `team_changes_max` | 1 | 3 |
-| Teamfarben nur einmal | `unique_team_colors` | nein | ja |
-| Fremde erst nach Rundenende | `foreign_after_round_end` | ja | nein |
-| OSM-Stand | `osm_date` | 1.11.2026 | aktuell |
+| Regel | Schlüssel | Kommune, 21 Tage | Kurztest vor Ort | Demo |
+|---|---|---|---|---|
+| Kacheln | `tiles` | nur bebautes Gebiet | alle im Kreis | nur bebautes Gebiet, ganze Stadt |
+| Kantenlänge der Kacheln | `tile_edge_m` | 75 m | 75 m | 75 m |
+| Mindestzeit je Kachel | `min_tile_seconds` | 10 Minuten | 3 Minuten | 3 Minuten |
+| Topf | `pot_start`, `pot_step`, `pot_interval`, `pot_max` | Start 15, 2 je Tag, höchstens 30 | Start 15, 2 je 10 Minuten, höchstens 30 | Start 15, 1 je Tag, höchstens 30 |
+| Verblassen | `fade_strong`, `fade_open` | kräftig 7 Tage, offen nach 15 | kräftig 30 Minuten, offen nach 60 | kräftig 3 Tage, offen nach 7 |
+| Fenster für die Teamfarbe | `team_window` | 15 Tage | 60 Minuten | 7 Tage |
+| Runde | `round_min`, `round_max`, `idle_end` | 10 Minuten bis 3 Stunden, Ende nach 20 Minuten Stillstand | 3 Minuten bis 3 Stunden, Ende nach 10 Minuten | wie Kurztest |
+| Tempo | `speed_min_kmh`, `speed_max_kmh` | 0,5 bis 4 km/h | gleich | gleich |
+| Sackfoto | `photo_required` | Pflicht | Pflicht, damit der Ablauf mitgetestet wird | Pflicht |
+| Gegencheck | `report_after` | Konto ab 7 Tagen mit Wertungen an 3 Tagen | sofort | sofort |
+| Fremde Wertungen sichtbar | `foreign_delay` | nach Rundenende, frühestens nach 30 Minuten | sofort | sofort |
+| Farbe und Name öffentlich | `public_team_min` | ab 5 Mitgliedern | ab 1 | ab 3 |
+| „Gerade aktiv“ | `active_min` | ab 3 Personen | ab 1 | ab 1 |
+| Sichtbarkeit | `visibility` | öffentlich | mit Einladungscode | mit Einladungscode |
+| Dauer ohne festes Ende | `duration_seconds` | 21 Tage | 4 Stunden | 35 Tage (14 zurück, 21 voraus) |
+| Topf nach einer Wertung | `pot_after_score` | 0 | 0 | 0 |
+| Topfstufen auf der Karte | `pot_level_ratios` | ab 40 und 80 % von `pot_max` | gleich | gleich |
+| Lagefaktor | `location_counts`, `location_factors` | ab 3 Orten ×1,5, ab 10 ×2 | gleich | gleich |
+| Stillstand, Lücke, Genauigkeit | `still_max_seconds`, `gap_max_seconds`, `accuracy_max_m` | 3 Minuten, 2 Minuten, 50 m | gleich | gleich |
+| Simulierte Standorte zählen | `simulated_counts` | nein | ja, für den Simulator | ja |
+| Sammelzeit je Tag | `daily_max_seconds` | 4 Stunden | gleich | gleich |
+| Puffer und Sendetakt | `track_buffer_seconds`, `send_interval_seconds` | 15 Minuten, 30 Sekunden | 15 Minuten, 15 Sekunden | 15 Minuten, 15 Sekunden |
+| Säcke | `bags_max`, `bags_hint_min` | bis 3, Hinweis ab 2 | gleich | gleich |
+| Umkämpft | `contested_ratio` | ab 67 % der Minuten des Besitzers | gleich | gleich |
+| Teamwechsel | `team_changes_max` | 1 | 3 | 3 |
+| Teamfarben nur einmal | `unique_team_colors` | nein | ja | ja |
+| Fremde erst nach Rundenende | `foreign_after_round_end` | ja | nein | nein |
+| OSM-Stand | `osm_date` | 1.11.2026 | aktuell | aktuell |
+
+„Demo“ ist die Vorlage für die Demo-Challenge (siehe „Demo-Challenge“): eine Karte, die nach laufendem Spiel aussieht und einige Tage nach dem Auffrischen lebendig bleibt. Das Gebiet ist wie bei einer Kommune die Stadtgrenze mit nur bebauten Kacheln, angelegt mit `scripts/stadt-challenge.ts`. Sie steht nicht in `game.rule_template` (das bräuchte eine Migration), sondern als Überschreibungen der Vorlage `kurztest` in `supabase/demo/rules.json`; in `challenge.template` steht deshalb `kurztest`. Kräftig 3 Tage, offen nach 7 und das Fenster von 7 Tagen tragen die Reviere über Tage, der Topf mit 1 je Tag hält offene Kacheln nach dem Verblassen klein und lässt unberührte bis 30 wachsen. `public_team_min` 3 entspricht dem kleinsten Demo-Team.
 
 ## iOS-App
 
@@ -204,6 +206,20 @@ Stand 28.11.2026, nachts. Alles in `supabase/` ist in der Cloud eingespielt.
 - **Im Simulator durchgespielt** (Cloud, simulierter Spaziergang): anonym anmelden, Alter bestätigen, mit Code beitreten, Admin startet die Challenge, Runde mit Wertung nach 3 Minuten (+21 = Grundwert 5 + Topf 15,7 × 1), Runde beenden, App neu starten und die wartende Runde fortsetzen, Ersatzfoto hochladen, Menge und Wohin samt Hinweis ab zwei Säcken, Ergebnis, Team gründen, Ranglisten. Nicht geprüft: echtes iPhone, Kamera, Hintergrund bei gesperrtem Bildschirm, Realtime zwischen Geräten. Nach der Umstellung auf Sechsecke lief derselbe Ablauf am 28.11. lokal noch einmal durch (Challenge über die lokale Edge Function angelegt, 55 spielbare Sechsecke, Beitritt, Karte, Runde, Wertung nach 3 Minuten mit +21, Sackfoto, Ergebnis); die Migration wurde zusätzlich auf einem Stand mit einer H3-Challenge eingespielt, so wie sie in der Cloud ankommt.
 - **Challenge für Sonntag:** „Kurztest Landhaus Holthausen“, 500 m, Vorlage `kurztest`, Ende 29.11. 12:00, als Entwurf ohne Mitglieder. Sie wurde am 28.11. mit Timothys Freigabe in der Cloud durch eine neue Challenge mit Sechsecken ersetzt (85 Kacheln, davon 55 im Kreis spielbar; die erste mit H3-Kacheln wurde über `delete_challenge` gelöscht), nachdem Migration `20261128120000` und `create_challenge` eingespielt waren. Ersteller und Mitgliedschaft des Anlegekontos sind entfernt, niemand ist Admin; wer sie starten will, setzt sich per `scripts/admin-setzen.sh` selbst. Für echte Runden ist dort `simulated_counts` abgeschaltet, nur die Vorlage erlaubt simulierte Standorte fürs Testen im Simulator. Starten in der App unter „Ich“ → Admin → „Jetzt starten“, das feste Ende bleibt.
 - **Nicht gebaut** (wie geplant): Gegencheck, Topf teilen um Mitternacht, Abzeichen, E-Mail-Verknüpfung, eigene Grundkarte, Android, `admin_log`, „Gerade aktiv“ in der App, Vorschau der Kacheln vor dem Start.
+
+## Demo-Challenge
+
+Angelegt am 28.11.2026 in der Cloud, damit nach der Verteilung per TestFlight niemand vor einer leeren Karte steht: „Demo Werne“ über ganz Werne wie eine Challenge der Kommune (Stadtgrenze aus OpenStreetMap, Gemeindeschlüssel 05978040, nur bebaute Kacheln), 5.637 Kacheln, davon 1.566 spielbar, Vorlage „Demo“ (siehe Vorlagen). Mittelpunkt ist der Ort Werne, der Kartenausschnitt reicht 5 km weit. Zuerst war die Demo ein Kreis von 1 km um das Landhaus; das sah als Sechseck aus statt wie eine Stadt. Die Sonntags-Challenge bleibt davon unberührt.
+
+- **Teams:** Grüne Füchse (Grün, 4), Krümelkommando (Magenta, 3), Sack & Pack (Koralle, 6), Lippe-Libellen (Blau, 5), Zangenbande (Lila, 8), dazu vier Einzelne im offenen Team. Türkis, Schiefer und Rot bleiben für echte Teams frei. Drei Demo-Konten haben der Personenrangliste nicht zugestimmt.
+- **Beitreten:** mit dem Einladungscode der Challenge ins offene Team, mit einem Teamcode direkt ins Team. Beide zeigt `scripts/demo.sh codes`.
+- **Karte:** Grüne Füchse und Krümelkommando haben kleine Reviere am Treffpunkt (dem Landhaus, außerhalb des Orts), die drei nächsten Kacheln dort sind zwischen beiden umkämpft. Die Zangenbande hat die Ortsmitte, Sack & Pack und Lippe-Libellen die dichtesten bebauten Stellen daneben, mit umkämpften Kacheln an ihren Grenzen (zusammen rund zehn, sichtbar nur auf der Teamkarte der beteiligten Teams). Jedes Revier hat einen kräftigen Kern, einen blassen Rand und Lücken. Die vier Einzelnen haben je sechs bis neun gesäuberte Kacheln an weiteren dichten Stellen. Der Rest der Stadt ist offen mit großem Topf, nach dem Verblassen mit kleinem. Gesäubert sind rund 10 % der Stadt. Außerhalb des Orts sind nur Kacheln mit Siedlungsfläche oder mindestens 100 m benannter Straße spielbar; am Landhaus sind das 56 im Umkreis von 1 km, genug für Runden auf den Straßen.
+- **Entstehung über die Regelfunktionen:** `supabase/demo/refresh.sql` legt die Reviere aus den Daten fest (Treffpunkt, Mittelpunkt der Challenge, dann nacheinander die Kachel mit den meisten spielbaren Kacheln in 500 m, die mindestens 900 m von allen bisherigen entfernt ist), plant Besuche je Kachel, bündelt sie zu Runden der Demo-Konten (tagsüber, je Person ohne Überschneidung) und spielt sie in zeitlicher Reihenfolge nach wie `send_track`: `game.add_collect`, ab der Mindestzeit `game.score_tile` (Topf, Lagefaktor, `game.update_owner`, `game.release_due`). Danach gelten die Runden wie mit `finish_round`, nur ohne Sackfoto. Teams, Profile und Mitgliedschaften entstehen über `confirm_age`, `set_profile`, `join_challenge`, `create_team` und `admin_start_challenge` mit der Nutzer-ID in `request.jwt.claims` (`supabase/demo/setup.sql`). Von Hand gesetzt sind nur Start und Ende der Challenge und der Abschluss der Runden.
+- **Vergangene Zeiten:** Die Regelfunktionen rechnen mit dem übergebenen Zeitpunkt statt `now()` (Topf, Tag, Fenster der Teamminuten, Freigabe), nur `updated_at` und die Frist von `release_due` nehmen `now()`, das schadet nicht. `game.recompute_tile` setzt eine Kachel ohne Wertungen auf den Starttopf zum Start der Challenge zurück. `supabase/demo/check.sql` rechnet das nach: Topf jeder Wertung aus der vorigen, Teamfarbe und „umkämpft“ aus `game.team_minutes` zum Zeitpunkt der letzten Wertung, öffentlicher Stand gleich dem eigenen, Wertung erst nach der Mindestzeit; am 28.11. ohne Abweichung.
+- **Skript:** `scripts/demo.sh anlegen` (Demo-Konten über die Admin-API, Treffpunkt, Challenge über `scripts/stadt-challenge.ts` mit Deno, Teams, Auffrischen; gut eine Minute), `auffrischen` (alles relativ zu jetzt neu: Start vor 14, Ende in 21 Tagen), `prüfen` (Sichten als Demo-Mitglied und als frisches Konto, dazu die Nachrechnung), `codes` und `löschen` (Challenge über `delete_challenge`, dann alle Demo-Konten). Den Treffpunkt liest `anlegen` aus der Sonntags-Challenge, ohne sie braucht es `--lage BREITE,LÄNGE`; `--ags` wählt eine andere Kommune.
+- **Demo-Konten:** `demo-leitung@` und `demo-01@` bis `demo-30@demo.stadtsammeln.invalid`, mit `app_metadata.demo`, ohne Passwort. Für `admin_create_challenge` und `delete_challenge` bekommt `demo-leitung` kurz die Rolle Admin und ein Zufallspasswort, danach ist es wieder Spieler und kein Mitglied. Der Treffpunkt steht in `app_metadata.meeting_point` von `demo-leitung`. Den Dienstschlüssel holt das Skript per CLI und gibt ihn nur über Prozess-Substitution an `curl`. Keine Koordinaten in Dateien oder Ausgaben: In `refresh.sql` stehen nur Abstände, Treffpunkt, Mittelpunkt und Kacheln kommen aus der Datenbank.
+- **Zeilen je Abfrage:** Die API lieferte höchstens 1.000 Zeilen (`max_rows`), `map_public` hat für Werne 1.566; die übrigen Kacheln zeigte die App als offen ohne Topf. Seit 28.11. steht `max_rows` auf 10.000, in `supabase/config.toml` und in der Cloud. Eingestellt über die Management-API (`PATCH /v1/projects/{ref}/postgrest`), weil `supabase config push` die ganze Datei schreiben würde, auch die Einstellungen für die Anmeldung. Für Städte mit mehr als 10.000 spielbaren Kacheln muss die App die Karte in Seiten laden.
+- **Auffrischen löscht auch echte Runden** in der Demo-Challenge (samt Sackfotos), Teams und Mitgliedschaften echter Konten bleiben. Kurz vor dem gemeinsamen Spielen auffrischen, danach nicht mehr. Ohne Auffrischen verblasst die Karte: nach drei Tagen sind die kräftigen Kacheln blass, nach sieben ist von den Demo-Konten nichts mehr zu sehen.
 
 ## App wie im Prototyp
 

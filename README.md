@@ -10,9 +10,9 @@ Arbeitstitel für die Mitmach-Challenge, entstanden auf dem AI for Good Retreat 
 |---|---|
 | `unterlagen/` | [Gamification-Konzept](unterlagen/konzept.md) (Teams, Kacheln, Wertung, Gegencheck, Datenschutz; Fassung 2 nach einem Rat aus Verteidiger und fünf Kritikern), [technisches Konzept](unterlagen/technik.md) (Architektur, Datenmodell, Challenges, Fahrplan), [Protokoll des Rats](unterlagen/rat-protokoll.md) und [Recherche](unterlagen/recherche.md) zu ähnlichen Apps |
 | `prototyp/` | Quelle des [klickbaren Prototyps](https://claude.ai/artifact/Srix2UzQBzSLTPiUT7yGSh) (Design-Artifact mit `canvas.json`): Seite „Startbildschirm“ vom 27.11.2026 (`Main.dc.html`) und Seite „Erststart“ vom 28.11.2026 (`Erststart.dc.html` zum Durchklicken, dazu je Bildschirm eine Tafel `E*.dc.html`) |
-| `supabase/` | Migrationen (Schema `game`, Regeln als SQL, Sichten, Speicher, Cron), Edge Functions `create_challenge` und `delete_challenge`, Prüfung der Wertung in `checks/scoring.sql` |
+| `supabase/` | Migrationen (Schema `game`, Regeln als SQL, Sichten, Speicher, Cron), Edge Functions `create_challenge` und `delete_challenge`, Prüfung der Wertung in `checks/scoring.sql`, Demo-Challenge in `demo/` |
 | `ios/` | SwiftUI-App (XcodeGen-Projekt `project.yml`, erzeugtes `Stadtsammeln.xcodeproj`) |
-| `scripts/` | `ios-config.sh` (Verbindung für die App), `admin-setzen.sh` (Admin-Rolle) |
+| `scripts/` | `ios-config.sh` (Verbindung für die App), `admin-setzen.sh` (Admin-Rolle), `demo.sh` (Demo-Challenge anlegen, auffrischen, prüfen, löschen), `stadt-challenge.ts` (Challenge für eine ganze Kommune, Stadtgrenze aus OpenStreetMap) |
 
 Wie gebaut wird und was für den Kurztest steht: [technisches Konzept](unterlagen/technik.md), Abschnitt „Gebaut für den Kurztest“.
 
@@ -33,6 +33,20 @@ Für jedes iPhone (auch die der anderen):
 4. Beim ersten Start auf dem iPhone: Einstellungen → Allgemein → VPN & Geräteverwaltung → Entwickler-App → „Vertrauen“.
 
 Zum Spielen braucht jede Person den Einladungscode der Challenge. Admin wird man, indem man die Nutzer-ID aus der App (Beitrittsbildschirm oder „Ich“) an `scripts/admin-setzen.sh <nutzer-id>` gibt.
+
+## Demo-Challenge
+
+„Demo Werne“ ist eine Challenge über ganz Werne (Stadtgrenze, nur bebaute Kacheln) mit fünf ausgedachten Teams und zwei Wochen Spiel, damit die Karte nach der Verteilung nicht leer ist. Zwei Reviere liegen am Treffpunkt, dem Landhaus. Beitreten mit dem Einladungscode, direkt in ein Team mit dessen Teamcode:
+
+```
+scripts/demo.sh codes          # Einladungscode und Teamcodes
+scripts/demo.sh auffrischen    # direkt vor dem Spielen: zwei Wochen bis jetzt neu nachspielen
+scripts/demo.sh prüfen         # Sichten wie die App lesen und Regeln nachrechnen
+scripts/demo.sh löschen        # Challenge und alle Demo-Konten entfernen
+scripts/demo.sh anlegen        # neu anlegen (Deno), Treffpunkt aus der Sonntags-Challenge oder --lage BREITE,LÄNGE
+```
+
+Auffrischen löscht auch Runden echter Konten in der Demo-Challenge, Teams und Mitgliedschaften bleiben. Einzelheiten im [technischen Konzept](unterlagen/technik.md#demo-challenge).
 
 ## Lokal entwickeln
 
