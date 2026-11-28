@@ -1,5 +1,5 @@
-# Caddy: Zertifikate, Grundkarte und Reverse Proxy für die Web-App.
-# Logs ohne volle IP-Adressen (IPv4 /24, IPv6 /48), ohne Cookies und Query, nach 7 Tagen gelöscht.
+# Caddy: Zertifikate, Grundkarte, Reverse Proxy für Web-App und Supabase-API, Mailvorlagen.
+# Logs ohne volle IP-Adressen (IPv4 /24, IPv6 /48), ohne Cookies, Schlüssel und Query, nach 7 Tagen gelöscht.
 {
 	# Ohne E-Mail: Let's Encrypt verschickt seit 2025 keine Ablauf-Mails mehr.
 	servers {
@@ -7,9 +7,7 @@
 	}
 }
 
-{$DOMAIN} {
-	encode zstd gzip
-
+(zugriffslog) {
 	log {
 		output file /var/log/caddy/access.log {
 			roll_size 50MiB
@@ -21,17 +19,23 @@
 			request>uri regexp "\?.*$" ""
 			request>headers>Cookie delete
 			request>headers>Authorization delete
+			request>headers>Apikey delete
+			request>headers>X-Real-Ip delete
 			request>headers>Referer delete
 			resp_headers>Set-Cookie delete
 		}
 	}
-
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options nosniff
-		Referrer-Policy same-origin
 		-Server
 	}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	import zugriffslog
+	header Referrer-Policy same-origin
 
 	# Grundkarte: eine große Datei, MapLibre lädt per Range-Anfrage nur die nötigen Teile.
 	@karte path /karte/*.pmtiles
@@ -44,4 +48,28 @@
 	handle {
 		reverse_proxy web:3000
 	}
+}
+
+# Supabase: nur die API-Pfade. Studio, Meta (/pg/) und alles andere bleiben zu.
+{$API_DOMAIN} {
+	encode zstd gzip
+	import zugriffslog
+
+	@api path /auth/v1/* /rest/v1/* /realtime/v1/* /storage/v1/* /functions/v1/*
+	handle @api {
+		reverse_proxy api-gw:8000 {
+			# Besucher-IP für die Rate Limits von Auth; überschreibt, was der Client schickt.
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	handle {
+		respond 404
+	}
+}
+
+# Mailvorlagen (supabase/templates) für Auth, nur im Docker-Netz: der Port ist nicht veröffentlicht.
+http://:8088 {
+	root * /srv/vorlagen
+	file_server
 }

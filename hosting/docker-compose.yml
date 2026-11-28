@@ -1,9 +1,17 @@
-# Ein Server mit Caddy, Web-App und Anlege-Job (unterlagen/web.md, „Betrieb“). Supabase läuft
-# zunächst in der Cloud; ein Umzug tauscht nur Adresse und Schlüssel in .env.
+# Ein Server mit Caddy, Web-App, Anlege-Job und Supabase (unterlagen/umzug-hetzner.md).
+# Supabase nach dem offiziellen Compose (supabase/supabase, docker/, Stand 28.11.2026), gekürzt:
+# ohne Analytics, Vector, Imgproxy, Supavisor und Test-Mailserver; Studio und Meta nur mit dem
+# Profil „studio“, erreichbar nur über einen SSH-Tunnel. Versionen stehen fest, Updates siehe README.
 #
-#   cp .env.example .env    # Werte eintragen, chmod 600 .env
+#   cp .env.example .env    # Werte eintragen, chmod 600 .env, dann schluessel.sh
 #   docker compose up -d --build
+#   docker compose --profile studio up -d studio    # bei Bedarf, danach wieder stoppen
 name: stadtsammeln
+
+x-supabase-db: &db-env
+  POSTGRES_HOST: db
+  POSTGRES_PORT: 5432
+  POSTGRES_DB: postgres
 
 services:
   caddy:
@@ -12,9 +20,11 @@ services:
     ports: ["80:80", "443:443", "443:443/udp"]
     environment:
       DOMAIN: ${DOMAIN}
+      API_DOMAIN: ${API_DOMAIN}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./karte:/srv/karte:ro          # Grundkarte als PMTiles, siehe README
+      - ./karte:/srv/karte:ro                       # Grundkarte als PMTiles, siehe README
+      - ../supabase/templates:/srv/vorlagen:ro      # Mailvorlagen für Auth, nur im Docker-Netz
       - caddy_data:/data
       - caddy_config:/config
       - caddy_logs:/var/log/caddy
@@ -25,8 +35,10 @@ services:
     restart: unless-stopped
     environment:
       ORIGIN: https://${DOMAIN}
-      PUBLIC_SUPABASE_URL: ${SUPABASE_URL}
-      PUBLIC_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY}
+      # Bis zum Umschalten stehen SUPABASE_URL und die Schlüssel der Cloud in .env; ohne sie gilt
+      # das Supabase auf diesem Server.
+      PUBLIC_SUPABASE_URL: ${SUPABASE_URL:-https://${API_DOMAIN}}
+      PUBLIC_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-${ANON_KEY}}
       PUBLIC_APP_LINK: ${APP_LINK:-}
       PUBLIC_SOURCE_URL: ${SOURCE_URL:-}
       # Grundkarte: leer = Stil „positron“ von OpenFreeMap, sonst z. B. /karte/deutschland.pmtiles
@@ -41,8 +53,8 @@ services:
     build: { context: .., dockerfile: jobs/anlegen/Dockerfile }
     restart: unless-stopped
     environment:
-      SUPABASE_URL: ${SUPABASE_URL}
-      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+      SUPABASE_URL: ${SUPABASE_URL:-https://${API_DOMAIN}}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-${SERVICE_ROLE_KEY}}
       WEB_URL: https://${DOMAIN}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
@@ -52,7 +64,338 @@ services:
       MAIL_FROM: ${MAIL_FROM:-}
       JOB_INTERVAL_S: ${JOB_INTERVAL_S:-30}
 
+  # --- Supabase -------------------------------------------------------------------------------
+
+  db:
+    # Wie die Cloud (supabase/.temp/postgres-version), das offizielle Compose hat 17.6.1.136.
+    image: supabase/postgres:17.12.0.002
+    restart: unless-stopped
+    # Nur für Migrationen und Dumps über einen SSH-Tunnel, nie öffentlich.
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - ./supabase/db/realtime.sql:/docker-entrypoint-initdb.d/migrations/99-realtime.sql:ro
+      - ./supabase/db/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:ro
+      - ./supabase/db/jwt.sql:/docker-entrypoint-initdb.d/init-scripts/99-jwt.sql:ro
+      - ../daten/db:/var/lib/postgresql/data
+      - db-config:/etc/postgresql-custom
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    environment:
+      POSTGRES_HOST: /var/run/postgresql
+      PGPORT: 5432
+      POSTGRES_PORT: 5432
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: postgres
+      POSTGRES_DB: postgres
+      JWT_EXP: 3600
+    shm_size: 256m
+    command:
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+      # Realtime fragt ständig ab; ohne das stünden die Abfragen im Log.
+      - -c
+      - log_min_messages=fatal
+      # CX33 mit 8 GB: 1 GB Puffer, Rest dem Dateicache; viel Speicher fürs Einspielen der Kacheln.
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - effective_cache_size=4GB
+      - -c
+      - maintenance_work_mem=512MB
+      - -c
+      - work_mem=16MB
+      - -c
+      - max_wal_size=2GB
+
+  auth:
+    image: supabase/gotrue:v2.199.0
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9999/health"]
+      timeout: 5s
+      interval: 5s
+      retries: 3
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: https://${API_DOMAIN}
+      GOTRUE_LOG_LEVEL: warn
+
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      GOTRUE_DB_MAX_POOL_SIZE: 10
+      GOTRUE_DB_MAX_IDLE_POOL_SIZE: 10
+
+      GOTRUE_SITE_URL: https://${DOMAIN}
+      GOTRUE_URI_ALLOW_LIST: https://${DOMAIN}/**
+      GOTRUE_DISABLE_SIGNUP: "false"
+
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_EXP: 3600
+      GOTRUE_JWT_SECRET: ${JWT_SECRET}
+      GOTRUE_JWT_ISSUER: https://${API_DOMAIN}/auth/v1
+
+      # Anmeldung wie in der Cloud (unterlagen/umzug-hetzner.md, „Auth und Mail“).
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "true"
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      GOTRUE_MAILER_SECURE_EMAIL_CHANGE_ENABLED: "true"
+      GOTRUE_MAILER_OTP_EXP: 3600
+      GOTRUE_MAILER_OTP_LENGTH: 6
+      GOTRUE_PASSWORD_MIN_LENGTH: 6
+      GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true"
+      GOTRUE_SECURITY_REFRESH_TOKEN_REUSE_INTERVAL: 10
+      GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"
+      GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
+      GOTRUE_MFA_MAX_ENROLLED_FACTORS: 10
+
+      # Rate Limits wie in der Cloud, je Besucher-IP aus X-Real-IP (setzt Caddy).
+      GOTRUE_RATE_LIMIT_HEADER: X-Real-IP
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: 30
+      GOTRUE_RATE_LIMIT_ANONYMOUS_USERS: 100
+      GOTRUE_RATE_LIMIT_OTP: 30
+      GOTRUE_RATE_LIMIT_VERIFY: 30
+      GOTRUE_RATE_LIMIT_TOKEN_REFRESH: 150
+      GOTRUE_RATE_LIMIT_SMS_SENT: 30
+
+      # Mailversand über Lettermint (hosting/README.md, „Mailversand“).
+      GOTRUE_SMTP_HOST: ${SMTP_HOST:-}
+      GOTRUE_SMTP_PORT: ${SMTP_PORT:-587}
+      GOTRUE_SMTP_USER: ${SMTP_USER:-}
+      GOTRUE_SMTP_PASS: ${SMTP_PASS:-}
+      GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL:-}
+      GOTRUE_SMTP_SENDER_NAME: ${SMTP_SENDER_NAME:-Stadtsammeln}
+      GOTRUE_SMTP_MAX_FREQUENCY: 60s
+      GOTRUE_MAILER_URLPATHS_INVITE: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /auth/v1/verify
+      # Vorlagen aus supabase/templates, ausgeliefert von Caddy nur im Docker-Netz.
+      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: http://caddy:8088/anmelden.html
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://caddy:8088/erste-anmeldung.html
+      GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: Dein Code für Stadtsammeln
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: "Willkommen bei Stadtsammeln: dein Code"
+
+  rest:
+    image: postgrest/postgrest:v14.18
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "postgrest", "--ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@db:5432/postgres
+      PGRST_DB_SCHEMAS: public,graphql_public
+      PGRST_DB_MAX_ROWS: 10000
+      PGRST_DB_EXTRA_SEARCH_PATH: public,extensions
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_ADMIN_SERVER_PORT: 3001
+      PGRST_ADMIN_SERVER_HOST: localhost
+      PGRST_JWT_SECRET: ${JWT_SECRET}
+      PGRST_APP_SETTINGS_JWT_EXP: 3600
+    command: ["postgrest"]
+
+  realtime:
+    image: supabase/realtime:v2.177.1
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'curl -sSfL --head -o /dev/null -H "Authorization: Bearer $${API_KEY_FOR_HEALTH}" http://localhost:4000/api/tenants/realtime-dev/health'
+      timeout: 5s
+      interval: 30s
+      retries: 3
+      start_period: 10s
+    environment:
+      PORT: 4000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: supabase_admin
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_NAME: postgres
+      DB_AFTER_CONNECT_QUERY: SET search_path TO _realtime
+      DB_ENC_KEY: ${REALTIME_DB_ENC_KEY}
+      API_JWT_SECRET: ${JWT_SECRET}
+      API_KEY_FOR_HEALTH: ${ANON_KEY}
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE}
+      METRICS_JWT_SECRET: ${JWT_SECRET}
+      RELEASE_COOKIE: ""
+      ERL_AFLAGS: -proto_dist inet_tcp
+      GEN_RPC_SOCKET_IP: 127.0.0.1
+      CLUSTER_STRATEGIES: ""
+      RLIMIT_NOFILE: "10000"
+      APP_NAME: realtime
+      SEED_SELF_HOST: "true"
+      RUN_JANITOR: "true"
+      DISABLE_HEALTHCHECK_LOGGING: "true"
+      LOG_LEVEL: warning
+    volumes:
+      - ./supabase/realtime/docker-entrypoint.sh:/docker-entrypoint.sh:ro
+    entrypoint: ["/bin/sh", "/docker-entrypoint.sh"]
+    command: ["/app/bin/server"]
+
+  storage:
+    # Wie die Cloud (supabase/.temp/storage-version), das offizielle Compose hat v1.98.7.
+    image: supabase/storage-api:v1.100.0
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://storage:5000/status"]
+      timeout: 5s
+      interval: 5s
+      retries: 3
+      start_period: 10s
+    environment:
+      ANON_KEY: ${ANON_KEY}
+      SERVICE_KEY: ${SERVICE_ROLE_KEY}
+      AUTH_JWT_SECRET: ${JWT_SECRET}
+      DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      STORAGE_PUBLIC_URL: https://${API_DOMAIN}
+      REQUEST_ALLOW_X_FORWARDED_PATH: "true"
+      FILE_SIZE_LIMIT: 52428800
+      UPLOAD_SIGNED_URL_EXPIRATION_TIME: 7200
+      STORAGE_BACKEND: file
+      GLOBAL_S3_BUCKET: stub
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      TENANT_ID: stub
+      REGION: stub
+      # Ohne Imgproxy: die App verkleinert Fotos selbst.
+      ENABLE_IMAGE_TRANSFORMATION: "false"
+      # S3-Zugang zum Speicher, zufällig und von niemandem benutzt, damit er zu bleibt.
+      S3_PROTOCOL_ACCESS_KEY_ID: ${S3_PROTOCOL_ACCESS_KEY_ID}
+      S3_PROTOCOL_ACCESS_KEY_SECRET: ${S3_PROTOCOL_ACCESS_KEY_SECRET}
+      LOG_LEVEL: warn
+    volumes:
+      - ../daten/storage:/var/lib/storage
+
+  functions:
+    image: supabase/edge-runtime:v1.79.2
+    mem_limit: 1g
+    restart: unless-stopped
+    volumes:
+      # Unsere Funktionen aus dem Repository; der Router von Supabase liegt daneben, nicht darin
+      # (er startet /home/deno/functions/<name> für /functions/v1/<name>).
+      - ../supabase/functions:/home/deno/functions:ro
+      - ./supabase/functions/main:/home/deno/main:ro
+      - deno-cache:/root/.cache/deno
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 1 bash -c '</dev/tcp/127.0.0.1/9000'"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      SUPABASE_URL: http://api-gw:8000
+      SUPABASE_PUBLIC_URL: https://${API_DOMAIN}
+      SUPABASE_ANON_KEY: ${ANON_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      SUPABASE_DB_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+      # Wie verify_jwt = false in supabase/config.toml: die Funktionen prüfen das Token selbst.
+      VERIFY_JWT: "false"
+    command:
+      - start
+      - --user-worker-request-idle-timeout
+      - "150000"
+      - --event-worker
+      - /home/deno/main/events
+      - --main-service
+      - /home/deno/main
+
+  api-gw:
+    image: envoyproxy/envoy:v1.39.6
+    restart: unless-stopped
+    networks:
+      default:
+        aliases: [envoy, kong]
+    dns_opt: [ndots:1]
+    dns_search: .
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 1 bash -c '</dev/tcp/127.0.0.1/8000'"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    # Kein Port nach außen: Caddy spricht api-gw:8000 im Docker-Netz an.
+    volumes:
+      - ./supabase/api/envoy.yaml:/etc/envoy/envoy.yaml:ro
+      - ./supabase/api/cds.yaml:/etc/envoy/cds.yaml:ro
+      - ./supabase/api/lds.template.yaml:/etc/envoy/lds.template.yaml:ro
+      - ./supabase/api/docker-entrypoint.sh:/docker-entrypoint.sh:ro
+    environment:
+      ANON_KEY: ${ANON_KEY}
+      SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      SUPABASE_PUBLISHABLE_KEY: ""
+      SUPABASE_SECRET_KEY: ""
+      ANON_KEY_ASYMMETRIC: ""
+      SERVICE_ROLE_KEY_ASYMMETRIC: ""
+      SUPABASE_PUBLIC_URL: https://${API_DOMAIN}
+      DASHBOARD_USERNAME: supabase
+      DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD}
+    entrypoint: ["/bin/sh", "/docker-entrypoint.sh"]
+
+  # Nur bei Bedarf: docker compose --profile studio up -d studio, dann
+  # ssh -N -L 54323:127.0.0.1:54323 stadtsammeln und http://localhost:54323 öffnen.
+  studio:
+    profiles: [studio]
+    image: supabase/studio:2026.11.23-sha-4a73166
+    restart: "no"
+    init: true
+    ports: ["127.0.0.1:54323:3000"]
+    depends_on: [meta]
+    environment:
+      HOSTNAME: "0.0.0.0"
+      STUDIO_PG_META_URL: http://meta:8080
+      <<: *db-env
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_USER_READ_WRITE: postgres
+      PG_META_CRYPTO_KEY: ${PG_META_CRYPTO_KEY}
+      PGRST_DB_SCHEMAS: public,graphql_public
+      PGRST_DB_MAX_ROWS: 10000
+      PGRST_DB_EXTRA_SEARCH_PATH: public,extensions
+      DEFAULT_ORGANIZATION_NAME: Stadtsammeln
+      DEFAULT_PROJECT_NAME: stadtsammeln
+      SUPABASE_URL: http://api-gw:8000
+      SUPABASE_PUBLIC_URL: https://${API_DOMAIN}
+      SUPABASE_ANON_KEY: ${ANON_KEY}
+      SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY}
+      AUTH_JWT_SECRET: ${JWT_SECRET}
+      ENABLED_FEATURES_LOGS_ALL: "false"
+      NEXT_TELEMETRY_DISABLED: "1"
+
+  meta:
+    profiles: [studio]
+    image: supabase/postgres-meta:v0.100.1
+    restart: "no"
+    init: true
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PG_META_PORT: 8080
+      PG_META_DB_HOST: db
+      PG_META_DB_PORT: 5432
+      PG_META_DB_NAME: postgres
+      PG_META_DB_USER: postgres
+      PG_META_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      CRYPTO_KEY: ${PG_META_CRYPTO_KEY}
+
 volumes:
   caddy_data:
   caddy_config:
   caddy_logs:
+  db-config:
+  deno-cache:

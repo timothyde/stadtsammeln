@@ -1,0 +1,9 @@
+[Unit]
+Description=Stadtsammeln: Sicherung jede Nacht um 3:40 UTC (nach dem Fristenjob um 3:20 UTC)
+
+[Timer]
+OnCalendar=*-*-* 03:40:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
