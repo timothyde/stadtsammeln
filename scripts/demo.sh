@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# Demo-Challenge „Demo Werne“ in der Cloud: eine Karte, die nach laufendem Spiel aussieht,
-# mit fünf ausgedachten Teams und Einzelnen im offenen Team (Demo-Konten).
+# Demo-Challenge „Demo Werne“ in der Cloud: ganz Werne (Stadtgrenze, nur bebaute Kacheln) mit
+# einer Karte, die nach laufendem Spiel aussieht, fünf ausgedachten Teams und Einzelnen im offenen
+# Team (Demo-Konten).
 #
-#   scripts/demo.sh anlegen [--von CODE | --lage BREITE,LÄNGE] [--radius METER]
-#       Legt 31 Demo-Konten an (Admin-API), die Challenge über die Edge Function create_challenge
-#       (Mittelpunkt aus der Challenge mit dem Einladungscode CODE, Standard FDZASM, oder --lage),
-#       Teams und Mitgliedschaften (supabase/demo/setup.sql) und frischt auf.
+#   scripts/demo.sh anlegen [--von CODE | --lage BREITE,LÄNGE] [--ags SCHLÜSSEL]
+#       Legt 31 Demo-Konten an (Admin-API), merkt sich den Treffpunkt (Mittelpunkt der Challenge
+#       mit dem Einladungscode CODE, Standard FDZASM, oder --lage), legt die Challenge für die
+#       Kommune mit dem Gemeindeschlüssel an (Standard Werne, 05978040, über
+#       scripts/stadt-challenge.ts), dazu Teams und Mitgliedschaften (supabase/demo/setup.sql),
+#       und frischt auf.
 #   scripts/demo.sh auffrischen
 #       Löscht alle Runden, Wertungen und Sackfotos der Demo-Challenge (auch die echter Konten) und
 #       spielt zwei Wochen bis jetzt neu nach (supabase/demo/refresh.sql). Teams bleiben.
@@ -17,7 +20,8 @@
 #       Löscht die Challenge über die Edge Function delete_challenge und alle Demo-Konten.
 #
 # Demo-Konten heißen demo-leitung@ und demo-01@ bis demo-30@demo.stadtsammeln.invalid, mit
-# app_metadata.demo. Die Lage geht nur im Body an die Edge Function, nie in die Ausgabe.
+# app_metadata.demo. Der Treffpunkt steht nur in app_metadata.meeting_point von demo-leitung,
+# nie in einer Datei oder Ausgabe.
 # Der Dienstschlüssel kommt per CLI, steht nur in einer Shell-Variable und geht nur über
 # Prozess-Substitution an curl, nie in eine Datei oder Ausgabe.
 set -euo pipefail
@@ -27,7 +31,7 @@ NAME="Demo Werne"
 DOMAIN="demo.stadtsammeln.invalid"
 LEADER_EMAIL="demo-leitung@$DOMAIN"
 MEMBERS=30
-RADIUS=1000
+AGS=05978040
 SOURCE_CODE=FDZASM
 LOCATION=""
 
@@ -172,7 +176,7 @@ case "$cmd" in
       case "$1" in
         --von) SOURCE_CODE="$2"; shift 2 ;;
         --lage) LOCATION="$2"; shift 2 ;;
-        --radius) RADIUS="$2"; shift 2 ;;
+        --ags) AGS="$2"; shift 2 ;;
         *) echo "Unbekannt: $1" >&2; exit 1 ;;
       esac
     done
@@ -183,42 +187,52 @@ case "$cmd" in
     load_keys
     ensure_accounts
 
+    # Treffpunkt in app_metadata von demo-leitung, ohne Umweg über die Shell, wenn er aus einer
+    # Challenge kommt.
     if [[ -n "$LOCATION" ]]; then
-      LAT="${LOCATION%,*}"
-      LON="${LOCATION#*,}"
+      [[ "$LOCATION" =~ ^-?[0-9]+(\.[0-9]+)?,-?[0-9]+(\.[0-9]+)?$ ]] || { echo "--lage braucht BREITE,LÄNGE." >&2; exit 1; }
+      point="jsonb_build_object('lat', ${LOCATION%,*}::float8, 'lon', ${LOCATION#*,}::float8)"
+      from=""
+      origin="--lage"
     else
-      read -r LAT LON < <(sql "select extensions.st_y(center::extensions.geometry) as lat,
-                                      extensions.st_x(center::extensions.geometry) as lon
-                               from game.challenge where invite_code = '$SOURCE_CODE'" | rows lat lon) || true
-      [[ -n "${LAT:-}" ]] || { echo "Challenge $SOURCE_CODE nicht gefunden, Lage mit --lage angeben." >&2; exit 1; }
+      point="jsonb_build_object('lat', extensions.st_y(c.center::extensions.geometry), 'lon', extensions.st_x(c.center::extensions.geometry))"
+      from="from game.challenge c where c.invite_code = '$SOURCE_CODE' and"
+      origin="$SOURCE_CODE"
+      [[ "$SOURCE_CODE" =~ ^[A-Z0-9-]+$ ]] || { echo "--von braucht einen Einladungscode." >&2; exit 1; }
     fi
+    set_point="update auth.users u set raw_app_meta_data = coalesce(u.raw_app_meta_data, '{}'::jsonb)
+                 || jsonb_build_object('meeting_point', $point)
+               ${from:-where} u.email = '$LEADER_EMAIL' returning u.id"
+    [[ -n "$(sql "$set_point" | rows id)" ]] \
+      || { echo "Challenge $SOURCE_CODE nicht gefunden, Treffpunkt mit --lage angeben." >&2; exit 1; }
+    unset LOCATION point set_point
 
     leader_role admin
     trap 'leader_role player' EXIT
     token=$(leader_token)
-    body=$(LAT="$LAT" LON="$LON" NAME="$NAME" RADIUS="$RADIUS" python3 -c '
+    body=$(NAME="$NAME" AGS="$AGS" python3 -c '
 import json, os
 from datetime import datetime, timedelta, timezone
 now = datetime.now(timezone.utc).replace(microsecond=0)
 print(json.dumps({
   "name": os.environ["NAME"],
-  "lat": float(os.environ["LAT"]), "lon": float(os.environ["LON"]),
-  "radius_m": int(os.environ["RADIUS"]),
+  "ags": os.environ["AGS"],
   "template": "kurztest",
   "overrides": json.load(open("supabase/demo/rules.json")),
   "starts_at": (now - timedelta(days=14)).isoformat(),
   "ends_at": (now + timedelta(days=21)).isoformat(),
 }))')
-    unset LAT LON
-    echo "Lege „$NAME“ an (Radius $RADIUS m, Lage aus ${LOCATION:+Argument}${LOCATION:-$SOURCE_CODE}) …"
-    printf '%s' "$body" | edge create_challenge "$token" | python3 -c '
+    echo "Lege „$NAME“ für das Gebiet $AGS an (Treffpunkt aus $origin) …"
+    printf '%s' "$body" \
+      | SUPABASE_URL="$URL" SUPABASE_ANON_KEY="$ANON" ADMIN_TOKEN="$token" SUPABASE_SERVICE_ROLE_KEY="$SERVICE" \
+          deno run --quiet --allow-net --allow-env scripts/stadt-challenge.ts 2> >(sed 's/^/  /' >&2) \
+      | python3 -c '
 import json, sys
-d = json.load(sys.stdin)
-if "id" not in d:
-    sys.exit("create_challenge: " + str(d.get("error", d)))
-tiles, playable, named = d["tiles"], d["playable"], d.get("named", 0)
-print(f"  {tiles} Kacheln, {playable} spielbar, {named} mit Namen aus OpenStreetMap"
-      + ("" if d.get("osm", True) else " (ohne OpenStreetMap)"))
+t = sys.stdin.read()
+if not t.strip():
+    sys.exit("stadt-challenge.ts ist fehlgeschlagen.")
+d = json.loads(t)
+print("  {city}: {tiles} Kacheln, {playable} spielbar, {named} mit Namen aus OpenStreetMap".format(**d))
 if d.get("warning"): print("  Hinweis:", d["warning"])'
     unset body
     echo "Teams und Mitgliedschaften …"

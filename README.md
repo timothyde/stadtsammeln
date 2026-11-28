@@ -12,7 +12,7 @@ Arbeitstitel für die Mitmach-Challenge, entstanden auf dem AI for Good Retreat 
 | `prototyp/` | Quelle des [klickbaren Prototyps](https://claude.ai/artifact/Srix2UzQBzSLTPiUT7yGSh) (Design-Artifact mit `canvas.json`): Seite „Startbildschirm“ vom 27.11.2026 (`Main.dc.html`) und Seite „Erststart“ vom 28.11.2026 (`Erststart.dc.html` zum Durchklicken, dazu je Bildschirm eine Tafel `E*.dc.html`) |
 | `supabase/` | Migrationen (Schema `game`, Regeln als SQL, Sichten, Speicher, Cron), Edge Functions `create_challenge` und `delete_challenge`, Prüfung der Wertung in `checks/scoring.sql`, Demo-Challenge in `demo/` |
 | `ios/` | SwiftUI-App (XcodeGen-Projekt `project.yml`, erzeugtes `Stadtsammeln.xcodeproj`) |
-| `scripts/` | `ios-config.sh` (Verbindung für die App), `admin-setzen.sh` (Admin-Rolle), `demo.sh` (Demo-Challenge anlegen, auffrischen, prüfen, löschen) |
+| `scripts/` | `ios-config.sh` (Verbindung für die App), `admin-setzen.sh` (Admin-Rolle), `demo.sh` (Demo-Challenge anlegen, auffrischen, prüfen, löschen), `stadt-challenge.ts` (Challenge für eine ganze Kommune, Stadtgrenze aus OpenStreetMap) |
 
 Wie gebaut wird und was für den Kurztest steht: [technisches Konzept](unterlagen/technik.md), Abschnitt „Gebaut für den Kurztest“.
 
@@ -36,14 +36,14 @@ Zum Spielen braucht jede Person den Einladungscode der Challenge. Admin wird man
 
 ## Demo-Challenge
 
-„Demo Werne“ ist eine Challenge mit fünf ausgedachten Teams und zwei Wochen Spiel, damit die Karte nach der Verteilung nicht leer ist. Beitreten mit dem Einladungscode, direkt in ein Team mit dessen Teamcode:
+„Demo Werne“ ist eine Challenge über ganz Werne (Stadtgrenze, nur bebaute Kacheln) mit fünf ausgedachten Teams und zwei Wochen Spiel, damit die Karte nach der Verteilung nicht leer ist. Zwei Reviere liegen am Treffpunkt, dem Landhaus. Beitreten mit dem Einladungscode, direkt in ein Team mit dessen Teamcode:
 
 ```
 scripts/demo.sh codes          # Einladungscode und Teamcodes
 scripts/demo.sh auffrischen    # direkt vor dem Spielen: zwei Wochen bis jetzt neu nachspielen
 scripts/demo.sh prüfen         # Sichten wie die App lesen und Regeln nachrechnen
 scripts/demo.sh löschen        # Challenge und alle Demo-Konten entfernen
-scripts/demo.sh anlegen        # neu anlegen, Lage aus der Sonntags-Challenge oder --lage BREITE,LÄNGE
+scripts/demo.sh anlegen        # neu anlegen (Deno), Treffpunkt aus der Sonntags-Challenge oder --lage BREITE,LÄNGE
 ```
 
 Auffrischen löscht auch Runden echter Konten in der Demo-Challenge, Teams und Mitgliedschaften bleiben. Einzelheiten im [technischen Konzept](unterlagen/technik.md#demo-challenge).

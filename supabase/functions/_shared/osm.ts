@@ -19,7 +19,7 @@ export type TileOut = {
   poi_count: number;
 };
 
-type OsmElement = {
+export type OsmElement = {
   type: "node" | "way" | "relation";
   id: number;
   lat?: number;
@@ -190,7 +190,8 @@ function corner(a: string, b: string): string {
   const [x, y] = [a, b].sort((p, q) => p.localeCompare(q, "de"));
   for (const s of SUFFIXES) {
     if (x.toLowerCase().endsWith(s) && y.toLowerCase().endsWith(s) && x.length > s.length && !x.includes(" ")) {
-      return `Ecke ${x.slice(0, x.length - s.length)}-/${y}`;
+      // „Paul-Gerhardt-Straße“ endet schon auf einen Bindestrich: „Ecke Paul-Gerhardt-/Selmer Landstraße“.
+      return `Ecke ${x.slice(0, x.length - s.length).replace(/-$/, "")}-/${y}`;
     }
   }
   return `Ecke ${x} / ${y}`;
@@ -248,14 +249,26 @@ function isBuilt(p: LatLon, areas: OsmElement[], streetMeters: number): boolean 
   return built || streetMeters >= 100;
 }
 
+/** Kacheln eines Gebiets (etwa der Stadtgrenze) statt eines Kreises: Mittelpunkt im Gebiet, dazu wie
+ *  beim Kreis ein Ring Nachbarn als nicht spielbarer Rand. `radius` muss das Gebiet umfassen. */
+function cellsInArea(grid: HexGrid, radius: number, area: (p: LatLon) => boolean) {
+  const inner = grid.cellsWithin(radius).inner.filter((c) => area(grid.cellCenter(c)));
+  const seen = new Map(inner.map((c) => [cellKey(c), c]));
+  for (const c of inner) {
+    for (const n of grid.neighbors(c)) if (!seen.has(cellKey(n))) seen.set(cellKey(n), n);
+  }
+  return { inner, all: [...seen.values()] };
+}
+
 export function buildTiles(
   center: LatLon,
   radius: number,
   elements: OsmElement[],
   mode: "all" | "built",
   grid: HexGrid,
+  area?: (p: LatLon) => boolean,
 ): TileOut[] {
-  const { inner: innerCells, all: allCells } = grid.cellsWithin(radius);
+  const { inner: innerCells, all: allCells } = area ? cellsInArea(grid, radius, area) : grid.cellsWithin(radius);
   const inner = new Set(innerCells.map(cellKey));
   const centers = new Map<string, LatLon>(allCells.map((c) => [cellKey(c), grid.cellCenter(c)]));
   const all = [...centers.keys()];
