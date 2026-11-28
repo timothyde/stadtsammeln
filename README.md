@@ -2,15 +2,18 @@
 
 Arbeitstitel für die Mitmach-Challenge, entstanden auf dem AI for Good Retreat (27.–29.11.2026): wie das Stadtradeln, nur fürs Müllsammeln. Teams sammeln in Sechseck-Kacheln Punkte, wer dorthin geht, wo lange niemand war, bekommt mehr, und Kommunen vergleichen, wie viel ihres bebauten Gebiets gesäubert ist. Kostenlos und Open Source unter AGPL, zuerst als native iOS-App mit Supabase, danach Android.
 
-**Stand:** 28.11.2026, Kurztest gebaut
+**Stand:** 28.11.2026, Kurztest gebaut, Web-App gebaut (lokal geprüft, noch nicht online)
 
 ## Inhalt
 
 | Ordner | Inhalt |
 |---|---|
-| `unterlagen/` | [Gamification-Konzept](unterlagen/konzept.md) (Teams, Kacheln, Wertung, Gegencheck, Datenschutz; Fassung 2 nach einem Rat aus Verteidiger und fünf Kritikern), [technisches Konzept](unterlagen/technik.md) (Architektur, Datenmodell, Challenges, Fahrplan), [Web-App](unterlagen/web.md) (Landingpage, Challenge-Anfragen, Freigabe, Betrieb auf Hetzner; nicht gebaut), [Protokoll des Rats](unterlagen/rat-protokoll.md) und [Recherche](unterlagen/recherche.md) zu ähnlichen Apps |
+| `unterlagen/` | [Gamification-Konzept](unterlagen/konzept.md) (Teams, Kacheln, Wertung, Gegencheck, Datenschutz; Fassung 2 nach einem Rat aus Verteidiger und fünf Kritikern), [technisches Konzept](unterlagen/technik.md) (Architektur, Datenmodell, Challenges, Fahrplan), [Web-App](unterlagen/web.md) (Landingpage, Challenge-Anfragen, Freigabe, Betrieb auf Hetzner), [Protokoll des Rats](unterlagen/rat-protokoll.md) und [Recherche](unterlagen/recherche.md) zu ähnlichen Apps |
 | `prototyp/` | Quelle des [klickbaren Prototyps](https://claude.ai/artifact/Srix2UzQBzSLTPiUT7yGSh) (Design-Artifact mit `canvas.json`): Seite „Startbildschirm“ vom 27.11.2026 (`Main.dc.html`) und Seite „Erststart“ vom 28.11.2026 (`Erststart.dc.html` zum Durchklicken, dazu je Bildschirm eine Tafel `E*.dc.html`); in `prototyp/web/` die Quelle des [Mockups der Web-App](https://claude.ai/artifact/5wP5N1TNdus4BrWTXw5sFQ) vom 28.11.2026 (Landingpage, Challenge anfragen, Freigabe, alle Challenges verwalten, Meine Challenges) |
-| `supabase/` | Migrationen (Schema `game`, Regeln als SQL, Sichten, Speicher, Cron), Edge Functions `create_challenge` und `delete_challenge`, Prüfung der Wertung in `checks/scoring.sql`, Demo-Challenge in `demo/` |
+| `supabase/` | Migrationen (Schema `game`, Regeln als SQL, Sichten, Speicher, Cron), Edge Functions `create_challenge` und `delete_challenge`, Prüfungen in `checks/` (Wertung, Teamminuten, Web-App, Löschfristen), Demo-Challenge in `demo/` |
+| `web/` | Web-App (SvelteKit): Landingpage, Challenge-Seiten, Anmeldung, Anfragen, Meine Challenges, Freigabe und Verwaltung für den Super-Admin |
+| `jobs/anlegen/` | Anlege-Job (Deno): Vorschau, Anlegen und Umrisse für Anfragen aus der Web-App, verschickt die Mails |
+| `hosting/` | Vorlagen für den Server: Docker Compose mit Caddy, Web-App und Anlege-Job, Umgebung ohne Werte |
 | `ios/` | SwiftUI-App (XcodeGen-Projekt `project.yml`, erzeugtes `Stadtsammeln.xcodeproj`) |
 | `scripts/` | `ios-config.sh` (Verbindung für die App), `admin-setzen.sh` (Admin-Rolle), `demo.sh` (Demo-Challenge anlegen, auffrischen, prüfen, löschen), `stadt-challenge.ts` (Challenge für eine ganze Kommune, Stadtgrenze aus OpenStreetMap) |
 
@@ -57,6 +60,16 @@ scripts/ios-config.sh lokal
 ```
 
 Danach baut Xcode gegen das lokale Supabase, der Simulator erreicht es unter 127.0.0.1. Mit `scripts/ios-config.sh` geht es zurück zur Cloud. Die Prüfung der Wertung: `supabase db query --linked -f supabase/checks/scoring.sql` (Cloud) bzw. über `psql` im Container `supabase_db_stadtsammeln` (lokal).
+
+Für die Web-App `supabase start` ohne `mailpit` im `-x` (dort kommen die Anmeldelinks an, http://127.0.0.1:54324), dann:
+
+```
+cd web && cp .env.example .env && npm install   # in .env Adresse und anon-Schlüssel aus `supabase status`
+cd web && npm run dev                           # http://localhost:5173
+cd jobs/anlegen && deno task start              # mit SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY und WEB_URL in der Umgebung
+```
+
+Für die Karte einmal den kleinen Auszug der Grundkarte laden (`web/static/karte/README.md`). Super-Admin wird man wie in der App mit `scripts/admin-setzen.sh <nutzer-id> --lokal`, die Web-App verlangt dann beim ersten Öffnen von „Freigabe“ einen zweiten Faktor. Prüfen: `npm run check` und `npm test` in `web/`, `deno task test` in `jobs/anlegen/`, dazu `supabase/checks/web_flow.sql` und `web_retention.sql`.
 
 ## Herkunft
 
