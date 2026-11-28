@@ -423,12 +423,17 @@ struct MapLegend: View {
       out.append(Item(label: "verblasst", color: color))
     }
     // Beide Topfstufen färben die Karte amber, die Legende nennt die kräftigste, die vorkommt.
+    // Zum Start eines Zeitraums stehen alle Töpfe halb voll, „voller Topf“ erst ab der oberen Stufe
+    // wie im Kachelblatt („offen · Topf voll“).
     let pot = app.mapPublic.values.filter { $0.state != "strong" && $0.state != "pale" }.map { $0.potLevel ?? 0 }.max() ?? 0
     if pot >= 1 {
-      out.append(Item(label: "lange niemand da", color: pot >= 2 ? Palette.tilePotHigh : Palette.tilePotLow))
+      out.append(pot >= 2 ? Item(label: "voller Topf", color: Palette.tilePotHigh)
+                          : Item(label: "Topf halb voll", color: Palette.tilePotLow))
     }
+    // Grau ist genauso frisch gesäubert wie eine Teamfarbe, nur ohne sichtbares Team
+    // (kleines Team oder ohne Team). „gesäubert“ allein las sich, als wären die anderen es nicht.
     if app.outlines.keys.contains(where: { app.look($0).fill == Palette.tileCared }) {
-      out.append(Item(label: "gesäubert", color: Palette.tileCared))
+      out.append(Item(label: "ohne Teamfarbe", color: Palette.tileCared))
     }
     out.append(Item(label: "offen", color: Palette.tileOpen))
     return out
