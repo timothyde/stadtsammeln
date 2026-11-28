@@ -199,6 +199,15 @@ final class Backend: @unchecked Sendable {
     try await tileRows("my_today", challenge: challenge)
   }
 
+  func mapForMe(_ challenge: UUID) async throws -> [MapForMeRow] {
+    try await tileRows("map_for_me", challenge: challenge)
+  }
+
+  func challengeDay(_ challenge: UUID) async throws -> ChallengeDay? {
+    let list: [ChallengeDay] = try await rows("challenge_day", challenge: challenge)
+    return list.first
+  }
+
   /// Kachel-Sichten seitenweise nach `tile_key`. Die API gibt je Abfrage höchstens `max_rows`
   /// Zeilen zurück und schneidet den Rest stillschweigend ab. Seiten zu 1.000 passen unter jede
   /// Einstellung ab dem Standard von Supabase, eine kürzere Seite ist die letzte.

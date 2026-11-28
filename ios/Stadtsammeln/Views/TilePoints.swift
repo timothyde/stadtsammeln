@@ -1,7 +1,7 @@
 import UIKit
 
 // Versuch „Punkte im Sechseck“: In jeder Kachel steht, was man dort jetzt bekäme. Die Zahl rechnet der
-// Server (`value_now`), die App wählt nur aus, welche sie zeigt und wie. Die Varianten schaltet man im
+// Server (`map_for_me.value_for_me`), die App wählt nur aus, welche sie zeigt und wie. Die Varianten schaltet man im
 // Debug-Build unter „Ich“ um.
 
 enum TilePointsStyle: String, CaseIterable, Identifiable {

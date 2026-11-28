@@ -33,6 +33,7 @@ final class AppModel {
   var mapTeam: [String: MapTeamRow] = [:]
   var mapOwn: [String: MapOwnRow] = [:]
   var today: [String: TodayRow] = [:]
+  var mapForMe: [String: MapForMeRow] = [:]
   var team: MyTeam?
   var pendingRound: MyRound?
   var lastError: String?
@@ -48,6 +49,8 @@ final class AppModel {
   /// Kam während des Ladens eine Änderung, wird danach genau einmal nachgeladen.
   private var refreshAgain = false
   private var pendingNotice: Task<Void, Never>?
+  /// Wecker zur Tagesgrenze, siehe `scheduleDayReload`.
+  private var dayReload: Task<Void, Never>?
 
   init() {
     round = RoundController(backend: backend, location: location)
@@ -169,6 +172,8 @@ final class AppModel {
       async let td = backend.today(id)
       async let t = backend.myTeam(id)
       async let rounds = backend.myRounds(id)
+      async let mine = backend.mapForMe(id)
+      async let day = backend.challengeDay(id)
       header = try await h
       mapPublic = Dictionary(try await pub.map { ($0.tileKey, $0) }, uniquingKeysWith: { a, _ in a })
       mapTeam = Dictionary(try await tm.map { ($0.tileKey, $0) }, uniquingKeysWith: { a, _ in a })
@@ -176,12 +181,40 @@ final class AppModel {
       today = Dictionary(try await td.map { ($0.tileKey, $0) }, uniquingKeysWith: { a, _ in a })
       team = try await t
       pendingRound = try await rounds.first { $0.status == "awaiting_photo" || $0.status == "running" }
+      // Beide Sichten kamen mit 20261128210000_value_for_me.sql. Fehlen sie auf dem Server, lädt der Rest
+      // trotzdem: Die Karte zeigt dann keine Punkte, und zur Tagesgrenze lädt nur der Takt von drei Minuten.
+      mapForMe = (try? await mine).map { rows in
+        Dictionary(rows.map { ($0.tileKey, $0) }, uniquingKeysWith: { a, _ in a })
+      } ?? [:]
+      scheduleDayReload(try? await day)
       lastError = nil
       lastRefresh = Date()
     } catch {
       lastError = AppError.wrap(error).message
     }
     if outlinesFor != id { await loadOutlines(id) }
+  }
+
+  /// Zur Tagesgrenze einmal neu laden, solange die App offen ist, auch während einer Runde: Danach gilt „heute
+  /// schon gewertet“ nicht mehr, Haken und Werte auf der Karte ändern sich. Wann der Tag endet, sagt der Server
+  /// (`challenge_day`, Mitternacht in der Zeitzone der Challenge). Die App wartet `seconds_left` ab dem Laden
+  /// und rechnet die Grenze nicht selbst, so stört auch eine falsch gehende Uhr nicht. Jedes Laden stellt den
+  /// Wecker neu. Kommt die App erst nach der Grenze in den Vordergrund, lädt sie dort ohnehin
+  /// (`StadtsammelnApp`), der Wecker hat dann nichts mehr zu tun.
+  private func scheduleDayReload(_ day: ChallengeDay?) {
+    dayReload?.cancel()
+    dayReload = nil
+    guard let left = day?.secondsLeft else { return }
+    let boundary = Date().addingTimeInterval(TimeInterval(left))
+    dayReload = Task { [weak self] in
+      // Zwei Sekunden Luft, damit die Abfrage sicher im neuen Tag liegt.
+      try? await Task.sleep(for: .seconds(left + 2))
+      guard !Task.isCancelled, let self else { return }
+      // Das Laden stellt den nächsten Wecker und darf dabei nicht diesen abbrechen, der gerade lädt.
+      self.dayReload = nil
+      if let last = self.lastRefresh, last > boundary { return }
+      await self.refresh()
+    }
   }
 
   func reloadChallengesOnly() async {
@@ -280,16 +313,19 @@ final class AppModel {
     }
   }
 
-  // MARK: Punkte je Kachel (Versuch)
+  // MARK: Punkte je Kachel
 
-  /// Was man in einer Kachel jetzt bekäme, so wie der Server es nennt: 0, wenn man sie heute schon gewertet
-  /// hat (`my_today`), sonst `value_now` der Teamkarte (eigenes Team live) oder der öffentlichen Karte
-  /// (verzögert um `foreign_delay`), wie „Für dich“ im Kachelblatt. Nur in laufenden Challenges und nur für
-  /// spielbare Kacheln. Einen geteilten Topf (gemeinsam gesammelt) kennt erst die Mitternacht.
+  /// Was man in einer Kachel jetzt bekäme, fertig vom Server (`map_for_me.value_for_me`), wie „Für dich“ im
+  /// Kachelblatt: 0, wenn man sie heute schon gewertet hat, nil außerhalb laufender Challenges. Ob der Topf des
+  /// eigenen Teams live gilt oder der Stand für fremde Augen (offene Teams, „Ohne Team“, fremde Kacheln),
+  /// entscheidet der Server. Einen geteilten Topf (gemeinsam gesammelt) kennt erst die Mitternacht.
   func pointsNow(_ tileKey: String) -> Int? {
-    guard current?.status == "running", let pub = mapPublic[tileKey] else { return nil }
-    if today[tileKey]?.scored == true { return 0 }
-    return mapTeam[tileKey]?.valueNow ?? pub.valueNow
+    mapForMe[tileKey]?.valueForMe
+  }
+
+  /// Heute schon selbst gewertet, laut Server (`map_for_me.scored_today`).
+  func scoredToday(_ tileKey: String) -> Bool {
+    mapForMe[tileKey]?.scoredToday == true
   }
 
   /// Beschriftung je Kachel für die gewählte Variante. Die wertvollsten sind das oberste Zehntel der Werte,
@@ -298,10 +334,10 @@ final class AppModel {
   private func tileLabels() -> [String: TileLabel] {
     guard tilePoints != .off else { return [:] }
     var values: [String: Int] = [:]
-    for key in mapPublic.keys {
+    for key in mapForMe.keys {
       if let v = pointsNow(key) { values[key] = v }
     }
-    let open = values.values.filter { $0 > 0 }.sorted(by: >)
+    let open = values.filter { !scoredToday($0.key) }.values.sorted(by: >)
     func isTop(_ v: Int) -> Bool {
       guard let high = open.first, let low = open.last, v > low else { return false }
       let cut = open[open.count / 10]
@@ -313,11 +349,12 @@ final class AppModel {
       return state != "strong" && state != "pale" && (mapPublic[key]?.potLevel ?? 0) >= 2
     }
     for (key, v) in values {
-      let kind: TileLabel.Kind = v == 0 ? .done : isTop(v) ? .top : isFull(key) ? .full : .value
+      let done = scoredToday(key)
+      let kind: TileLabel.Kind = done ? .done : isTop(v) ? .top : isFull(key) ? .full : .value
       switch tilePoints {
       case .off: break
-      case .number: out[key] = TileLabel(text: v == 0 ? "✓" : "\(v)", kind: kind, pill: false, value: v)
-      case .plus: out[key] = TileLabel(text: v == 0 ? "✓" : "+\(v)", kind: kind, pill: true, value: v)
+      case .number: out[key] = TileLabel(text: done ? "✓" : "\(v)", kind: kind, pill: false, value: v)
+      case .plus: out[key] = TileLabel(text: done ? "✓" : "+\(v)", kind: kind, pill: true, value: v)
       case .top: if kind == .top || kind == .full { out[key] = TileLabel(text: "+\(v)", kind: kind, pill: true, value: v) }
       }
     }
@@ -329,12 +366,12 @@ final class AppModel {
     rankedTiles.first
   }
 
-  /// Kacheln nach dem Wert, den der Server gerade nennt, ohne die heute schon gewerteten. Bei gleichem
+  /// Kacheln nach dem Wert für einen selbst (`pointsNow`), ohne die heute schon gewerteten. Bei gleichem
   /// Wert nach `tile_key`, sonst wechselt der Vorschlag mit jedem Laden zwischen gleich guten Kacheln.
   var rankedTiles: [MapPublicRow] {
     mapPublic.values
-      .filter { today[$0.tileKey]?.scored != true }
-      .sorted { ($0.valueNow ?? 0, $1.tileKey) > ($1.valueNow ?? 0, $0.tileKey) }
+      .filter { pointsNow($0.tileKey) != nil && !scoredToday($0.tileKey) }
+      .sorted { (pointsNow($0.tileKey) ?? 0, $1.tileKey) > (pointsNow($1.tileKey) ?? 0, $0.tileKey) }
   }
 }
 
