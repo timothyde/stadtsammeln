@@ -15,7 +15,8 @@ create temp table _check (n serial, name text, ok boolean, detail text) on commi
 do $$
 declare
   a uuid := gen_random_uuid();   -- Admin, gründet ein Team
-  b uuid := gen_random_uuid();   -- tritt per Code bei, bleibt im offenen Team
+  b uuid := gen_random_uuid();   -- tritt per Code bei, bleibt im offenen Team, wechselt am Ende zu Lila
+  c uuid := gen_random_uuid();   -- gründet am Ende das Team Koralle
   m double precision := 1.0 / 111320;   -- Grad je Meter am Äquator
   c_lat double precision := 0.01;
   c_lon double precision := 0.01;
@@ -35,6 +36,13 @@ declare
   v_row record;
   v_err text;
   v_keys text[];
+  m0 timestamptz := date_trunc('minute', now());
+  tid uuid;
+  v_teamc jsonb;
+  v_owner uuid;
+  v_n integer;
+  base_00 integer;
+  base_10 integer;
 begin
   insert into auth.users (id, aud, role, is_anonymous, created_at, updated_at)
   values (a, 'authenticated', 'authenticated', true, now(), now()),
@@ -247,6 +255,95 @@ begin
     v_err := 'check_violation';
   end;
   insert into _check (name, ok, detail) values ('Schlüssel nur als q,r', v_err = 'check_violation', v_err);
+
+  -- Teamminuten: Jede Personenminute zählt nur für die Kachel mit den meisten Sekunden in dieser Minute.
+  -- Die Zeilen entstehen direkt in collect_minute, damit Minuten und Sekunden genau stimmen. Die Minuten
+  -- liegen 30 bis 55 Minuten zurück, im Fenster team_window (60 Minuten), aber nicht bei den Minuten oben.
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  tid := (v_team ->> 'id')::uuid;
+  base_00 := coalesce((select our_minutes from public.map_team where challenge_id = ch and tile_key = '0,0'), 0);
+  base_10 := coalesce((select our_minutes from public.map_team where challenge_id = ch and tile_key = '1,0'), 0);
+
+  -- A wechselt in denselben drei Minuten zwischen „0,0“ und „1,0“:
+  -- vor 40 Minuten 40 s / 20 s, vor 39 Minuten 15 s / 45 s, vor 38 Minuten 30 s / 30 s (Gleichstand).
+  insert into game.collect_minute (challenge_id, user_id, tile_key, minute, team_id, seconds)
+  select ch, a, x.k, m0 - make_interval(mins => x.mm), tid, x.s::real
+  from (values ('0,0', 40, 40.0), ('1,0', 40, 20.0), ('0,0', 39, 15.0), ('1,0', 39, 45.0),
+               ('0,0', 38, 30.0), ('1,0', 38, 30.0)) as x(k, mm, s);
+
+  select array_agg(tm.tile_key order by tm.minute) into v_keys
+  from game.team_minutes(ch, m0 - interval '41 minutes', m0 - interval '37 minutes') tm
+  where tm.user_id = a;
+  insert into _check (name, ok, detail) values
+    ('Teamminuten: eine Person wechselt zwischen zwei Kacheln, je Minute zählt eine (Gleichstand: kleinerer Schlüssel)',
+     v_keys = array['0,0', '1,0', '0,0'], array_to_string(v_keys, ' | '));
+
+  insert into _check (name, ok, detail)
+  select 'Teamkarte: aus drei Minuten wird 2 × „0,0“ und 1 × „1,0“, nicht 3 und 3',
+         (coalesce((select our_minutes from public.map_team where challenge_id = ch and tile_key = '0,0'), 0) - base_00) = 2
+         and (coalesce((select our_minutes from public.map_team where challenge_id = ch and tile_key = '1,0'), 0) - base_10) = 1,
+         format('0,0: +%s, 1,0: +%s',
+                coalesce((select our_minutes from public.map_team where challenge_id = ch and tile_key = '0,0'), 0) - base_00,
+                coalesce((select our_minutes from public.map_team where challenge_id = ch and tile_key = '1,0'), 0) - base_10);
+
+  -- Zwei Mitglieder desselben Teams in derselben Minute in derselben Kachel zählen einmal.
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  perform public.join_team(v_team ->> 'code');
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  insert into game.collect_minute (challenge_id, user_id, tile_key, minute, team_id, seconds)
+  values (ch, a, '1,0', m0 - interval '30 minutes', tid, 50), (ch, b, '1,0', m0 - interval '30 minutes', tid, 55);
+  insert into _check (name, ok, detail)
+  select 'Teamminuten: zwei Mitglieder in derselben Minute und Kachel zählen einmal',
+         (coalesce((select our_minutes from public.map_team where challenge_id = ch and tile_key = '1,0'), 0) - base_10) = 2,
+         format('1,0: +%s (eine Minute von A, eine von A und B zusammen)',
+                coalesce((select our_minutes from public.map_team where challenge_id = ch and tile_key = '1,0'), 0) - base_10);
+
+  -- Teamfarbe: A (Lila) hat in fünf Minuten je 10 s in „-1,0“ und 50 s in „-1,-1“, C (Koralle) in drei
+  -- anderen Minuten je 60 s in „-1,0“. Nach der alten Zählung hielte Lila „-1,0“ mit 5 gegen 3 Minuten,
+  -- jetzt zählt für Lila nur „-1,-1“, und „-1,0“ gehört Koralle.
+  insert into auth.users (id, aud, role, is_anonymous, created_at, updated_at)
+  values (c, 'authenticated', 'authenticated', true, now(), now());
+  perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+  perform public.confirm_age();
+  perform public.join_challenge(v_ch ->> 'invite_code');
+  v_teamc := public.create_team(ch, 'Testteam Koralle', 'koralle');
+
+  insert into game.collect_minute (challenge_id, user_id, tile_key, minute, team_id, seconds)
+  select ch, a, x.k, m0 - make_interval(mins => mm), tid, x.s::real
+  from generate_series(51, 55) as mm, (values ('-1,0', 10.0), ('-1,-1', 50.0)) as x(k, s);
+  insert into game.collect_minute (challenge_id, user_id, tile_key, minute, team_id, seconds)
+  select ch, c, '-1,0', m0 - make_interval(mins => mm), (v_teamc ->> 'id')::uuid, 60
+  from generate_series(46, 48) as mm;
+
+  v_owner := game.update_owner(ch, '-1,0', now(), null);
+  insert into _check (name, ok, detail)
+  select 'Teamfarbe: „-1,0“ gehört Koralle (3 dominante Minuten), nicht Lila (0 von 5 Minuten)',
+         v_owner = (v_teamc ->> 'id')::uuid and not s.contested, format('contested=%s', s.contested)
+  from game.tile_state s where s.challenge_id = ch and s.tile_key = '-1,0';
+  v_owner := game.update_owner(ch, '-1,-1', now(), null);
+  insert into _check (name, ok, detail) values
+    ('Teamfarbe: „-1,-1“ gehört Lila (5 dominante Minuten)', v_owner = tid, v_owner::text);
+
+  perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+  insert into _check (name, ok, detail)
+  select 'Teamkarte für Koralle: „-1,0“ 3 eigene, 0 fremde Minuten (nicht 5)',
+         v.our_minutes = 3 and v.other_minutes = 0, format('our=%s other=%s', v.our_minutes, v.other_minutes)
+  from public.map_team v where v.challenge_id = ch and v.tile_key = '-1,0';
+
+  -- Sammelzeit bleibt unberührt: my_today zählt weiter die Sekunden jeder Kachel einzeln (heute gesammelt:
+  -- 5 × 10 s in „-1,0“ und 5 × 50 s in „-1,-1“, sofern die Minuten nach Mitternacht Berliner Zeit liegen).
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  select coalesce(sum(t.seconds), 0) into v_n from public.my_today t
+  where t.challenge_id = ch and t.tile_key in ('-1,0', '-1,-1');
+  insert into _check (name, ok, detail)
+  select 'Sammelzeit heute (my_today) zählt die Sekunden jeder Kachel einzeln, nicht nur die dominante', v_n = e.secs,
+         format('my_today %s s, collect_minute %s s', v_n, e.secs)
+  from (select coalesce(sum(x.s), 0) as secs
+        from (select round(sum(cm.seconds))::integer as s
+              from game.collect_minute cm join game.challenge c on c.id = cm.challenge_id
+              where cm.challenge_id = ch and cm.user_id = a and cm.tile_key in ('-1,0', '-1,-1')
+                and cm.minute >= game.day_start(c.timezone, game.local_day(c.timezone, now()))
+              group by cm.tile_key) x) e;
 
   -- Löschen räumt alles ab, sobald der Speicher leer ist.
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
