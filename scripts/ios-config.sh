@@ -15,9 +15,13 @@ if [[ "$mode" == "lokal" ]]; then
   scheme=http
   host=127.0.0.1:54321
 else
-  [[ -f supabase.key ]] || { echo "supabase.key fehlt." >&2; exit 1; }
-  ref=$(cat supabase/.temp/project-ref)
-  key=$(SUPABASE_ACCESS_TOKEN="$(cat supabase.key)" supabase projects api-keys --project-ref "$ref" -o json 2>/dev/null \
+  # In einem Worktree liegen supabase.key und der Projekt-Link nur im Hauptcheckout.
+  main=$(cd "$(git rev-parse --git-common-dir)/.." && pwd)
+  keyfile=supabase.key; [[ -f $keyfile ]] || keyfile="$main/supabase.key"
+  reffile=supabase/.temp/project-ref; [[ -f $reffile ]] || reffile="$main/supabase/.temp/project-ref"
+  [[ -f $keyfile ]] || { echo "supabase.key fehlt." >&2; exit 1; }
+  ref=$(cat "$reffile")
+  key=$(SUPABASE_ACCESS_TOKEN="$(cat "$keyfile")" supabase projects api-keys --project-ref "$ref" -o json 2>/dev/null \
     | python3 -c 'import json,sys; print(next(k["api_key"] for k in json.load(sys.stdin) if k["name"]=="anon"))')
   [[ -n "$key" ]] || { echo "Schlüssel nicht gefunden." >&2; exit 1; }
   scheme=https
