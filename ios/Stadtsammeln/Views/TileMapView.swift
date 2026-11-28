@@ -70,6 +70,8 @@ struct TileMapView: UIViewRepresentable {
     private var stripeLink: CADisplayLink?
     private var stripeTick = 0
     private var contests: Set<TileFeature.Contest> = []
+    private var pointSource: MLNShapeSource?
+    private var pointImages: Set<String> = []
 
     init(_ parent: TileMapView) { self.parent = parent }
 
@@ -124,6 +126,7 @@ struct TileMapView: UIViewRepresentable {
       }
       insertTileLayers(fills: [fill] + stripes, lines: lines, in: style)
       if parent.dark { tuneDarkBaseMap(style) } else { tuneLightBaseMap(style) }
+      addPointLayers(style)
 
       shown = []
       apply(parent.features)
@@ -202,6 +205,49 @@ struct TileMapView: UIViewRepresentable {
       source.shape = MLNShapeCollectionFeature(shapes: shapes)
       contests = Set(sorted.compactMap(\.contest))
       if contests.isEmpty { stopStripes() } else { startStripes() }
+      applyPoints(sorted)
+    }
+
+    /// Versuch: Punkte je Kachel als Bild über allem, auch über den Namen der Grundkarte, die ihnen ausweichen.
+    /// Erst ab 14,3 alle, dort ist eine Kachel gut 50 Punkte breit, ab 13 nur die wertvollsten und die mit
+    /// vollem Topf (die Startkarte steht bei etwa 13,5). Wo die sich herausgezoomt drängen, lässt MapLibre
+    /// die weniger wertvollen weg (`symbolSortKey`). Die Bilder
+    /// liegen am Mittelpunkt der Kachel in einer eigenen Quelle, weil MapLibre Flächen an Kachelgrenzen der
+    /// Grundkarte zerschneidet und sonst zwei Zahlen in eine Kachel setzen kann.
+    private func addPointLayers(_ style: MLNStyle) {
+      let src = MLNShapeSource(identifier: "tile-points", shape: nil, options: nil)
+      style.addSource(src)
+      pointSource = src
+      pointImages = []
+      for (id, early, minZoom) in [("tiles-points", false, Float(14.3)), ("tiles-points-early", true, Float(13))] {
+        let layer = MLNSymbolStyleLayer(identifier: id, source: src)
+        layer.predicate = NSPredicate(format: early ? "early == YES" : "early == NO")
+        layer.minimumZoomLevel = minZoom
+        layer.iconImageName = NSExpression(forKeyPath: "img")
+        layer.iconScale = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 13, 0.55, 14.3, 0.8, 16, 1])
+        layer.iconAllowsOverlap = NSExpression(forConstantValue: !early)
+        if early { layer.symbolSortKey = NSExpression(forKeyPath: "rank") }
+        layer.iconIgnoresPlacement = NSExpression(forConstantValue: false)
+        style.addLayer(layer)
+      }
+    }
+
+    private func applyPoints(_ features: [TileFeature]) {
+      guard let pointSource, let style = map?.style else { return }
+      let dark = parent.dark
+      let points: [MLNPointFeature] = features.compactMap { f in
+        guard let label = f.label, let center = f.center else { return nil }
+        let name = label.imageName(dark: dark)
+        if !pointImages.contains(name) {
+          style.setImage(TilePointImages.image(label, dark: dark), forName: name)
+          pointImages.insert(name)
+        }
+        let p = MLNPointFeature()
+        p.coordinate = center
+        p.attributes = ["img": name, "early": label.early, "rank": label.rank]
+        return p
+      }
+      pointSource.shape = MLNShapeCollectionFeature(shapes: points)
     }
 
     /// Die Streifen wandern nur auf der Startseite und der großen Karte. In der Runde läuft die Karte

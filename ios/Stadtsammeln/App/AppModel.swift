@@ -37,6 +37,10 @@ final class AppModel {
   var pendingRound: MyRound?
   var lastError: String?
   var lastRefresh: Date?
+  /// Versuch: Punkte je Kachel auf der Karte, im Debug-Build unter „Ich“ umschaltbar.
+  var tilePoints = TilePointsStyle(rawValue: UserDefaults.standard.string(forKey: "tilePoints") ?? "") ?? .plus {
+    didSet { UserDefaults.standard.set(tilePoints.rawValue, forKey: "tilePoints") }
+  }
 
   private var channels: [RealtimeChannelV2] = []
   private var listeningKey: String?
@@ -252,7 +256,8 @@ final class AppModel {
   }
 
   func tileFeatures(selected: String?, selectedStroke: String = Palette.tileSelected) -> [TileFeature] {
-    outlines.map { tileKey, ring in
+    let labels = tileLabels()
+    return outlines.map { tileKey, ring in
       let l = look(tileKey)
       var stroke = Palette.tileStroke
       var width = 1.0
@@ -268,9 +273,55 @@ final class AppModel {
         stroke = selectedStroke
         width = 3
       }
+      let pub = mapPublic[tileKey]
       return TileFeature(tileKey: tileKey, ring: ring, fill: l.fill, stroke: stroke, strokeWidth: width,
-                         mine: mapOwn[tileKey] != nil, contest: contest)
+                         mine: mapOwn[tileKey] != nil, contest: contest, label: labels[tileKey],
+                         center: pub.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) })
     }
+  }
+
+  // MARK: Punkte je Kachel (Versuch)
+
+  /// Was man in einer Kachel jetzt bekäme, so wie der Server es nennt: 0, wenn man sie heute schon gewertet
+  /// hat (`my_today`), sonst `value_now` der Teamkarte (eigenes Team live) oder der öffentlichen Karte
+  /// (verzögert um `foreign_delay`), wie „Für dich“ im Kachelblatt. Nur in laufenden Challenges und nur für
+  /// spielbare Kacheln. Einen geteilten Topf (gemeinsam gesammelt) kennt erst die Mitternacht.
+  func pointsNow(_ tileKey: String) -> Int? {
+    guard current?.status == "running", let pub = mapPublic[tileKey] else { return nil }
+    if today[tileKey]?.scored == true { return 0 }
+    return mapTeam[tileKey]?.valueNow ?? pub.valueNow
+  }
+
+  /// Beschriftung je Kachel für die gewählte Variante. Die wertvollsten sind das oberste Zehntel der Werte,
+  /// die gerade auf der Karte stehen; sind alle gleich, ist keine besonders wertvoll. Voller Topf heißt wie
+  /// in `look`: offene Kachel auf der oberen Topfstufe des Servers.
+  private func tileLabels() -> [String: TileLabel] {
+    guard tilePoints != .off else { return [:] }
+    var values: [String: Int] = [:]
+    for key in mapPublic.keys {
+      if let v = pointsNow(key) { values[key] = v }
+    }
+    let open = values.values.filter { $0 > 0 }.sorted(by: >)
+    func isTop(_ v: Int) -> Bool {
+      guard let high = open.first, let low = open.last, v > low else { return false }
+      let cut = open[open.count / 10]
+      return cut == high ? v == high : v > cut
+    }
+    var out: [String: TileLabel] = [:]
+    func isFull(_ key: String) -> Bool {
+      let state = mapTeam[key]?.state ?? mapPublic[key]?.state ?? "open"
+      return state != "strong" && state != "pale" && (mapPublic[key]?.potLevel ?? 0) >= 2
+    }
+    for (key, v) in values {
+      let kind: TileLabel.Kind = v == 0 ? .done : isTop(v) ? .top : isFull(key) ? .full : .value
+      switch tilePoints {
+      case .off: break
+      case .number: out[key] = TileLabel(text: v == 0 ? "✓" : "\(v)", kind: kind, pill: false, value: v)
+      case .plus: out[key] = TileLabel(text: v == 0 ? "✓" : "+\(v)", kind: kind, pill: true, value: v)
+      case .top: if kind == .top || kind == .full { out[key] = TileLabel(text: "+\(v)", kind: kind, pill: true, value: v) }
+      }
+    }
+    return out
   }
 
   /// Die wertvollste Kachel, die man heute noch werten kann.
@@ -297,12 +348,17 @@ struct TileFeature: Equatable {
   var fillOpacity: Double? = nil
   /// Umkämpft: ob das eigene Team führt (Streifen langsam) oder ein anderes (schnell).
   var contest: Contest? = nil
+  /// Versuch: Punkte, die man hier jetzt bekäme, und wo sie stehen (Mittelpunkt vom Server).
+  var label: TileLabel? = nil
+  var center: CLLocationCoordinate2D? = nil
 
   enum Contest: String, CaseIterable { case leading, trailing }
 
   static func == (a: TileFeature, b: TileFeature) -> Bool {
     a.tileKey == b.tileKey && a.fill == b.fill && a.stroke == b.stroke && a.strokeWidth == b.strokeWidth && a.mine == b.mine
-      && a.fillOpacity == b.fillOpacity && a.contest == b.contest && a.ring.count == b.ring.count
+      && a.fillOpacity == b.fillOpacity && a.contest == b.contest && a.label == b.label
+      && a.center?.latitude == b.center?.latitude && a.center?.longitude == b.center?.longitude
+      && a.ring.count == b.ring.count
       && zip(a.ring, b.ring).allSatisfy { $0.latitude == $1.latitude && $0.longitude == $1.longitude }
   }
 

@@ -281,7 +281,7 @@ struct HomeView: View {
     return VStack(alignment: .leading, spacing: 0) {
       SectionTitle("Du in der Challenge").padding(.top, 14).padding(.bottom, 10).padding(.horizontal, 2)
       LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-        FactTile(label: "Deine Punkte", value: Format.thousands(h?.myPoints ?? 0))
+        FactTile(label: "Deine Punkte", value: Format.thousands(h?.myPoints ?? 0), coin: true)
         FactTile(label: "Deine Kacheln", value: "\(h?.myTiles ?? 0)")
         FactTile(label: "Säcke", value: Format.number(h?.myBags ?? 0))
         FactTile(label: "Gerade unterwegs", value: "\(h?.activeNow ?? 0)")
@@ -389,9 +389,13 @@ struct HeaderCard: View {
       if h?.teamIsOpen != true {
         ProgressBar(value: barValue(h)).padding(.top, 14)
         HStack {
-          Text("Ihr: \(Format.thousands(h?.teamPoints ?? 0))")
+          Text.points("Ihr: \(Format.thousands(h?.teamPoints ?? 0))", size: 11)
           Spacer()
-          Text("Platz 1: \(h?.teamRank == 1 ? "ihr" : Format.thousands(h?.firstTeamPoints ?? 0))")
+          if h?.teamRank == 1 {
+            Text("Platz 1: ihr")
+          } else {
+            Text.points("Platz 1: \(Format.thousands(h?.firstTeamPoints ?? 0))", size: 11)
+          }
         }
         .font(.system(size: 11))
         .foregroundStyle(Palette.lavenderMuted)
@@ -655,6 +659,8 @@ struct Move {
   let rightColor: Color
   let rightSize: CGFloat
   let look: AppModel.TileLook
+  /// `right` ist eine Punktzahl: Münze dahinter.
+  var coin = false
 
   /// Fußweg zum Sortieren: 75 m je Minute (4,5 km/h), Luftlinie. Eine Schätzung für die Reihenfolge
   /// der Vorschläge, keine Spielregel; gewertet wird nur auf dem Server.
@@ -695,7 +701,8 @@ struct Move {
       let since = best.lastScoredAt.map { Format.ago($0).replacingOccurrences(of: "vor ", with: "seit ") + " niemand da" }
         ?? "noch nie gesammelt"
       out.append(Move(key: best.tileKey, title: best.name, sub: [distance(best), since].compactMap { $0 }.joined(separator: " · "),
-                      right: "+\(value)", rightColor: Palette.amberDark, rightSize: 19, look: app.look(best.tileKey)))
+                      right: "+\(value)", rightColor: Palette.amberDark, rightSize: 19, look: app.look(best.tileKey),
+                      coin: true))
     }
     func effort(_ t: MapTeamRow) -> Double {
       let diff = Double((t.otherMinutes ?? 0) - (t.ourMinutes ?? 0))
@@ -723,7 +730,8 @@ struct Move {
       } ?? "noch nie gesammelt"
       out.append(Move(key: second.tileKey, title: second.name,
                       sub: [distance(second), since].compactMap { $0 }.joined(separator: " · "),
-                      right: "+\(value)", rightColor: Palette.amberDark, rightSize: 19, look: app.look(second.tileKey)))
+                      right: "+\(value)", rightColor: Palette.amberDark, rightSize: 19, look: app.look(second.tileKey),
+                      coin: true))
     }
     return out
   }
@@ -742,7 +750,8 @@ struct MoveRow: View {
         Text(move.sub).font(.system(size: 12)).foregroundStyle(Palette.muted).lineLimit(2)
       }
       Spacer(minLength: 4)
-      Text(move.right).font(.system(size: move.rightSize, weight: .semibold)).foregroundStyle(move.rightColor)
+      (move.coin ? Text.points(move.right, size: move.rightSize) : Text(move.right))
+        .font(.system(size: move.rightSize, weight: .semibold)).foregroundStyle(move.rightColor)
     }
     .padding(.horizontal, 14)
     .padding(.vertical, 12)
@@ -842,7 +851,7 @@ struct TileSheet: View {
         HStack(spacing: 8) {
           fact(info.firstLabel, info.firstValue)
           fact("Topf", potText(pub))
-          fact("Für dich", "+\(tm?.valueNow ?? pub?.valueNow ?? 0)")
+          fact("Für dich", "+\(tm?.valueNow ?? pub?.valueNow ?? 0)", coin: true)
         }
         .padding(.top, 16)
         Text(info.text).bodyText(14, color: Palette.body2).padding(.top, 14)
@@ -888,10 +897,11 @@ struct TileSheet: View {
     return pot
   }
 
-  private func fact(_ label: String, _ value: String) -> some View {
+  private func fact(_ label: String, _ value: String, coin: Bool = false) -> some View {
     VStack(alignment: .leading, spacing: 3) {
       Text(label).font(.system(size: 11)).foregroundStyle(Palette.muted)
-      Text(value).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+      (coin ? Text.points(value, size: 14) : Text(value))
+        .font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(10)

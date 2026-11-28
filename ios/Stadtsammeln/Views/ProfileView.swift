@@ -19,6 +19,9 @@ struct ProfileView: View {
           head
           facts.padding(.top, 18)
           settings.padding(.top, 16)
+          #if DEBUG
+          pointsDebug.padding(.top, 16)
+          #endif
           roundsCard
           challengeCard
           if app.isAdmin {
@@ -101,7 +104,7 @@ struct ProfileView: View {
   private var facts: some View {
     let h = app.header
     return HStack(spacing: 8) {
-      FactTile(label: "Punkte", value: Format.thousands(h?.myPoints ?? 0))
+      FactTile(label: "Punkte", value: Format.thousands(h?.myPoints ?? 0), coin: true)
       FactTile(label: "Kacheln", value: "\(h?.myTiles ?? 0)")
       FactTile(label: "Säcke", value: Format.number(h?.myBags ?? 0))
     }
@@ -155,6 +158,24 @@ struct ProfileView: View {
     }
   }
 
+  #if DEBUG
+  /// Versuch „Punkte im Sechseck“: Varianten nur im Debug-Build.
+  private var pointsDebug: some View {
+    Menu {
+      Picker("Punkte auf der Karte", selection: Binding(get: { app.tilePoints }, set: { app.tilePoints = $0 })) {
+        ForEach(TilePointsStyle.allCases) { Text($0.title).tag($0) }
+      }
+    } label: {
+      row("Punkte auf der Karte (Debug)", value: app.tilePoints.title, chevron: true, last: true)
+    }
+    .buttonStyle(.plain)
+    .padding(.horizontal, 14)
+    .padding(.vertical, 2)
+    .background(Palette.card, in: RoundedRectangle(cornerRadius: 16))
+    .overlay(RoundedRectangle(cornerRadius: 16).stroke(Palette.border))
+  }
+  #endif
+
   // MARK: Runden
 
   private var roundsCard: some View {
@@ -171,7 +192,7 @@ struct ProfileView: View {
               Text(roundStatus(r)).font(.system(size: 12)).foregroundStyle(Palette.muted)
             }
             Spacer()
-            Text("+\(r.points ?? 0)").font(.system(size: 15, weight: .semibold)).monospacedDigit()
+            Text.points("+\(r.points ?? 0)", size: 15).font(.system(size: 15, weight: .semibold)).monospacedDigit()
           }
           .padding(.vertical, 10)
           .overlay(alignment: .bottom) {

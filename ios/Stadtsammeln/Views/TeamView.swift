@@ -63,7 +63,7 @@ struct TeamView: View {
           .font(.system(size: 13)).foregroundStyle(Palette.lavenderMuted).padding(.top, 4)
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
           FactTile(label: muni.map { "Platz in \($0)" } ?? "Platz", value: t.rank.map { "\($0)" } ?? "–", valueSize: 20, dark: true)
-          FactTile(label: "Punkte", value: Format.thousands(t.points ?? 0), valueSize: 20, dark: true)
+          FactTile(label: "Punkte", value: Format.thousands(t.points ?? 0), valueSize: 20, dark: true, coin: true)
           FactTile(label: "Kacheln in eurer Farbe", value: "\(t.tilesInColor ?? 0)", valueSize: 20, dark: true)
           FactTile(label: "Abstand zu Platz 1", value: gapText(t), valueSize: 20, dark: true)
         }
@@ -98,7 +98,7 @@ struct TeamView: View {
               Text("\(i + 1)").foregroundStyle(Palette.muted).frame(width: 18, alignment: .leading)
               Text(p.isMe == true ? "Du · \(p.pseudonym ?? "ohne Namen")" : (p.pseudonym ?? "ohne Namen"))
               Spacer()
-              Text(Format.thousands(p.points ?? 0)).monospacedDigit()
+              Text.points(Format.thousands(p.points ?? 0), size: 14).monospacedDigit()
             }
             .font(.system(size: 14, weight: p.isMe == true ? .semibold : .regular))
             .padding(.vertical, 11)

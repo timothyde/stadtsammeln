@@ -421,11 +421,14 @@ struct FactTile: View {
   let value: String
   var valueSize: CGFloat = 18
   var dark = false
+  /// Der Wert ist eine Punktzahl: Münze dahinter.
+  var coin = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(label).font(.system(size: 11)).foregroundStyle(dark ? Palette.lavenderMuted : Palette.muted)
-      Text(value).font(.system(size: valueSize, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+      (coin ? Text.points(value, size: valueSize) : Text(value))
+        .font(.system(size: valueSize, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.horizontal, 12)
@@ -461,9 +464,11 @@ struct ToastView: View {
   let text: String
   var background: Color = Palette.teamDark
   var foreground: Color = Palette.lavender
+  /// Der Text endet mit einer Punktzahl: Münze dahinter.
+  var coin = false
 
   var body: some View {
-    Text(text)
+    (coin ? Text.points(text, size: 15) : Text(text))
       .font(.system(size: 15, weight: .semibold))
       .padding(.horizontal, 20)
       .padding(.vertical, 12)

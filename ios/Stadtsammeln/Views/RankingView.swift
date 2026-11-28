@@ -93,7 +93,7 @@ struct RankingView: View {
             Text(r.sub).font(.system(size: 11)).foregroundStyle(Palette.muted)
           }
           Spacer(minLength: 0)
-          Text(r.points).font(.system(size: 16, weight: .semibold)).monospacedDigit()
+          Text.points(r.points, size: 16).font(.system(size: 16, weight: .semibold)).monospacedDigit()
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 10)
