@@ -1,5 +1,7 @@
 <script lang="ts">
-  // Karte mit eigener Grundkarte (PMTiles, Glyphen und Sprites vom eigenen Server). Zeigt ein Gebiet,
+  // Karte mit Grundkarte: im Betrieb der Stil „positron“ von OpenFreeMap wie in der App (PUBLIC_BASEMAP
+  // ist dann eine https-Adresse), in der Entwicklung oder später eigene PMTiles mit Glyphen und Sprites
+  // vom eigenen Server (PUBLIC_BASEMAP ist ein Pfad). Zeigt ein Gebiet,
   // Kacheln (Sechsecke mit Farbe in properties.fill) und optional einen Kreis. Im Modus „circle“ setzt
   // ein Tippen den Mittelpunkt, im Modus „draw“ zeichnet Terra Draw ein Polygon.
   // Koordinaten gehen nie in die URL und nie ins Log.
@@ -103,22 +105,24 @@
     let destroyed = false;
     (async () => {
       try {
-        const [{ default: maplibregl }, { Protocol }, basemaps] = await Promise.all([
+        const basemap = env.PUBLIC_BASEMAP || "/karte/dev.pmtiles";
+        // Fertiger Stil eines fremden Dienstes; die Adresse muss auch in der CSP stehen (svelte.config.js).
+        const external = basemap.startsWith("https://");
+        const [{ default: maplibregl }, pm, basemaps] = await Promise.all([
           import("maplibre-gl"),
-          import("pmtiles"),
-          import("@protomaps/basemaps"),
+          external ? null : import("pmtiles"),
+          external ? null : import("@protomaps/basemaps"),
         ]);
         if (destroyed) return;
-        const g = globalThis as unknown as { __pmtiles?: boolean };
-        if (!g.__pmtiles) {
-          maplibregl.addProtocol("pmtiles", new Protocol().tile);
-          g.__pmtiles = true;
-        }
-        const origin = location.origin;
-        const basemap = env.PUBLIC_BASEMAP || "/karte/dev.pmtiles";
-        map = new maplibregl.Map({
-          container: el,
-          style: {
+        let style: unknown = basemap;
+        if (pm && basemaps) {
+          const g = globalThis as unknown as { __pmtiles?: boolean };
+          if (!g.__pmtiles) {
+            maplibregl.addProtocol("pmtiles", new pm.Protocol().tile);
+            g.__pmtiles = true;
+          }
+          const origin = location.origin;
+          style = {
             version: 8,
             glyphs: `${origin}/karte/fonts/{fontstack}/{range}.pbf`,
             sprite: `${origin}/karte/sprites/light`,
@@ -126,7 +130,12 @@
               protomaps: { type: "vector", url: `pmtiles://${origin}${basemap}`, attribution: "© OpenStreetMap-Mitwirkende" },
             },
             layers: basemaps.layers("protomaps", basemaps.namedFlavor("light"), { lang: "de" }),
-          },
+          };
+        }
+        map = new maplibregl.Map({
+          container: el,
+          // deno-lint-ignore no-explicit-any
+          style: style as any,
           center: [10.4, 51.2],
           zoom: 5,
           attributionControl: { compact: true },

@@ -15,7 +15,7 @@
   <section class="stack" style="gap: 8px">
     <h2>Beim Besuch</h2>
     <ul>
-      <li><b>Keine Tracker, keine Analyse, keine Werbung.</b> Schriften und Grundkarte kommen vom eigenen Server, beim Besuch lädt der Browser nichts von Dritten.</li>
+      <li><b>Keine Tracker, keine Analyse, keine Werbung.</b> Schriften kommen vom eigenen Server. Nur Seiten mit Karte laden die Grundkarte von OpenFreeMap (siehe „Empfänger“).</li>
       <li><b>Server-Logs:</b> Der Webserver speichert Zeit, aufgerufene Seite und eine gekürzte IP-Adresse, um Störungen und Angriffe zu erkennen (Art. 6 Abs. 1 lit. f DSGVO). Die Logs löschen wir nach 7 Tagen.</li>
       <li><b>Cookies:</b> Ein Cookie gibt es nur nach der Anmeldung, für die Sitzung. Es ist technisch notwendig, deshalb gibt es kein Banner.</li>
     </ul>
@@ -56,7 +56,7 @@
       <li><b>Hosting der Website:</b> <span class="placeholder">[HOSTER, SITZ]</span>, Server in der EU, mit Vertrag zur Auftragsverarbeitung.</li>
       <li><b>Datenbank und Anmeldung:</b> Supabase, Rechenzentrum in Irland, mit Vertrag zur Auftragsverarbeitung.</li>
       <li><b>Mailversand:</b> <span class="placeholder">[MAILDIENST, SITZ]</span> in der EU, mit Vertrag zur Auftragsverarbeitung.</li>
-      <li><b>Grundkarte in der App:</b> Die App lädt die Grundkarte bisher von OpenFreeMap (tiles.openfreemap.org), betrieben von Hyperknot Software Kft. in Ungarn, nach deren Angaben eventuell über das Netzwerk von Cloudflare (USA). Dabei sieht der Dienst deine IP-Adresse und welchen Kartenausschnitt die App lädt. Zeigt die Karte deine Umgebung, etwa während einer Runde, verrät der Ausschnitt ungefähr, wo du bist. Konto, Spur und Fotos gehen nie dorthin. Laut OpenFreeMap enthalten die normalen Zugriffsprotokolle keine IP-Adressen, Fehlerprotokolle mit IP-Adresse werden nach 7 Tagen gelöscht, Cookies gibt es nicht. Rechtsgrundlage ist unser berechtigtes Interesse an einer Karte ohne eigenen Kartenserver (Art. 6 Abs. 1 lit. f DSGVO). Vor der ersten öffentlichen Challenge ersetzen wir OpenFreeMap durch eine eigene Grundkarte.</li>
+      <li><b>Grundkarte auf dieser Website und in der App:</b> Seiten mit Karte und die App laden die Grundkarte bisher von OpenFreeMap (tiles.openfreemap.org), betrieben von Hyperknot Software Kft. in Ungarn, nach deren Angaben eventuell über das Netzwerk von Cloudflare (USA). Dabei sieht der Dienst deine IP-Adresse und welchen Kartenausschnitt dein Browser oder die App lädt. Zeigt die Karte deine Umgebung, etwa während einer Runde, verrät der Ausschnitt ungefähr, wo du bist. Konto, Anfragen, Spur und Fotos gehen nie dorthin. Laut OpenFreeMap enthalten die normalen Zugriffsprotokolle keine IP-Adressen, Fehlerprotokolle mit IP-Adresse werden nach 7 Tagen gelöscht, Cookies gibt es nicht. Rechtsgrundlage ist unser berechtigtes Interesse an einer Karte ohne eigenen Kartenserver (Art. 6 Abs. 1 lit. f DSGVO). Vor der ersten öffentlichen Challenge ersetzen wir OpenFreeMap durch eine eigene Grundkarte.</li>
     </ul>
   </section>
 

@@ -40,7 +40,7 @@ Ein Server mit Docker Compose, ohne Coolify (`unterlagen/web.md`, „Betrieb“)
    cp .env.example .env && chmod 600 .env   # Werte eintragen
    ```
 
-4. **Grundkarte:** den Auszug für Deutschland als PMTiles nach `hosting/karte/deutschland.pmtiles` legen, etwa mit dem `pmtiles`-Werkzeug aus dem täglichen Build von Protomaps (mehrere GB, deshalb nicht im Repository):
+4. **Grundkarte:** Seit 28.11.2026 betreiben wir vorerst keine eigene. Die Web-App lädt wie die App den Stil „positron“ von OpenFreeMap (`BASEMAP` leer, die CSP in `web/svelte.config.js` erlaubt `tiles.openfreemap.org`, die Datenschutzerklärung nennt den Dienst). Für eine eigene Grundkarte später den Auszug für Deutschland als PMTiles nach `hosting/karte/deutschland.pmtiles` legen (mehrere GB, deshalb nicht im Repository), `BASEMAP=/karte/deutschland.pmtiles` setzen, OpenFreeMap aus CSP und Datenschutzerklärung nehmen und neu bauen:
 
    ```bash
    pmtiles extract https://build.protomaps.com/<JJJJMMTT>.pmtiles karte/deutschland.pmtiles --bbox=5.8,47.2,15.1,55.1 --maxzoom=15
