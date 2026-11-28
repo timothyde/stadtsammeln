@@ -2,11 +2,25 @@
 
 Ein Server mit Docker Compose, ohne Coolify (`unterlagen/web.md`, „Betrieb“): Caddy für Zertifikate, Grundkarte und Reverse Proxy, die Web-App (`web/`) und der Anlege-Job (`jobs/anlegen/`). Supabase läuft zunächst in der Cloud.
 
-**Stand:** 28.11.2026, Vorlage, noch nicht auf einem Server ausprobiert. Server, Domain und Mailversand sind nicht bestellt.
+**Stand:** 28.11.2026. Der Server ist angelegt und eingerichtet, die Dienste laufen noch nicht. Domain und Mailversand sind nicht bestellt.
+
+## Server
+
+- **Hetzner-Projekt „Stadtsammeln“:** Server `stadtsammeln`, CX23 (2 vCPU x86, 4 GB RAM, 40 GB SSD) in Nürnberg mit Debian 13, IPv4 159.69.219.229 und IPv6 2a01:4f8:1c1a:d2b8::/64. Er kostet 7,13 € brutto im Monat und läuft ohne Backup, weil auf ihm keine eigenen Daten liegen.
+- **Firewall `stadtsammeln`:** nur SSH (22), HTTP (80), HTTPS (443 TCP und UDP) und Ping.
+- **Zugang:** nur per Schlüssel (`~/.ssh/stadtsammeln_hetzner`, `ssh stadtsammeln`), Passwörter sind aus. Der API-Schlüssel des Projekts liegt am Mac in `hetzner.key` im Repository (über `*.key` von Git ausgeschlossen) und wird nie ausgegeben:
+
+  ```bash
+  curl -H @<(printf 'Authorization: Bearer %s\n' "$(cat hetzner.key)") https://api.hetzner.cloud/v1/servers
+  ```
+
+- **Eingerichtet:**
+  - Docker 26 mit Compose und Buildx aus Debian (`docker.io`, `docker-cli`, `docker-compose`, `docker-buildx`), Container-Logs höchstens 3 × 10 MB.
+  - `unattended-upgrades` für Sicherheitsupdates, 2 GB Swap, Zeitzone Europe/Berlin.
 
 ## Einrichten
 
-1. **Server:** ein kleiner Hetzner-Server in der EU (Debian), Docker mit Compose-Plugin, `unattended-upgrades`. Firewall: nur 22, 80 und 443.
+1. **Server:** siehe oben. Für einen neuen Server dasselbe noch einmal, mit Firewall nur für 22, 80 und 443.
 2. **Domain:** A- und AAAA-Eintrag auf den Server.
 3. **Repository** auf den Server holen, dann in `hosting/`:
 
