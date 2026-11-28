@@ -1,0 +1,222 @@
+-- Prüft Runde und Wertung mit simulierten Spuren, in einer Transaktion mit Rollback.
+-- Die Koordinaten sind künstlich (knapp neben 0° N, 0° O, im Atlantik), keine echten Spuren.
+--
+--   lokal:  supabase db query --local -f supabase/checks/scoring.sql
+--   Cloud:  supabase db query --linked -f supabase/checks/scoring.sql
+--
+-- Ergebnis: eine Zeile je Prüfung mit ok = true/false. Nichts bleibt in der Datenbank.
+
+begin;
+
+create temp table _check (n serial, name text, ok boolean, detail text) on commit drop;
+
+do $$
+declare
+  a uuid := gen_random_uuid();   -- Admin, gründet ein Team
+  b uuid := gen_random_uuid();   -- tritt per Code bei, bleibt im offenen Team
+  m double precision := 1.0 / 111320;   -- Grad je Meter am Äquator
+  c_lat double precision := 0.01;
+  c_lon double precision := 0.01;
+  center_h3 text := lpad(to_hex(104), 15, '0');
+  east_h3 text := lpad(to_hex(107), 15, '0');
+  v_tiles jsonb;
+  v_ch jsonb;
+  ch uuid;
+  v_team jsonb;
+  r uuid;
+  r2 uuid;
+  res jsonb;
+  pts jsonb;
+  t0 timestamptz;
+  v_state game.tile_state;
+  v_row record;
+  v_err text;
+begin
+  insert into auth.users (id, aud, role, is_anonymous, created_at, updated_at)
+  values (a, 'authenticated', 'authenticated', true, now(), now()),
+         (b, 'authenticated', 'authenticated', true, now(), now());
+  update game.profile set role = 'admin' where user_id = a;
+
+  -- Admin legt eine Kurztest-Challenge mit 3 × 3 Kacheln an, die Mitte mit 4 Orten (Lagefaktor 1,5).
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  perform public.confirm_age();
+
+  select jsonb_agg(jsonb_build_object(
+           'h3', lpad(to_hex(100 + (x + 1) * 3 + (y + 1)), 15, '0'),
+           'lat', c_lat + y * 130 * m,
+           'lon', c_lon + x * 130 * m,
+           'name', 'Testkachel ' || x || '/' || y,
+           'playable', true,
+           'poi_count', case when x = 0 and y = 0 then 4 else 0 end))
+  into v_tiles
+  from generate_series(-1, 1) as x, generate_series(-1, 1) as y;
+
+  v_ch := public.admin_create_challenge(jsonb_build_object(
+    'name', 'Prüfung Wertung',
+    'template', 'kurztest',
+    'center', jsonb_build_object('lat', c_lat, 'lon', c_lon),
+    'radius_m', 300,
+    'area', extensions.st_asgeojson(extensions.st_buffer(
+              extensions.st_setsrid(extensions.st_makepoint(c_lon, c_lat), 4326)::extensions.geography, 300
+            )::extensions.geometry)::jsonb,
+    'tiles', v_tiles));
+  ch := (v_ch ->> 'id')::uuid;
+  insert into _check (name, ok, detail) values
+    ('Challenge mit 9 Kacheln angelegt', (v_ch ->> 'tiles')::int = 9, v_ch::text);
+
+  -- Start vor 20 Minuten: Topf = 15 + 2 × 1200 / 600 = 19.
+  perform public.admin_start_challenge(ch, now() - interval '20 minutes');
+  insert into _check (name, ok, detail)
+  select 'Lagefaktor der Mitte 1,5', factor = 1.5, factor::text from game.tile where challenge_id = ch and h3 = center_h3;
+
+  v_team := public.create_team(ch, 'Testteam Lila', 'lila');
+  insert into _check (name, ok, detail) values ('Team gegründet', v_team ->> 'code' like 'TES-%', v_team::text);
+
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  perform public.confirm_age();
+  res := public.join_challenge(v_ch ->> 'invite_code');
+  insert into _check (name, ok, detail) values
+    ('Beitritt per Einladungscode ins offene Team', (res -> 'team' ->> 'is_open')::boolean, res::text);
+
+  -- A sammelt 200 Sekunden in der Mitte, 2 km/h hin und her, alle 5 Sekunden ein Punkt.
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  r := (public.start_round(ch) ->> 'id')::uuid;
+  update game.round set started_at = now() - interval '4 minutes' where id = r;
+  t0 := now() - interval '200 seconds';
+
+  select jsonb_agg(jsonb_build_object(
+           't', t0 + make_interval(secs => k * 5),
+           'lat', c_lat,
+           'lon', c_lon + (abs(mod((k * 2.78)::numeric, 56) - 28) - 14) * m,
+           'acc', 5, 'sim', true) order by k)
+  into pts from generate_series(0, 20) as k;
+  res := public.send_track(r, now(), pts);
+  insert into _check (name, ok, detail) values
+    ('Nach 100 Sekunden noch keine Wertung',
+     jsonb_array_length(res -> 'scored') = 0 and (res -> 'tile' ->> 'seconds_today')::int = 100
+       and res -> 'tile' ->> 'h3' = center_h3,
+     (res -> 'tile')::text);
+
+  select jsonb_agg(jsonb_build_object(
+           't', t0 + make_interval(secs => k * 5),
+           'lat', c_lat,
+           'lon', c_lon + (abs(mod((k * 2.78)::numeric, 56) - 28) - 14) * m,
+           'acc', 5, 'sim', true) order by k)
+  into pts from generate_series(21, 40) as k;
+  res := public.send_track(r, now(), pts);
+  insert into _check (name, ok, detail) values
+    ('Nach 3 Minuten gewertet: 5 + 19 × 1,5 = 34',
+     jsonb_array_length(res -> 'scored') = 1
+       and (res -> 'scored' -> 0 ->> 'points')::int = 34
+       and (res -> 'scored' -> 0 ->> 'base')::int = 5
+       and (res -> 'scored' -> 0 ->> 'pot')::numeric = 19
+       and (res -> 'scored' -> 0 ->> 'factor')::numeric = 1.5,
+     (res -> 'scored')::text);
+
+  select * into v_state from game.tile_state where challenge_id = ch and h3 = center_h3;
+  insert into _check (name, ok, detail) values
+    ('Topf leer, Kachel in Teamfarbe',
+     v_state.pot_base = 0 and v_state.team_id = (v_team ->> 'id')::uuid and v_state.last_scored_at = now(),
+     format('pot_base=%s team=%s', v_state.pot_base, v_state.team_id));
+
+  -- Ende, dann ohne Foto kein Abschluss, mit Foto gültig.
+  res := public.end_round(r);
+  insert into _check (name, ok, detail) values
+    ('Runde wartet aufs Sackfoto', res -> 'round' ->> 'status' = 'awaiting_photo', (res -> 'round')::text);
+
+  begin
+    perform public.finish_round(r, 1, 'home_bin');
+    v_err := 'kein Fehler';
+  exception when others then
+    get stacked diagnostics v_err = pg_exception_hint;
+  end;
+  insert into _check (name, ok, detail) values ('Ohne Foto kein Abschluss', v_err = 'photo_missing', v_err);
+
+  insert into storage.objects (bucket_id, name, owner_id) values ('bags', ch::text || '/' || r::text || '.jpg', a::text);
+  res := public.finish_round(r, 1, 'home_bin');
+  insert into _check (name, ok, detail) values
+    ('Mit Foto gezählt, Wertung gültig',
+     res -> 'round' ->> 'status' = 'counted' and (res -> 'scores' -> 0 ->> 'valid')::boolean
+       and (res -> 'team' ->> 'points')::int = 34 and (res -> 'team_before' ->> 'points')::int = 0,
+     res::text);
+
+  select * into v_row from public.challenge_header where challenge_id = ch;
+  insert into _check (name, ok, detail) values
+    ('Kopfzeile: 34 Punkte, Platz 1', v_row.my_points = 34 and v_row.team_rank = 1 and v_row.team_points = 34,
+     format('my=%s rank=%s team=%s cared=%s/%s', v_row.my_points, v_row.team_rank, v_row.team_points,
+            v_row.cared_tiles, v_row.playable_tiles));
+
+  -- B sammelt danach in derselben Kachel: Topf leer, nur der Grundwert.
+  -- Dann ein Sprung in die östliche Kachel (zu schnell, zählt nicht) und 5 Minuten Stillstand:
+  -- davon zählen 3 Minuten, die Kachel wird mit 5 + 19 = 24 gewertet.
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  r2 := (public.start_round(ch) ->> 'id')::uuid;
+  update game.round set started_at = now() - interval '14 minutes' where id = r2;
+  t0 := now() - interval '13 minutes';
+
+  select jsonb_agg(p order by ord) into pts from (
+    select k as ord, jsonb_build_object(
+             't', t0 + make_interval(secs => k * 5), 'lat', c_lat,
+             'lon', c_lon + (abs(mod((k * 2.78)::numeric, 56) - 28) - 14) * m, 'acc', 5, 'sim', true) as p
+    from generate_series(0, 40) as k
+    union all
+    select 100 + k, jsonb_build_object(
+             't', t0 + make_interval(secs => 205 + k * 5), 'lat', c_lat,
+             'lon', c_lon + 130 * m, 'acc', 5, 'sim', true)
+    from generate_series(0, 60) as k
+  ) s;
+  res := public.send_track(r2, now(), pts);
+  insert into _check (name, ok, detail) values
+    ('B: Mitte nur Grundwert, Osten nach Stillstand 24',
+     jsonb_array_length(res -> 'scored') = 2
+       and (select bool_and(case e ->> 'h3' when center_h3 then (e ->> 'points')::int = 5
+                                            when east_h3 then (e ->> 'points')::int = 24 end)
+            from jsonb_array_elements(res -> 'scored') e),
+     (res -> 'scored')::text);
+  insert into _check (name, ok, detail) values
+    ('B: Sammelzeit 200 + 180 Sekunden, Sprung zählt nicht',
+     (res -> 'round' ->> 'collect_seconds')::int = 380, (res -> 'round' ->> 'collect_seconds'));
+
+  select * into v_state from game.tile_state where challenge_id = ch and h3 = center_h3;
+  insert into _check (name, ok, detail) values
+    ('Mitte bleibt in Teamfarbe (offenes Team färbt nicht um)', v_state.team_id = (v_team ->> 'id')::uuid,
+     v_state.team_id::text);
+
+  select * into v_row from public.ranking_team where challenge_id = ch and is_open;
+  insert into _check (name, ok, detail) values
+    ('Offenes Team außer Konkurrenz, Punkte erst mit Foto', v_row.rank is null and v_row.points = 0,
+     format('rank=%s points=%s', v_row.rank, v_row.points));
+
+  select * into v_row from public.map_public where challenge_id = ch and h3 = center_h3;
+  insert into _check (name, ok, detail) values
+    ('Öffentliche Karte im Kurztest sofort', v_row.state = 'strong' and v_row.team_name = 'Testteam Lila',
+     format('state=%s team=%s pot=%s', v_row.state, v_row.team_name, v_row.pot));
+
+  -- Zu kurze Runde zählt nicht.
+  res := public.end_round(r2);
+  r2 := (public.start_round(ch) ->> 'id')::uuid;
+  update game.round set started_at = now() - interval '2 minutes' where id = r2;
+  select jsonb_agg(jsonb_build_object('t', now() - interval '100 seconds' + make_interval(secs => k * 5),
+                                      'lat', c_lat + 130 * m, 'lon', c_lon + (k * 2.78) * m, 'acc', 5, 'sim', true))
+  into pts from generate_series(0, 12) as k;
+  perform public.send_track(r2, now(), pts);
+  res := public.end_round(r2);
+  insert into _check (name, ok, detail) values
+    ('Runde unter 3 Minuten zählt nicht', res -> 'round' ->> 'status' = 'void'
+       and res -> 'round' ->> 'void_reason' = 'too_short', (res -> 'round')::text);
+
+  -- Löschen räumt alles ab, sobald der Speicher leer ist.
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  begin
+    perform public.delete_challenge(ch);
+    v_err := 'kein Fehler';
+  exception when others then
+    get stacked diagnostics v_err = pg_exception_hint;
+  end;
+  insert into _check (name, ok, detail) values ('Löschen verlangt leeren Speicher', v_err = 'storage_not_empty', v_err);
+end
+$$;
+
+select n, name, ok, detail from _check order by n;
+
+rollback;
