@@ -7,6 +7,7 @@ struct AdminView: View {
   @State private var list: [AdminChallenge] = []
   @State private var templates: [RuleTemplate] = []
   @State private var name = "Kurztest " + Date().formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "de_DE")))
+  @State private var municipality = ""
   @State private var template = "kurztest"
   @State private var radius = 500.0
   @State private var useEnd = true
@@ -20,6 +21,7 @@ struct AdminView: View {
     Form {
       Section {
         TextField("Name", text: $name)
+        TextField("Kommune (optional, für die Ortssuche)", text: $municipality)
         Picker("Vorlage", selection: $template) {
           ForEach(templates) { t in Text(t.name).tag(t.key) }
           if templates.isEmpty { Text("Kurztest vor Ort").tag("kurztest") }
@@ -132,6 +134,12 @@ struct AdminView: View {
         radius_m: Int(radius), template: template, ends_at: useEnd ? Decoders.iso(endsAt) : nil,
         timezone: TimeZone.current.identifier)
       created = try await app.backend.createChallenge(body)
+      let muni = municipality.trimmingCharacters(in: .whitespaces)
+      if let id = created?.id, !muni.isEmpty {
+        do { try await app.backend.adminSetMunicipality(id, muni) } catch {
+          message = "Angelegt, aber die Kommune ließ sich nicht setzen: \(AppError.wrap(error).message)"
+        }
+      }
       if let id = created?.id { app.currentId = id }
       try? await app.reload()
       await load()

@@ -28,19 +28,20 @@ enum PhotoProcessor {
 
   /// Im Simulator gibt es keine Kamera: ein erkennbares Ersatzbild.
   static func simulatorPlaceholder() -> UIImage {
-    let size = CGSize(width: 960, height: 1280)
+    // Quer wie der Rahmen im Fotoschritt, damit beim Zuschneiden nichts abgeschnitten wird.
+    let size = CGSize(width: 1280, height: 1080)
     let format = UIGraphicsImageRendererFormat()
     format.scale = 1
     return UIGraphicsImageRenderer(size: size, format: format).image { ctx in
       UIColor(hex: "#26215C").setFill()
       ctx.fill(CGRect(origin: .zero, size: size))
       UIColor(hex: "#7F77DD").setFill()
-      let bag = UIBezierPath(roundedRect: CGRect(x: 280, y: 380, width: 400, height: 520), cornerRadius: 60)
+      let bag = UIBezierPath(roundedRect: CGRect(x: 490, y: 220, width: 300, height: 400), cornerRadius: 50)
       bag.fill()
       let text = "Ersatzfoto\nSimulator" as NSString
       let style = NSMutableParagraphStyle()
       style.alignment = .center
-      text.draw(in: CGRect(x: 0, y: 960, width: size.width, height: 200), withAttributes: [
+      text.draw(in: CGRect(x: 0, y: 680, width: size.width, height: 200), withAttributes: [
         .font: UIFont.systemFont(ofSize: 64, weight: .bold),
         .foregroundColor: UIColor.white,
         .paragraphStyle: style,

@@ -31,10 +31,8 @@ struct RootView: View {
                     text: "Es fehlen Adresse und Schlüssel von Supabase. Vor dem Bauen scripts/ios-config.sh ausführen.")
       case .failed(let message):
         MessageView(title: "Keine Verbindung", text: message, action: ("Noch einmal", { Task { await app.boot() } }))
-      case .onboarding:
-        OnboardingView()
-      case .join:
-        JoinView()
+      case .erststart:
+        ErststartView()
       case .main:
         MainView()
       }
@@ -51,8 +49,8 @@ struct MessageView: View {
 
   var body: some View {
     VStack(spacing: 16) {
-      Text(title).font(.title2.bold())
-      Text(text).multilineTextAlignment(.center).foregroundStyle(Palette.muted)
+      Text(title).font(.system(size: 22, weight: .semibold))
+      Text(text).multilineTextAlignment(.center).bodyText()
       if let action {
         Button(action.0, action: action.1).buttonStyle(PrimaryButtonStyle()).padding(.top, 8)
       }

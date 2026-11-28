@@ -5,6 +5,7 @@ import SwiftUI
 /// Karte mit OpenFreeMap als Grundkarte und den Sechsecken als GeoJSON-Ebene.
 struct TileMapView: UIViewRepresentable {
   static let styleURL = URL(string: "https://tiles.openfreemap.org/styles/positron")!
+  static let darkStyleURL = URL(string: "https://tiles.openfreemap.org/styles/dark")!
 
   let features: [TileFeature]
   let center: CLLocationCoordinate2D
@@ -12,10 +13,16 @@ struct TileMapView: UIViewRepresentable {
   var showsUser = true
   var followUser = false
   var dark = false
+  /// Zoomstufe beim Folgen des Standorts (Runde).
+  var followZoom = 16.5
+  var interactive = true
   var onTap: ((String?) -> Void)? = nil
 
   func makeUIView(context: Context) -> MLNMapView {
-    let map = MLNMapView(frame: .zero, styleURL: Self.styleURL)
+    let map = MLNMapView(frame: .zero, styleURL: dark ? Self.darkStyleURL : Self.styleURL)
+    map.tintColor = UIColor(hex: "#2F6FE4")
+    map.isScrollEnabled = interactive
+    map.isZoomEnabled = interactive
     map.delegate = context.coordinator
     map.logoView.isHidden = false
     map.attributionButtonPosition = .bottomLeft
@@ -68,7 +75,7 @@ struct TileMapView: UIViewRepresentable {
     func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
       // Erst jetzt hat die Karte ihre Größe, vorher landet der Ausschnitt im Nirgendwo.
       if parent.followUser {
-        mapView.setCenter(parent.center, zoomLevel: 16.5, animated: false)
+        mapView.setCenter(parent.center, zoomLevel: parent.followZoom, animated: false)
         mapView.setUserTrackingMode(.follow, animated: false, completionHandler: nil)
       } else {
         fit(animated: false)
@@ -79,7 +86,7 @@ struct TileMapView: UIViewRepresentable {
 
       let fill = MLNFillStyleLayer(identifier: "tiles-fill", source: src)
       fill.fillColor = NSExpression(mglJSONObject: ["to-color", ["get", "fill"]])
-      fill.fillOpacity = NSExpression(forConstantValue: parent.dark ? 0.75 : 0.62)
+      fill.fillOpacity = NSExpression(mglJSONObject: ["get", "fo"])
       style.addLayer(fill)
 
       // Benachbarte Kacheln teilen sich ihre Kanten. Hervorgehobene Ränder (gewählt, umkämpft)
@@ -107,7 +114,8 @@ struct TileMapView: UIViewRepresentable {
       let shapes: [MLNPolygonFeature] = sorted.map { f in
         var coords = f.ring
         let poly = MLNPolygonFeature(coordinates: &coords, count: UInt(coords.count))
-        poly.attributes = ["tileKey": f.tileKey, "fill": f.fill, "stroke": f.stroke, "sw": f.strokeWidth, "mine": f.mine]
+        poly.attributes = ["tileKey": f.tileKey, "fill": f.fill, "stroke": f.stroke, "sw": f.strokeWidth, "mine": f.mine,
+                           "fo": f.fillOpacity ?? (parent.dark ? 0.9 : 0.62)]
         return poly
       }
       source.shape = MLNShapeCollectionFeature(shapes: shapes)
@@ -116,8 +124,9 @@ struct TileMapView: UIViewRepresentable {
     @objc func tapped(_ g: UITapGestureRecognizer) {
       guard let map, g.state == .ended else { return }
       let pt = g.location(in: map)
-      let hit = map.visibleFeatures(at: pt, styleLayerIdentifiers: ["tiles-fill"]).first
-      parent.onTap?(hit?.attribute(forKey: "tileKey") as? String)
+      let hits = map.visibleFeatures(at: pt, styleLayerIdentifiers: ["tiles-fill"])
+      let key = hits.compactMap { $0.attribute(forKey: "tileKey") as? String }.first { !$0.hasPrefix("~") }
+      parent.onTap?(key)
     }
   }
 }

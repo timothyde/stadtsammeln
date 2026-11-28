@@ -8,7 +8,7 @@ import Supabase
 @Observable
 final class AppModel {
   enum Phase: Equatable {
-    case loading, notConfigured, onboarding, join, main
+    case loading, notConfigured, erststart, main
     case failed(String)
   }
 
@@ -23,6 +23,8 @@ final class AppModel {
   var currentId: UUID? {
     didSet { UserDefaults.standard.set(currentId?.uuidString, forKey: "currentChallenge") }
   }
+  /// Name für „Willkommen, …“ nach dem Erststart.
+  var welcome: String?
 
   var header: ChallengeHeader?
   var outlines: [String: [CLLocationCoordinate2D]] = [:]
@@ -39,6 +41,9 @@ final class AppModel {
   private var channels: [RealtimeChannelV2] = []
   private var listeningKey: String?
   private var refreshing = false
+  /// Kam während des Ladens eine Änderung, wird danach genau einmal nachgeladen.
+  private var refreshAgain = false
+  private var pendingNotice: Task<Void, Never>?
 
   init() {
     round = RoundController(backend: backend, location: location)
@@ -48,16 +53,23 @@ final class AppModel {
 
   var current: MyChallenge? { challenges.first { $0.id == currentId } }
   var isAdmin: Bool { profile?.isAdmin == true }
+  var rules: Rules? { current?.rules }
 
   // MARK: Start der App
 
+  /// Ohne Sitzung beginnt der Erststart, ohne dass die App ein Konto anlegt. Angemeldet wird
+  /// erst bei „Mitmachen“ oder mit einem Code.
   func boot() async {
     guard backend.isConfigured else {
       phase = .notConfigured
       return
     }
+    guard let id = backend.existingSession() else {
+      phase = .erststart
+      return
+    }
+    userId = id
     do {
-      userId = try await backend.ensureSession()
       try await reload()
     } catch {
       phase = .failed(AppError.wrap(error).message)
@@ -66,19 +78,33 @@ final class AppModel {
 
   /// Profil und Challenges neu laden und den passenden Bildschirm wählen.
   func reload() async throws {
+    try await loadAccount()
+    if profile?.ageConfirmedAt == nil || current == nil {
+      phase = .erststart
+    } else {
+      phase = .main
+      await refresh()
+    }
+  }
+
+  /// Profil und Challenges laden, ohne den Bildschirm zu wechseln (für den Erststart).
+  func loadAccount() async throws {
     profile = try await backend.profile()
     challenges = try await backend.myChallenges()
     if current == nil {
       currentId = (challenges.first { $0.status != "ended" } ?? challenges.first)?.id
     }
-    if profile?.ageConfirmedAt == nil {
-      phase = .onboarding
-    } else if current == nil {
-      phase = .join
-    } else {
-      phase = .main
-      await refresh()
-    }
+  }
+
+  /// Anmelden, falls noch keine Sitzung besteht (anonymes Konto).
+  func signIn() async throws {
+    userId = try await backend.ensureSession()
+  }
+
+  /// Ende des Erststarts: Startbildschirm mit „Willkommen, …“.
+  func finishErststart(name: String?) async throws {
+    welcome = name
+    try await reload()
   }
 
   func confirmAge() async throws {
@@ -101,10 +127,36 @@ final class AppModel {
 
   // MARK: Daten der Challenge
 
+  /// Lädt Kopfzeile, Karten, Team und Runden ganz. Läuft schon ein Laden, wird es danach
+  /// einmal wiederholt, statt die Änderung zu verwerfen.
   func refresh() async {
-    guard let id = currentId, !refreshing else { return }
+    guard currentId != nil else { return }
+    if refreshing {
+      refreshAgain = true
+      return
+    }
     refreshing = true
     defer { refreshing = false }
+    repeat {
+      refreshAgain = false
+      guard let id = currentId else { return }
+      await load(id)
+    } while refreshAgain
+    await listen()
+  }
+
+  /// Live-Meldungen kommen je Kachel, bei freigegebenen Wertungen viele auf einmal. Die erste
+  /// startet ein Fenster von 1,5 Sekunden, alle weiteren darin lösen kein eigenes Laden aus.
+  func noticeChange() {
+    guard pendingNotice == nil else { return }
+    pendingNotice = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(1500))
+      self?.pendingNotice = nil
+      await self?.refresh()
+    }
+  }
+
+  private func load(_ id: UUID) async {
     do {
       async let h = backend.header(id)
       async let pub = backend.mapPublic(id)
@@ -126,7 +178,6 @@ final class AppModel {
       lastError = AppError.wrap(error).message
     }
     if outlinesFor != id { await loadOutlines(id) }
-    await listen()
   }
 
   func reloadChallengesOnly() async {
@@ -157,7 +208,7 @@ final class AppModel {
     if let teamId = header?.teamId { topics.append("team:\(teamId.lower)") }
     for topic in topics {
       let c = await backend.listen(topic: topic) { [weak self] in
-        await self?.refresh()
+        await self?.noticeChange()
       }
       channels.append(c)
     }
@@ -165,54 +216,69 @@ final class AppModel {
 
   // MARK: Kartenfarben
 
-  /// Darstellung aus dem Zustand, den der Server liefert. Hier wird nichts gerechnet,
+  /// Farbe einer Kachel aus dem Zustand, den der Server liefert. Hier wird nichts gerechnet,
   /// nur Zustand in Farbe übersetzt.
-  func tileFeatures(selected: String?) -> [TileFeature] {
-    outlines.map { tileKey, ring in
-      let pub = mapPublic[tileKey]
-      let tm = mapTeam[tileKey]
-      let state = tm?.state ?? pub?.state ?? "open"
-      var fill = Palette.tileOpen
-      switch state {
-      case "strong":
-        if tm?.ownerIsOpen == true || (tm?.ownerColor == nil && pub?.teamColor == nil) {
-          fill = Palette.tileCared
-        } else {
-          fill = tm?.ownerColor ?? pub?.teamColor ?? Palette.tileCared
-        }
-      case "pale":
-        if tm?.ownerIsOpen == true || (tm?.ownerColorPale == nil && pub?.teamColorPale == nil) {
-          fill = Palette.tileCaredPale
-        } else {
-          fill = tm?.ownerColorPale ?? pub?.teamColorPale ?? Palette.tileCaredPale
-        }
-      default:
-        switch pub?.potLevel ?? 0 {
-        case 2...: fill = Palette.tilePotHigh
-        case 1: fill = Palette.tilePotLow
-        default: fill = Palette.tileOpen
-        }
+  struct TileLook {
+    var fill: String
+    var contested: Bool
+  }
+
+  func look(_ tileKey: String) -> TileLook {
+    let pub = mapPublic[tileKey]
+    let tm = mapTeam[tileKey]
+    let state = tm?.state ?? pub?.state ?? "open"
+    var fill = Palette.tileOpen
+    switch state {
+    case "strong":
+      if tm?.ownerIsOpen == true || (tm?.ownerColor == nil && pub?.teamColor == nil) {
+        fill = Palette.tileCared
+      } else {
+        fill = tm?.ownerColor ?? pub?.teamColor ?? Palette.tileCared
       }
+    case "pale":
+      if tm?.ownerIsOpen == true || (tm?.ownerColorPale == nil && pub?.teamColorPale == nil) {
+        fill = Palette.tileCaredPale
+      } else {
+        fill = tm?.ownerColorPale ?? pub?.teamColorPale ?? Palette.tileCaredPale
+      }
+    default:
+      switch pub?.potLevel ?? 0 {
+      case 2...: fill = Palette.tilePotHigh
+      case 1: fill = Palette.tilePotLow
+      default: fill = Palette.tileOpen
+      }
+    }
+    return TileLook(fill: fill, contested: tm?.contested == true)
+  }
+
+  func tileFeatures(selected: String?, selectedStroke: String = Palette.tileSelected) -> [TileFeature] {
+    outlines.map { tileKey, ring in
+      let l = look(tileKey)
       var stroke = Palette.tileStroke
       var width = 1.0
-      if tm?.contested == true {
+      if l.contested {
         stroke = Palette.tileContested
         width = 2.5
       }
       if tileKey == selected {
-        stroke = Palette.tileSelected
+        stroke = selectedStroke
         width = 3
       }
-      return TileFeature(tileKey: tileKey, ring: ring, fill: fill, stroke: stroke, strokeWidth: width,
+      return TileFeature(tileKey: tileKey, ring: ring, fill: l.fill, stroke: stroke, strokeWidth: width,
                          mine: mapOwn[tileKey] != nil)
     }
   }
 
   /// Die wertvollste Kachel, die man heute noch werten kann.
   var bestTile: MapPublicRow? {
+    rankedTiles.first
+  }
+
+  /// Kacheln nach dem Wert, den der Server gerade nennt, ohne die heute schon gewerteten.
+  var rankedTiles: [MapPublicRow] {
     mapPublic.values
       .filter { today[$0.tileKey]?.scored != true }
-      .max { ($0.valueNow ?? 0) < ($1.valueNow ?? 0) }
+      .sorted { ($0.valueNow ?? 0) > ($1.valueNow ?? 0) }
   }
 }
 
@@ -223,10 +289,37 @@ struct TileFeature: Equatable {
   let stroke: String
   let strokeWidth: Double
   let mine: Bool
+  var fillOpacity: Double? = nil
 
   static func == (a: TileFeature, b: TileFeature) -> Bool {
     a.tileKey == b.tileKey && a.fill == b.fill && a.stroke == b.stroke && a.strokeWidth == b.strokeWidth && a.mine == b.mine
-      && a.ring.count == b.ring.count
+      && a.fillOpacity == b.fillOpacity && a.ring.count == b.ring.count
+      && zip(a.ring, b.ring).allSatisfy { $0.latitude == $1.latitude && $0.longitude == $1.longitude }
+  }
+
+  /// Unterer Teil eines Umrisses bis `fraction` der Höhe, für die Kachel, die sich in der Runde füllt.
+  /// Reine Darstellung: der Anteil kommt vom Server (Sekunden und Mindestzeit).
+  static func filled(ring: [CLLocationCoordinate2D], fraction: Double, color: String) -> TileFeature? {
+    guard fraction > 0, ring.count >= 3 else { return nil }
+    let lats = ring.map(\.latitude)
+    guard let lo = lats.min(), let hi = lats.max(), hi > lo else { return nil }
+    let cut = lo + (hi - lo) * min(1, fraction)
+    var out: [CLLocationCoordinate2D] = []
+    let pts = ring.first?.latitude == ring.last?.latitude && ring.first?.longitude == ring.last?.longitude
+      ? Array(ring.dropLast()) : ring
+    for i in pts.indices {
+      let a = pts[i], b = pts[(i + 1) % pts.count]
+      let aIn = a.latitude <= cut, bIn = b.latitude <= cut
+      if aIn { out.append(a) }
+      if aIn != bIn {
+        let t = (cut - a.latitude) / (b.latitude - a.latitude)
+        out.append(CLLocationCoordinate2D(latitude: cut, longitude: a.longitude + t * (b.longitude - a.longitude)))
+      }
+    }
+    guard out.count >= 3 else { return nil }
+    out.append(out[0])
+    return TileFeature(tileKey: "~progress", ring: out, fill: color, stroke: color, strokeWidth: 0, mine: false,
+                       fillOpacity: 0.95)
   }
 }
 
