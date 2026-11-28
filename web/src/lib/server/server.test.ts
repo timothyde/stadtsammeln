@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { municipalityByAgs, searchMunicipalities } from "./osm";
 import { previewGeoJson } from "./tiles";
+import { authCookieName, visitorAddress } from "./supabase";
 import { safeNext } from "./weiter";
 
 // Die Suche läuft in Postgres (search_places, supabase/checks/osm.sql); hier nur die Aufrufe.
@@ -58,5 +59,17 @@ describe("Vorschau als Sechsecke", () => {
   });
   it("ohne Mittelpunkt leer", () => {
     expect(previewGeoJson([{ tile_key: "0,0", playable: true }], null, 75).features).toEqual([]);
+  });
+});
+
+describe("Verbindung zu Supabase", () => {
+  it("bildet den Cookie-Namen aus der öffentlichen Adresse wie supabase-js", () => {
+    expect(authCookieName("https://api.stadtsammeln.timothy.de")).toBe("sb-api-auth-token");
+    expect(authCookieName("http://127.0.0.1:54321")).toBe("sb-127-auth-token");
+  });
+  it("gibt die Adresse des Besuchers weiter, ohne sie alle zusammen", () => {
+    expect(visitorAddress(() => "2001:db8::1")).toBe("2001:db8::1");
+    expect(visitorAddress(() => "")).toBe("web");
+    expect(visitorAddress(() => { throw new Error("Address header was specified"); })).toBe("web");
   });
 });
