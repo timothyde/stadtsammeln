@@ -1,7 +1,7 @@
 # Caddy: Zertifikate, Grundkarte und Reverse Proxy für die Web-App.
 # Logs ohne volle IP-Adressen (IPv4 /24, IPv6 /48), ohne Cookies und Query, nach 7 Tagen gelöscht.
 {
-	email {$ACME_EMAIL}
+	# Ohne E-Mail: Let's Encrypt verschickt seit 2025 keine Ablauf-Mails mehr.
 	servers {
 		trusted_proxies static private_ranges
 	}

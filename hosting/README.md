@@ -17,6 +17,18 @@ Ein Server mit Docker Compose, ohne Coolify (`unterlagen/web.md`, „Betrieb“)
 - **Eingerichtet:**
   - Docker 26 mit Compose und Buildx aus Debian (`docker.io`, `docker-cli`, `docker-compose`, `docker-buildx`), Container-Logs höchstens 3 × 10 MB.
   - `unattended-upgrades` für Sicherheitsupdates, 2 GB Swap, Zeitzone Europe/Berlin.
+- **Domain:** `stadtsammeln.timothy.de`, A- und AAAA-Eintrag in der DNS-Zone von `timothy.de` bei IONOS (`159.69.219.229` und `2a01:4f8:1c1a:d2b8::1`).
+- **Code auf den Server bringen:** Das Repository hat kein Remote, deshalb kopiert der Mac nur die nötigen Ordner nach `/opt/stadtsammeln`, ohne Schlüssel und `.env`. Danach auf dem Server bauen und neu starten:
+
+  ```bash
+  git ls-files -co --exclude-standard -- .dockerignore hosting web jobs supabase/functions/_shared \
+    | grep -vE '(^|/)\.env$|\.key$' \
+    | COPYFILE_DISABLE=1 tar -cz --no-xattrs -T - \
+    | ssh stadtsammeln 'cd /opt/stadtsammeln && rm -rf web jobs supabase && tar -xz'
+  ssh stadtsammeln 'cd /opt/stadtsammeln/hosting && docker compose up -d --build'
+  ```
+
+- **`.env` auf dem Server** (`/opt/stadtsammeln/hosting/.env`, nur für root lesbar): Domain, Adresse und Schlüssel der Supabase Cloud, später SMTP. Geschrieben vom Mac per `ssh` aus `supabase projects api-keys`, ohne die Schlüssel auszugeben.
 
 ## Einrichten
 
