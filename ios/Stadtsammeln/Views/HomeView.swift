@@ -16,6 +16,14 @@ struct HomeView: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 0) {
+        // „Willkommen, …“ als Zeile über der Kopfkarte, die wieder einklappt. Als Überlagerung
+        // über der Tableiste wie im Prototyp verdeckte sie „Dein nächster Zug“.
+        if let welcome {
+          ToastView(text: "Willkommen, \(welcome)")
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 12)
+            .transition(.move(edge: .top).combined(with: .opacity))
+        }
         if let pending = app.pendingRound {
           PendingRoundBanner(round: pending).padding(.bottom, 12)
         }
@@ -49,11 +57,6 @@ struct HomeView: View {
       BigMapView(close: { bigMap = false }, start: onStart).environment(app)
         // Verblassen und Töpfe ändern sich mit der Zeit ohne Meldung, beim Öffnen frisch laden.
         .task { await app.refresh() }
-    }
-    .overlay(alignment: .bottom) {
-      if let welcome {
-        ToastView(text: "Willkommen, \(welcome)").padding(.bottom, 20)
-      }
     }
     .animation(.spring(response: 0.4, dampingFraction: 0.8), value: welcome)
     .task {
@@ -357,14 +360,18 @@ struct MapLegend: View {
     var out: [(String, String)] = []
     let h = app.header
     if h?.teamIsOpen == false, let color = h?.teamColor { out.append(("ihr", color)) }
-    var rivals: [String: String] = [:]
-    for t in app.mapTeam.values where t.ours != true && t.ownerIsOpen != true {
-      if let n = t.ownerName, let c = t.ownerColor { rivals[n] = c }
-    }
+    // Alle fremden Teams mit Kacheln, die größten Reviere zuerst. Vorher waren es nur die
+    // ersten zwei nach Alphabet, in einer Stadt mit fünf Teams fehlten dann Farben auf der Karte.
+    var rivals: [String: (color: String, tiles: Int)] = [:]
     for p in app.mapPublic.values {
-      if let n = p.teamName, let c = p.teamColor, n != h?.teamName { rivals[n] = c }
+      if let n = p.teamName, let c = p.teamColor, n != h?.teamName { rivals[n, default: (c, 0)].tiles += 1 }
     }
-    for (n, c) in rivals.sorted(by: { $0.key < $1.key }).prefix(2) { out.append((n, c)) }
+    // Die Teamkarte kennt Besitzer umkämpfter Kacheln, die öffentlich noch nicht zu sehen sind.
+    for t in app.mapTeam.values where t.ours != true && t.ownerIsOpen != true {
+      if let n = t.ownerName, let c = t.ownerColor, rivals[n] == nil { rivals[n] = (c, 0) }
+    }
+    let ranked = rivals.sorted { $0.value.tiles != $1.value.tiles ? $0.value.tiles > $1.value.tiles : $0.key < $1.key }
+    for (n, v) in ranked.prefix(8) { out.append((n, v.color)) }
     if app.mapTeam.values.contains(where: { $0.contested == true }) { out.append(("umkämpft", Palette.tileContested)) }
     if app.outlines.keys.contains(where: { app.look($0).fill == Palette.tileCared }) {
       out.append(("gesäubert", Palette.tileCared))
