@@ -39,11 +39,12 @@ final class LocationTracker: NSObject, CLLocationManagerDelegate {
     return isAllowed
   }
 
-  /// Ein einzelner aktueller Standort, z. B. für „Challenge anlegen“ oder die Suche beim Erststart.
+  /// Ein einzelner aktueller Standort, z. B. für „Challenge anlegen“, die Suche beim Erststart oder
+  /// die Startkarte. Ein Standort, der höchstens `maxAge` Sekunden alt ist, wird wiederverwendet.
   /// Gibt nach `timeout` Sekunden ohne Standort nil zurück.
-  func currentLocation(timeout: Double = 15) async -> CLLocation? {
+  func currentLocation(timeout: Double = 15, maxAge: Double = 30) async -> CLLocation? {
     requestPermission()
-    if let last = lastLocation, last.timestamp.timeIntervalSinceNow > -30 { return last }
+    if let last = lastLocation, last.timestamp.timeIntervalSinceNow > -maxAge { return last }
     let found: CLLocation? = await withTaskGroup(of: CLLocation?.self) { group in
       group.addTask {
         do {

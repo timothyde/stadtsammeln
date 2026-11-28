@@ -16,6 +16,9 @@ struct TileMapView: UIViewRepresentable {
   /// Zoomstufe beim Folgen des Standorts (Runde).
   var followZoom = 16.5
   var interactive = true
+  /// Jede Änderung setzt den Ausschnitt neu auf `center`, auch wenn der gleich blieb
+  /// (Knopf „Mein Standort“, nachdem die Karte verschoben wurde).
+  var recenter = 0
   var onTap: ((String?) -> Void)? = nil
 
   func makeUIView(context: Context) -> MLNMapView {
@@ -45,6 +48,7 @@ struct TileMapView: UIViewRepresentable {
   func updateUIView(_ map: MLNMapView, context: Context) {
     let c = context.coordinator
     let refit = c.parent.center.latitude != center.latitude || c.parent.center.longitude != center.longitude
+      || c.parent.recenter != recenter
     c.parent = self
     map.showsUserLocation = showsUser
     if followUser, map.userTrackingMode != .follow { map.setUserTrackingMode(.follow, animated: true, completionHandler: nil) }

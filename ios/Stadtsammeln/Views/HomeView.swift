@@ -5,12 +5,23 @@ import SwiftUI
 /// nächster Zug, eigene Zahlen, „Verblasst bald“. Alle Werte kommen vom Server.
 struct HomeView: View {
   @Environment(AppModel.self) private var app
+  @Environment(\.scenePhase) private var scenePhase
   let onTeam: () -> Void
   let onStart: () -> Void
 
   @State private var selected: String?
   @State private var bigMap = false
   @State private var mapCenter: CLLocationCoordinate2D?
+  /// Zählt hoch, wenn die Karte auf `mapCenter` zurückspringen soll, auch wenn er gleich blieb.
+  @State private var recenter = 0
+  /// Aktueller Standort für Karte und Vorschläge. Er bleibt auf dem Gerät, die Startseite
+  /// schickt ihn an keinen Server.
+  @State private var here: CLLocation?
+  /// Der Standort liegt außerhalb des Gebiets, die Karte bleibt auf der Challenge.
+  @State private var outside = false
+  /// Nach „Mein Standort“ kam kein Standort.
+  @State private var notFound = false
+  @State private var seeking = false
   @State private var welcome: String?
 
   var body: some View {
@@ -60,7 +71,6 @@ struct HomeView: View {
     }
     .animation(.spring(response: 0.4, dampingFraction: 0.8), value: welcome)
     .task {
-      if mapCenter == nil { mapCenter = startCenter() }
       if let name = app.welcome {
         app.welcome = nil
         welcome = name
@@ -68,7 +78,63 @@ struct HomeView: View {
         welcome = nil
       }
     }
+    // Beim Öffnen (auch nach einem Wechsel des Reiters oder der Challenge) und bei jeder Rückkehr
+    // in den Vordergrund ein frischer Standort. Vorher stand die Karte nach einem App-Start immer
+    // auf der Mitte der Challenge, weil nur Erststart und Runde einen Standort holten.
+    .task(id: app.currentId) {
+      mapCenter = nil
+      here = nil
+      outside = false
+      place(recentLocation())
+      await locate()
+    }
+    .onChange(of: scenePhase) { _, phase in
+      if phase == .active { Task { await locate() } }
+    }
+    // Freigabe vor der ersten Runde erteilt: gleich hier mitnehmen.
+    .onChange(of: app.location.isAllowed) { _, allowed in
+      if allowed { Task { await locate() } }
+    }
   }
+
+  // MARK: Standort
+
+  /// Der letzte Standort aus Runde oder Erststart, wenn er höchstens zwei Minuten alt ist.
+  /// So springt die Karte beim Wechsel des Reiters nicht erst auf die Mitte und dann zurück.
+  private func recentLocation() -> CLLocation? {
+    guard app.location.isAllowed, let last = app.location.lastLocation,
+          last.timestamp.timeIntervalSinceNow > -120 else { return nil }
+    return last
+  }
+
+  /// Holt einen aktuellen Standort, nur mit Freigabe: Die Startseite fragt nie selbst, gefragt
+  /// wird im Erststart und vor der Runde. `jump` setzt den Ausschnitt neu, auch wenn er gleich blieb.
+  private func locate(jump: Bool = false) async {
+    guard app.location.isAllowed else {
+      if jump { recenter += 1 }
+      return
+    }
+    let loc = await app.location.currentLocation(timeout: 5, maxAge: 10)
+    if let loc { place(loc) }
+    notFound = jump && loc == nil
+    if jump { recenter += 1 }
+  }
+
+  /// Mittelpunkt der Karte: der eigene Standort, wenn er im Gebiet liegt, sonst die Mitte der Challenge.
+  private func place(_ loc: CLLocation?) {
+    guard let c = app.current else { return }
+    let mid = CLLocation(latitude: c.lat, longitude: c.lon)
+    guard let loc else {
+      if mapCenter == nil { mapCenter = mid.coordinate }
+      return
+    }
+    here = loc
+    outside = loc.distance(from: mid) >= Double(c.radiusM)
+    mapCenter = outside ? mid.coordinate : loc.coordinate
+  }
+
+  /// Standort im Gebiet für „Lohnt sich in deiner Nähe“, sonst nil.
+  private var nearby: CLLocation? { outside ? nil : here }
 
   /// Ausschnitt der Startkarte: wie im Prototyp etwa sechs Kachelreihen hoch, damit einzelne
   /// Kacheln unter dem Standortpunkt erkennbar bleiben. Die Kantenlänge kommt aus challenge.rules.
@@ -76,16 +142,6 @@ struct HomeView: View {
     let area = Double(c.radiusM)
     guard let edge = c.rules?.tileEdgeM, edge > 0 else { return min(area, 600) }
     return min(area, edge * 5)
-  }
-
-  /// Mittelpunkt der Karte: der eigene Standort, wenn er im Gebiet liegt, sonst die Mitte der Challenge.
-  private func startCenter() -> CLLocationCoordinate2D? {
-    guard let c = app.current else { return nil }
-    let mid = CLLocation(latitude: c.lat, longitude: c.lon)
-    if let me = app.location.lastLocation, me.distance(from: mid) < Double(c.radiusM) {
-      return me.coordinate
-    }
-    return mid.coordinate
   }
 
   // MARK: Euer Revier
@@ -111,19 +167,25 @@ struct HomeView: View {
           TileMapView(features: app.tileFeatures(selected: selected),
                       center: mapCenter ?? CLLocationCoordinate2D(latitude: c.lat, longitude: c.lon),
                       radius: startRadius(c),
-                      showsUser: app.location.isAllowed) { key in
+                      showsUser: app.location.isAllowed,
+                      recenter: recenter) { key in
             selected = key
           }
-          Button { bigMap = true } label: {
-            Image(systemName: "arrow.up.left.and.arrow.down.right")
-              .font(.system(size: 14, weight: .semibold))
+          mapControls
+          if let notice = mapNotice {
+            Text(notice)
+              .font(.system(size: 12, weight: .medium))
               .foregroundStyle(Palette.text)
-              .frame(width: 36, height: 36)
-              .background(.white.opacity(0.92), in: RoundedRectangle(cornerRadius: 10))
+              .padding(.horizontal, 10)
+              .padding(.vertical, 6)
+              .background(.white.opacity(0.92), in: Capsule())
+              .padding(8)
+              .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+              .allowsHitTesting(false)
+              .transition(.opacity)
           }
-          .padding(8)
-          .accessibilityLabel("Karte groß")
         }
+        .animation(.easeInOut(duration: 0.2), value: mapNotice)
         .frame(height: 236)
         .background(Palette.mapBackground)
         .clipShape(RoundedRectangle(cornerRadius: 18))
@@ -133,13 +195,63 @@ struct HomeView: View {
     }
   }
 
+  /// Hinweis oben links auf der Karte, solange der Standort außerhalb des Gebiets liegt.
+  private var mapNotice: String? {
+    if outside { return "Du bist gerade außerhalb des Gebiets." }
+    if notFound { return "Standort gerade nicht gefunden." }
+    return nil
+  }
+
+  /// „Karte groß“ und darunter „Mein Standort“ wie bei Apple Karten in einem Block.
+  /// „Mein Standort“ gibt es nur mit Freigabe, die Startseite fragt nicht selbst danach.
+  private var mapControls: some View {
+    VStack(spacing: 0) {
+      Button { bigMap = true } label: {
+        Image(systemName: "arrow.up.left.and.arrow.down.right")
+          .font(.system(size: 14, weight: .semibold))
+          .frame(width: 36, height: 36)
+      }
+      .accessibilityLabel("Karte groß")
+      if app.location.isAllowed {
+        Divider().frame(width: 24)
+        Button {
+          Task {
+            seeking = true
+            await locate(jump: true)
+            seeking = false
+            if notFound {
+              try? await Task.sleep(for: .seconds(3))
+              notFound = false
+            }
+          }
+        } label: {
+          Group {
+            if seeking {
+              ProgressView().controlSize(.small)
+            } else {
+              Image(systemName: "location").font(.system(size: 15, weight: .semibold))
+            }
+          }
+          .frame(width: 36, height: 36)
+        }
+        .disabled(seeking)
+        .accessibilityLabel("Mein Standort")
+      }
+    }
+    .foregroundStyle(Palette.text)
+    .background(.white.opacity(0.92), in: RoundedRectangle(cornerRadius: 10))
+    .padding(8)
+  }
+
   // MARK: Lohnt sich in deiner Nähe
-  // Vorher „Dein nächster Zug“: Spielsprache, die man erst lernen muss. Der Abschnitt zeigt die
-  // wertvollste Kachel und eine umkämpfte zum Zurückholen, deshalb kein reiner Punkte-Titel.
+  // Vorher „Dein nächster Zug“: Spielsprache, die man erst lernen muss. Der Abschnitt zeigt eine
+  // lohnende Kachel und eine umkämpfte zum Zurückholen, deshalb kein reiner Punkte-Titel. Ohne
+  // Standort im Gebiet heißt er „Lohnt sich gerade“, dann gilt die ganze Challenge.
 
   private var nextMoves: some View {
     VStack(alignment: .leading, spacing: 8) {
-      SectionTitle("Lohnt sich in deiner Nähe").padding(.top, 18).padding(.bottom, 2).padding(.horizontal, 2)
+      SectionTitle(nearby == nil ? "Lohnt sich gerade" : "Lohnt sich in deiner Nähe")
+        .padding(.top, 18).padding(.bottom, 2).padding(.horizontal, 2)
       let status = app.header?.status ?? app.current?.status
       if status != "running" {
         Text(status == "ended" ? "Die Challenge ist vorbei." : "Die Challenge hat noch nicht begonnen. Runden zählen ab dem Start.")
@@ -147,7 +259,7 @@ struct HomeView: View {
           .frame(maxWidth: .infinity, alignment: .leading)
           .card(padding: 14)
       } else {
-        let moves = Move.pick(app)
+        let moves = Move.pick(app, near: nearby)
         if moves.isEmpty {
           Text("Starte unten eine Runde, dann zeigt die Karte, was ihr schon gesäubert habt.")
             .bodyText(13)
@@ -544,30 +656,61 @@ struct Move {
   let rightSize: CGFloat
   let look: AppModel.TileLook
 
-  /// Höchstens zwei Vorschläge aus den Werten des Servers: die wertvollste Kachel und eine
-  /// umkämpfte, in der ein anderes Team vorn liegt.
+  /// Fußweg zum Sortieren: 75 m je Minute (4,5 km/h), Luftlinie. Eine Schätzung für die Reihenfolge
+  /// der Vorschläge, keine Spielregel; gewertet wird nur auf dem Server.
+  static let walkMetersPerMinute = 75.0
+
+  /// Höchstens zwei Vorschläge aus den Werten des Servers: eine lohnende Kachel und eine umkämpfte,
+  /// in der ein anderes Team vorn liegt.
+  ///
+  /// Ohne Standort im Gebiet (`near` nil) die wertvollste Kachel der Challenge und die umkämpfte mit dem
+  /// kleinsten Rückstand. Mit Standort zählt der Weg mit: Kacheln nach Punkten je Minute Aufwand, also
+  /// `value_now` geteilt durch Fußweg plus Mindestzeit (`min_tile_seconds`); umkämpfte nach Fußweg plus
+  /// Rückstand in Teamminuten. Die App sortiert nur, Werte und Mindestzeit kommen vom Server.
   @MainActor
-  static func pick(_ app: AppModel) -> [Move] {
+  static func pick(_ app: AppModel, near me: CLLocation?) -> [Move] {
     var out: [Move] = []
-    let me = app.location.lastLocation
-    func distance(_ p: MapPublicRow) -> String? {
-      guard let me else { return nil }
-      return Format.distance(me.distance(from: CLLocation(latitude: p.lat, longitude: p.lon)))
+    func meters(_ p: MapPublicRow) -> Double? {
+      me.map { $0.distance(from: CLLocation(latitude: p.lat, longitude: p.lon)) }
     }
-    let ranked = app.rankedTiles
+    /// „hier“ wie im Kachelblatt, wenn man höchstens eine Kantenlänge vom Mittelpunkt entfernt steht.
+    func distance(_ p: MapPublicRow) -> String? {
+      guard let m = meters(p) else { return nil }
+      if let edge = app.rules?.tileEdgeM, m <= edge { return "hier" }
+      return Format.distance(m)
+    }
+    func walk(_ p: MapPublicRow) -> Double { (meters(p) ?? 0) / walkMetersPerMinute }
+    let stay = max(1, Double(app.rules?.minTileSeconds ?? 60) / 60)
+    let ranked: [MapPublicRow]
+    if me == nil {
+      ranked = app.rankedTiles
+    } else {
+      // Stabil sortiert: Bei gleichem Wert je Minute bleibt die Reihenfolge von rankedTiles.
+      ranked = app.rankedTiles.enumerated()
+        .map { (row: $0.element, score: Double($0.element.valueNow ?? 0) / (walk($0.element) + stay), index: $0.offset) }
+        .sorted { ($0.score, $1.index) > ($1.score, $0.index) }
+        .map(\.row)
+    }
     if let best = ranked.first, let value = best.valueNow {
       let since = best.lastScoredAt.map { Format.ago($0).replacingOccurrences(of: "vor ", with: "seit ") + " niemand da" }
         ?? "noch nie gesammelt"
       out.append(Move(key: best.tileKey, title: best.name, sub: [distance(best), since].compactMap { $0 }.joined(separator: " · "),
                       right: "+\(value)", rightColor: Palette.amberDark, rightSize: 19, look: app.look(best.tileKey)))
     }
+    func effort(_ t: MapTeamRow) -> Double {
+      let diff = Double((t.otherMinutes ?? 0) - (t.ourMinutes ?? 0))
+      return diff + (app.mapPublic[t.tileKey].map(walk) ?? 0)
+    }
     let behind = app.mapTeam.values
       .filter { $0.contested == true && ($0.otherMinutes ?? 0) > ($0.ourMinutes ?? 0) && $0.tileKey != out.first?.key }
-      .sorted { (($0.otherMinutes ?? 0) - ($0.ourMinutes ?? 0)) < (($1.otherMinutes ?? 0) - ($1.ourMinutes ?? 0)) }
+      .map { ($0, effort($0)) }
+      .sorted { ($0.1, $0.0.tileKey) < ($1.1, $1.0.tileKey) }
+      .map(\.0)
     if let t = behind.first, let p = app.mapPublic[t.tileKey] {
       let diff = (t.otherMinutes ?? 0) - (t.ourMinutes ?? 0)
       let who = t.ownerName ?? "Ein anderes Team"
-      out.append(Move(key: t.tileKey, title: p.name, sub: "\(who) führt mit \(diff) Teamminuten",
+      out.append(Move(key: t.tileKey, title: p.name,
+                      sub: [distance(p), "\(who) führt mit \(diff) Teamminuten"].compactMap { $0 }.joined(separator: " · "),
                       right: "Zurückholen", rightColor: Palette.team, rightSize: 14, look: app.look(t.tileKey)))
     }
     if out.count < 2, ranked.count > 1, let second = ranked.dropFirst().first(where: { $0.tileKey != out.last?.key }),
