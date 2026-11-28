@@ -3,7 +3,7 @@
 <article class="wrap narrow page stack-lg">
   <div class="stack" style="gap: 8px">
     <h1>Datenschutzerklärung</h1>
-    <p class="muted">Für diese Website und das Anfragen von Challenges. Die Datenschutzhinweise der App zeigt die App selbst.</p>
+    <p class="muted">Für diese Website und das Anfragen von Challenges. Zur App steht hier bisher nur die Grundkarte, die übrigen Hinweise zur App folgen.</p>
   </div>
   <p class="notice warn">Entwurf: Die markierten Angaben fehlen noch, die Rechtsgrundlagen sind nicht juristisch geprüft.</p>
 
@@ -57,6 +57,7 @@
       <li><b>Datenbank und Anmeldung:</b> Supabase, Rechenzentrum in Irland, mit Vertrag zur Auftragsverarbeitung.</li>
       <li><b>Mailversand:</b> <span class="placeholder">[MAILDIENST, SITZ]</span> in der EU, mit Vertrag zur Auftragsverarbeitung.</li>
       <li><b>OpenStreetMap:</b> Grenzen von Kommunen, Stadtteilen und Postleitzahlgebieten holt unser Server bei Overpass-Diensten. Dabei geht nur der Name oder Schlüssel der Zone dorthin, nie deine Daten oder ein gezeichnetes Gebiet.</li>
+      <li><b>Grundkarte in der App:</b> Die App lädt die Grundkarte bisher von OpenFreeMap (tiles.openfreemap.org), betrieben von Hyperknot Software Kft. in Ungarn, nach deren Angaben eventuell über das Netzwerk von Cloudflare (USA). Dabei sieht der Dienst deine IP-Adresse und welchen Kartenausschnitt die App lädt. Zeigt die Karte deine Umgebung, etwa während einer Runde, verrät der Ausschnitt ungefähr, wo du bist. Konto, Spur und Fotos gehen nie dorthin. Laut OpenFreeMap enthalten die normalen Zugriffsprotokolle keine IP-Adressen, Fehlerprotokolle mit IP-Adresse werden nach 7 Tagen gelöscht, Cookies gibt es nicht. Rechtsgrundlage ist unser berechtigtes Interesse an einer Karte ohne eigenen Kartenserver (Art. 6 Abs. 1 lit. f DSGVO). Vor der ersten öffentlichen Challenge ersetzen wir OpenFreeMap durch eine eigene Grundkarte.</li>
     </ul>
   </section>
 

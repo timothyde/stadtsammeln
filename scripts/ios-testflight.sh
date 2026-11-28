@@ -79,7 +79,10 @@ PY
 
 if [[ $probe == 1 ]]; then echo "Nur geprüft, nichts hochgeladen ($work)."; exit 0; fi
 
-# 5. Export mit Upload. Die Build-Nummer bleibt genau die geprüfte.
+# 5. Export mit Upload. Die Build-Nummer bleibt genau die geprüfte. signingStyle automatic,
+# weil Xcode das Archiv wegen des eingebetteten MapLibre.framework sonst für manuell
+# signiert hält und ein Distributionszertifikat im Schlüsselbund sucht; automatisch
+# nimmt es das cloud-verwaltete Zertifikat über den API-Schlüssel.
 cat > "$work/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -88,6 +91,7 @@ cat > "$work/ExportOptions.plist" <<PLIST
   <key>method</key><string>app-store-connect</string>
   <key>destination</key><string>upload</string>
   <key>teamID</key><string>$team</string>
+  <key>signingStyle</key><string>automatic</string>
   <key>manageAppVersionAndBuildNumber</key><false/>
   <key>testFlightInternalTestingOnly</key><false/>
 </dict>
