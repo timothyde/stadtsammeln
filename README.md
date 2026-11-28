@@ -36,7 +36,7 @@ Für jedes iPhone (auch die der anderen):
 
 ## Demo-Challenge
 
-„Demo Werne“ ist eine Challenge über ganz Werne (Stadtgrenze, nur bebaute Kacheln) mit fünf ausgedachten Teams und zwei Wochen Spiel, damit die Karte nach der Verteilung nicht leer ist. Zwei Reviere liegen am Treffpunkt, dem Landhaus. Beitreten mit dem Einladungscode, direkt in ein Team mit dessen Teamcode:
+„AI For Good Retreat Challenge“ (bis 28.11.2026 „Demo Werne“) ist eine öffentliche Challenge über ganz Werne (Stadtgrenze, nur bebaute Kacheln), die der Erststart per Standort und unter „Werne“ findet, mit fünf ausgedachten Teams und zwei Wochen Spiel, damit die Karte nach der Verteilung nicht leer ist. Zwei Reviere liegen am Treffpunkt, dem Landhaus. Beitreten mit dem Einladungscode, direkt in ein Team mit dessen Teamcode:
 
 ```
 scripts/demo.sh codes          # Einladungscode und Teamcodes

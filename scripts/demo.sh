@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Demo-Challenge „Demo Werne“ in der Cloud: ganz Werne (Stadtgrenze, nur bebaute Kacheln) mit
+# Demo-Challenge „AI For Good Retreat Challenge“ (bis 28.11.2026 „Demo Werne“) in der Cloud: ganz Werne (Stadtgrenze, nur bebaute Kacheln) mit
 # einer Karte, die nach laufendem Spiel aussieht, fünf ausgedachten Teams und Einzelnen im offenen
 # Team (Demo-Konten).
 #
@@ -32,7 +32,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-NAME="Demo Werne"
+NAME="AI For Good Retreat Challenge"
 DOMAIN="demo.stadtsammeln.invalid"
 LEADER_EMAIL="demo-leitung@$DOMAIN"
 MEMBERS=30
@@ -281,18 +281,24 @@ print(json.dumps({
   "ends_at": (now + timedelta(days=21)).isoformat(),
 }))')
     echo "Lege „$NAME“ für das Gebiet $AGS an (Treffpunkt aus $origin) …"
-    printf '%s' "$body" \
+    created=$(printf '%s' "$body" \
       | SUPABASE_URL="$URL" SUPABASE_ANON_KEY="$ANON" ADMIN_TOKEN="$token" SUPABASE_SERVICE_ROLE_KEY="$SERVICE" \
-          deno run --quiet --allow-net --allow-env scripts/stadt-challenge.ts 2> >(sed 's/^/  /' >&2) \
-      | python3 -c '
+          deno run --quiet --allow-net --allow-env scripts/stadt-challenge.ts 2> >(sed 's/^/  /' >&2))
+    unset body
+    [[ -n "$created" ]] || { echo "stadt-challenge.ts ist fehlgeschlagen." >&2; exit 1; }
+    printf '%s' "$created" | python3 -c '
 import json, sys
-t = sys.stdin.read()
-if not t.strip():
-    sys.exit("stadt-challenge.ts ist fehlgeschlagen.")
-d = json.loads(t)
+d = json.load(sys.stdin)
 print("  {city}: {tiles} Kacheln, {playable} spielbar, {named} mit Namen aus OpenStreetMap".format(**d))
 if d.get("warning"): print("  Hinweis:", d["warning"])'
-    unset body
+    # Kommune für die Anzeige und die Ortssuche im Erststart: Der Name der Challenge enthält den
+    # Ort nicht, ohne municipality fände „Werne“ sie nicht. stadt-challenge.ts setzt sie nicht.
+    read -r cid city < <(printf '%s' "$created" | python3 -c 'import json, sys; d = json.load(sys.stdin); print(d["id"], d["city"])')
+    [[ "$cid" =~ ^[0-9a-f-]{36}$ ]] || { echo "Keine Challenge-ID von stadt-challenge.ts." >&2; exit 1; }
+    city_sql=$(printf '%s' "$city" | sed "s/'/''/g")
+    sql "update game.challenge set municipality = '$city_sql' where id = '$cid' returning id" >/dev/null
+    echo "  Kommune: $city"
+    unset created
     echo "Teams und Mitgliedschaften …"
     sql -f supabase/demo/setup.sql | rows team code members | sed 's/$/ Mitglieder/' | table
     leader_role player
