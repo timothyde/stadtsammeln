@@ -230,7 +230,9 @@ struct PhotoStepView: View {
         HStack(spacing: 8) {
           ForEach(options.filter { $0 <= (r.round?.bagsMax ?? 3) }, id: \.self) { v in
             Button { bags = v } label: {
-              Text(Format.bags(v)).font(.subheadline.bold()).frame(maxWidth: .infinity).padding(.vertical, 12)
+              Text(Format.bags(v)).font(.subheadline.bold()).lineLimit(2).minimumScaleFactor(0.8)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 44).padding(.vertical, 6).padding(.horizontal, 4)
                 .background(bags == v ? Palette.team : Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
                 .foregroundStyle(.white)
             }

@@ -48,7 +48,14 @@ enum PhotoProcessor {
     }
   }
 
-  static var hasCamera: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
+  /// Im Simulator gibt es nur eine simulierte Kamera ohne Bild, dort nehmen wir das Ersatzfoto.
+  static var hasCamera: Bool {
+    #if targetEnvironment(simulator)
+    return false
+    #else
+    return UIImagePickerController.isSourceTypeAvailable(.camera)
+    #endif
+  }
 }
 
 /// Kamera ohne Galerie: das Foto muss jetzt entstehen.
