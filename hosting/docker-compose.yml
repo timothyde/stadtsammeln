@@ -54,7 +54,8 @@ services:
       # Besuchers als X-Real-IP mit, für die Rate Limits von Auth (hosting/README.md, „Adressen“).
       SUPABASE_INTERNAL_URL: ${SUPABASE_URL:-http://api-gw:8000}
       PUBLIC_APP_LINK: ${APP_LINK:-}
-      PUBLIC_SOURCE_URL: ${SOURCE_URL:-}
+      # Quellcode (AGPL) für Fuß, FAQ und Impressum; leer = dieses Repo, ein Fork setzt sein eigenes.
+      PUBLIC_SOURCE_URL: ${SOURCE_URL:-https://github.com/timothyde/stadtsammeln}
       # Grundkarte: leer = Stil „positron“ von OpenFreeMap, sonst z. B. /karte/deutschland.pmtiles
       PUBLIC_BASEMAP: ${BASEMAP:-https://tiles.openfreemap.org/styles/positron}
       # Hinter Caddy: echte Adresse und Protokoll aus den Kopfzeilen (für Cookies und Links), die

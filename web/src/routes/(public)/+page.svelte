@@ -2,6 +2,7 @@
   // Landingpage für Kommunen, Vereine und Schulen, Ansprache mit „Sie“. Im Kopf läuft die App im Kleinen
   // (AppDemo) mit einer Beispielkarte von Werne; die Challenges darunter kommen echt aus der Datenbank.
   import { page } from "$app/state";
+  import { env } from "$env/dynamic/public";
   import AppDemo from "$lib/components/AppDemo.svelte";
   import ChallengeCard from "$lib/components/ChallengeCard.svelte";
 
@@ -24,7 +25,7 @@
   ];
 
   const faq = [
-    { q: "Was kostet das?", a: "Nichts. Es gibt keinen Vertrag und keine Lizenzgebühr. Stadtsammeln ist ein unabhängiges Projekt, der Quellcode steht unter der Lizenz AGPL offen." },
+    { q: "Was kostet das?", a: "Nichts. Es gibt keinen Vertrag und keine Lizenzgebühr. Stadtsammeln ist ein unabhängiges Projekt, der Quellcode steht unter der Lizenz AGPL offen.", link: env.PUBLIC_SOURCE_URL ? { href: env.PUBLIC_SOURCE_URL, text: "Zum Quellcode" } : undefined },
     { q: "Wer stellt Material und Versicherung?", a: "Das klärt die Veranstaltung selbst, wie bei einer Sammelaktion ohne App. Die App zeigt vor der ersten Runde „Sicher sammeln“: feste Handschuhe, möglichst eine Greifzange, Spritzen nie anfassen, sondern dem Mängelmelder melden, nur auf Gehwegen, Plätzen und Grünflächen." },
     { q: "Was passiert mit dem gesammelten Müll?", a: "Bis zu einem vollen Sack nehmen die Sammelnden mit in ihre Restmülltonne. Mehr geht nur als angemeldete Aktion über den Abfallbetrieb, an deren Abholort. Säcke im öffentlichen Raum abzustellen, ist nicht erlaubt." },
     { q: "Wer kann mitmachen?", a: "Alle ab 16 Jahren. Kinder sammeln in der Runde einer erwachsenen Person mit. Die App gibt es zurzeit für das iPhone als Testversion über TestFlight, bald im App Store. Android folgt." },
@@ -123,7 +124,7 @@
   <div class="sec-head"><h2>Häufige Fragen</h2></div>
   <div class="faq">
     {#each faq as f}
-      <details><summary>{f.q}</summary><p>{f.a}</p></details>
+      <details><summary>{f.q}</summary><p>{f.a}{#if f.link}{" "}<a href={f.link.href} rel="noopener">{f.link.text}</a>{/if}</p></details>
     {/each}
   </div>
 </section>

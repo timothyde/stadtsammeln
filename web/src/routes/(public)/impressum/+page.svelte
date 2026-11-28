@@ -1,3 +1,7 @@
+<script lang="ts">
+  import { env } from "$env/dynamic/public";
+</script>
+
 <svelte:head><title>Impressum · Stadtsammeln</title><meta name="robots" content="noindex" /></svelte:head>
 
 <article class="wrap narrow page stack-lg">
@@ -18,7 +22,7 @@
   </section>
   <section class="stack" style="gap: 6px">
     <h2>Hinweis</h2>
-    <p>Stadtsammeln ist ein unabhängiges, nicht kommerzielles Projekt und kein Angebot einer Stadt oder eines Abfallbetriebs. Der Quellcode steht unter der AGPL.</p>
+    <p>Stadtsammeln ist ein unabhängiges, nicht kommerzielles Projekt und kein Angebot einer Stadt oder eines Abfallbetriebs. Der {#if env.PUBLIC_SOURCE_URL}<a href={env.PUBLIC_SOURCE_URL} rel="noopener">Quellcode</a>{:else}Quellcode{/if} steht unter der AGPL.</p>
     <p>Kartendaten © OpenStreetMap-Mitwirkende, verfügbar unter der Open Database License.</p>
   </section>
 </article>

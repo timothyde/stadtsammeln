@@ -234,7 +234,7 @@ Seit 28.11.2026 richtet sich die Seite an Kommunen, Vereine und Schulen und spri
   - keine Tracker,
   - Server in der EU.
 - **App laden:** TestFlight, später App Store, Android folgt.
-- **Unten:** Spielregeln mit „Sicher sammeln“, Quellcode unter AGPL, „Unabhängiges Projekt, kein Angebot einer Stadt“, Impressum, Datenschutz.
+- **Unten:** Spielregeln mit „Sicher sammeln“, Quellcode unter AGPL, „Unabhängiges Projekt, kein Angebot einer Stadt“, Impressum, Datenschutz. Seit 28.11.2026 verlinken Fuß („Quellcode“), die Frage „Was kostet das?“ („Zum Quellcode“) und das Impressum das öffentliche Repo, über `PUBLIC_SOURCE_URL`; das Compose setzt als Vorgabe https://github.com/timothyde/stadtsammeln, ein Fork setzt mit `SOURCE_URL` sein eigenes (die AGPL verlangt den Quellcode der laufenden Fassung).
 
 ## Technik
 
