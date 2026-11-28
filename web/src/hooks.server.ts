@@ -4,6 +4,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { env } from "$env/dynamic/public";
 import type { Handle, HandleServerError } from "@sveltejs/kit";
+import { zugang } from "$lib/server/zugang";
 
 function claims(token: string | undefined): Record<string, unknown> {
   if (!token) return {};
@@ -47,7 +48,8 @@ export const handle: Handle = async ({ event, resolve }) => {
     }
   }
 
-  const response = await resolve(event, {
+  // Gruppe (account) nur mit Konto, auch für Formularaktionen und Endpunkte (siehe $lib/server/zugang).
+  const response = zugang(event.route.id, event.locals.user, event.request, event.url) ?? await resolve(event, {
     filterSerializedResponseHeaders: (name) => name === "content-range" || name === "x-supabase-api-version",
   });
   response.headers.set("Referrer-Policy", "same-origin");

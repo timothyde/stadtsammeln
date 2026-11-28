@@ -1,6 +1,6 @@
 # Mitmach-Challenge: Web-App
 
-**Stand:** 28.11.2026, Schritte 1 bis 3 der Reihenfolge gebaut (Datenbank, Anlege-Job, Web-App in `web/`), in `main` und mit Timothys OK in die Cloud eingespielt, dort per Skript von Ende zu Ende geprüft (technisches Konzept, „Web-App“). Lokal im Browser durchgespielt: Anmeldung, Kontaktdaten, Anfrage, Vorschau, Freigabe mit zweitem Faktor, Anlegen, Suche in der App (`find_challenges`), Ändern, Starten, Beenden, Absagen, Löschen, Ablehnen, Konto löschen. Schritt 4 liegt als Vorlage in `hosting/`, Server, Domain und Mailversand sind nicht bestellt. Was beim Bau anders entschieden wurde, steht unter „Umsetzung“.
+**Stand:** 28.11.2026, Schritte 1 bis 3 der Reihenfolge gebaut (Datenbank, Anlege-Job, Web-App in `web/`), in `main` und mit Timothys OK in die Cloud eingespielt, dort per Skript von Ende zu Ende geprüft (technisches Konzept, „Web-App“). Lokal im Browser durchgespielt: Anmeldung, Kontaktdaten, Anfrage, Vorschau, Freigabe mit zweitem Faktor, Anlegen, Suche in der App (`find_challenges`), Ändern, Starten, Beenden, Absagen, Löschen, Ablehnen, Konto löschen. Schritt 4 liegt als Vorlage in `hosting/`, Server, Domain und Mailversand sind nicht bestellt. Seiten seit 28.11. abends im Code in eine öffentliche und eine Konto-Gruppe geteilt, mit einer gemeinsamen Anmeldeprüfung (siehe „Umsetzung“, Öffentlich und Konto). Was beim Bau anders entschieden wurde, steht unter „Umsetzung“.
 
 Die Web-App bündelt drei Dinge: die **Landingpage** des Projekts, **Challenge-Anfragen**, die jede Person stellen kann, und die **Freigabe** durch den Super-Admin, der dort auch alle Challenges der Plattform verwaltet. Bisher legt nur Timothy Challenges per CLI an (`create_challenge`, `scripts/stadt-challenge.ts`). Künftig fragen Menschen, Vereine, Schulen und Kommunen eine Challenge über die Web-App an. Timothy prüft und gibt frei, erst danach erscheint sie in der App. Auch Städte laufen im ersten Schritt über diesen einen Server, eine eigene Instanz für eine Kommune ist nicht vorgesehen.
 
@@ -295,24 +295,25 @@ Vor dem ersten fremden Veranstalter müssen Impressum, Datenschutzerklärung, Ve
 
 ## Umsetzung
 
-**Seiten** (`web/src/routes/`):
+**Seiten** (`web/src/routes/`, in den Gruppen `(public)` und `(account)`, die Adressen enthalten die Gruppen nicht):
 
-| Adresse | Inhalt |
-|---|---|
-| `/` | Landingpage mit Live-Karte der ersten laufenden Challenge und den öffentlichen Challenges |
-| `/spielregeln`, `/impressum`, `/datenschutz` | Texte; Impressum und Datenschutz mit sichtbaren Platzhaltern wie [ANSCHRIFT] |
-| `/challenge/[id]` | öffentliche Seite einer Challenge, Kacheln aus `/challenge/[id]/karte` |
-| `/anmelden`, `/auth/callback` | Magic Link und Code |
-| `/konto` | Kontaktdaten, abmelden, Konto löschen |
-| `/anfragen` | Einstieg, nimmt `#ags=` aus „Challenge anregen“ an |
-| `/anfragen/[id]/gebiet`, `zeitraum`, `sicht`, `anlass`, `fertig` | die vier Schritte; Kreis und Zeichnung gehen nur im Body an `/anfragen/[id]/flaeche` |
-| `/meine`, `/meine/[id]` | eigene Anfragen und Challenges |
-| `/admin/faktor` | zweiten Faktor (TOTP) einrichten und bestätigen |
-| `/admin/anfragen`, `/admin/anfragen/[id]` | Prüfung mit Vorschau aus `/admin/anfragen/[id]/kacheln` |
-| `/admin/challenges`, `/admin/challenges/[id]` | alle Challenges verwalten |
+| Adresse | Gruppe | Inhalt |
+|---|---|---|
+| `/` | (public) | Landingpage mit Live-Karte der ersten laufenden Challenge und den öffentlichen Challenges |
+| `/spielregeln`, `/impressum`, `/datenschutz` | (public) | Texte; Impressum und Datenschutz mit sichtbaren Platzhaltern wie [ANSCHRIFT] |
+| `/challenge/[id]` | (public) | öffentliche Seite einer Challenge, Kacheln aus `/challenge/[id]/karte` |
+| `/anmelden`, `/auth/callback` | keine | Magic Link und Code |
+| `/konto` | (account) | Kontaktdaten, abmelden, Konto löschen |
+| `/anfragen` | (account), mit Ansicht für Gäste | Einstieg, nimmt `#ags=` aus „Challenge anregen“ an |
+| `/anfragen/[id]/gebiet`, `zeitraum`, `sicht`, `anlass`, `fertig` | (account) | die vier Schritte; Kreis und Zeichnung gehen nur im Body an `/anfragen/[id]/flaeche` |
+| `/meine`, `/meine/[id]` | (account) | eigene Anfragen und Challenges |
+| `/admin/faktor` | (account) | zweiten Faktor (TOTP) einrichten und bestätigen |
+| `/admin/anfragen`, `/admin/anfragen/[id]` | (account) | Prüfung mit Vorschau aus `/admin/anfragen/[id]/kacheln` |
+| `/admin/challenges`, `/admin/challenges/[id]` | (account) | alle Challenges verwalten |
 
 **Entscheidungen beim Bau:**
 
+- **Öffentlich und Konto** (entschieden am 28.11.2026): Landingpage und Web-App bleiben eine App auf einem Server, getrennt wird über die Seiten. `(public)` braucht kein Konto. Ohne Sitzungs-Cookie fragt der Server dort nicht bei Supabase Auth nach, und Gäste bekommen `Cache-Control: public` (`/` 60, `/challenge/[id]` 120 Sekunden). Alles in `(account)` prüft `hooks.server.ts` vor jeder Anfrage über `$lib/server/zugang.ts`: ohne Konto eine Weiterleitung nach `/anmelden?weiter=…`, für Formulare mit `use:enhance` als Ergebnis, das SvelteKit ausführt, ohne E-Mail 403. Die Prüfung sitzt im Hook statt in einer `+layout.server.ts`, weil Layout-Loads weder Formularaktionen (die laufen vorher) noch `+server`-Endpunkte schützen. Ausnahme ist nur `/anfragen`: Die Seite erklärt Gästen selbst, warum es ein Konto braucht, und behält `#ags=`. Admin und zweiten Faktor prüft weiter `(account)/admin/+layout.server.ts`, Rechte prüft die Datenbank. Neben den Gruppen liegen nur `/anmelden`, `/abmelden` und `/auth`. Ein Test (`zugang.test.ts`) schlägt fehl, wenn eine neue Seite außerhalb der Gruppen landet.
 - **Admins nach Art der Sitzung** (`game.admin_via`): `web` mit bestätigtem zweitem Faktor (`aal2`), `mfa` mit eingerichtetem Faktor, aber ohne Bestätigung in dieser Sitzung (darf nichts), `app` für Admins ohne Faktor, die wie bisher in der App Kurztests anlegen. Funktionen nur für die Web-App verlangen `web`.
 - **Anlegen in drei Schritten des Jobs** (`job_task`): `preview`, `create` und `tiles` (Umrisse in den Speicher). Scheitert das Hochladen, bleibt die Challenge angelegt und nur `tiles` wird wiederholt.
 - **Grundkarte für die Entwicklung:** ein regionaler Auszug (`web/static/karte/dev.pmtiles`, etwa 20 MB, Werne und Umgebung, nicht im Git), Glyphen und Symbole liegen im Repository. Auf dem Server kommt der Deutschland-Auszug unter `PUBLIC_BASEMAP` dazu.

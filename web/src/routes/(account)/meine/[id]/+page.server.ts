@@ -1,7 +1,7 @@
 import { redirect } from "@sveltejs/kit";
 import { asFail, requireUser, rpc } from "$lib/server/db";
 import { loadRequest } from "$lib/server/requests";
-import type { ChallengePage } from "../../challenge/[id]/+page.server";
+import type { ChallengePage } from "../../../(public)/challenge/[id]/+page.server";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async (event) => {
