@@ -1,6 +1,6 @@
 # Mitmach-Challenge: Technisches Konzept
 
-**Stand:** 28.11.2026, Kurztest gebaut (Supabase in der Cloud, Edge Functions, iOS-App; siehe „Gebaut für den Kurztest“), Ring zählt zwischen den Antworten weiter, Kacheln sind regelmäßige Sechsecke statt H3 (siehe „Kachelraster“), Teamminuten zählen nur für die Kachel mit den meisten Sekunden der Minute (siehe „Datenmodell“; beides am 28.11. in die Cloud eingespielt), App sagt „gesäubert“ statt „gepflegt“
+**Stand:** 28.11.2026, Kurztest gebaut (Supabase in der Cloud, Edge Functions, iOS-App; siehe „Gebaut für den Kurztest“), Ring zählt zwischen den Antworten weiter, Kacheln sind regelmäßige Sechsecke statt H3 (siehe „Kachelraster“), Teamminuten zählen nur für die Kachel mit den meisten Sekunden der Minute (siehe „Datenmodell“; beides am 28.11. in die Cloud eingespielt), App sagt „gesäubert“ statt „gepflegt“, Demo-Challenge „Demo Werne“ mit Vorlage „Demo“ in der Cloud (siehe „Demo-Challenge“)
 
 Ergänzt das [Gamification-Konzept](konzept.md). Die Spielregeln stehen dort, hier steht, wie sie gebaut werden. Was sich durch die Technik am Gamification-Konzept ändert, steht unter „Abweichungen“. Alle Zahlen sind wie dort Startwerte.
 
@@ -110,36 +110,38 @@ Im Gamification-Konzept sieht man die eigenen Kacheln und die des eigenen Teams 
 
 **Vorlagen** (`rules` je Challenge, Zeiten in Sekunden):
 
-| Regel | Schlüssel | Kommune, 21 Tage | Kurztest vor Ort |
-|---|---|---|---|
-| Kacheln | `tiles` | nur bebautes Gebiet | alle im Kreis |
-| Kantenlänge der Kacheln | `tile_edge_m` | 75 m | 75 m |
-| Mindestzeit je Kachel | `min_tile_seconds` | 10 Minuten | 3 Minuten |
-| Topf | `pot_start`, `pot_step`, `pot_interval`, `pot_max` | Start 15, 2 je Tag, höchstens 30 | Start 15, 2 je 10 Minuten, höchstens 30 |
-| Verblassen | `fade_strong`, `fade_open` | kräftig 7 Tage, offen nach 15 | kräftig 30 Minuten, offen nach 60 |
-| Fenster für die Teamfarbe | `team_window` | 15 Tage | 60 Minuten |
-| Runde | `round_min`, `round_max`, `idle_end` | 10 Minuten bis 3 Stunden, Ende nach 20 Minuten Stillstand | 3 Minuten bis 3 Stunden, Ende nach 10 Minuten |
-| Tempo | `speed_min_kmh`, `speed_max_kmh` | 0,5 bis 4 km/h | gleich |
-| Sackfoto | `photo_required` | Pflicht | Pflicht, damit der Ablauf mitgetestet wird |
-| Gegencheck | `report_after` | Konto ab 7 Tagen mit Wertungen an 3 Tagen | sofort |
-| Fremde Wertungen sichtbar | `foreign_delay` | nach Rundenende, frühestens nach 30 Minuten | sofort |
-| Farbe und Name öffentlich | `public_team_min` | ab 5 Mitgliedern | ab 1 |
-| „Gerade aktiv“ | `active_min` | ab 3 Personen | ab 1 |
-| Sichtbarkeit | `visibility` | öffentlich | mit Einladungscode |
-| Dauer ohne festes Ende | `duration_seconds` | 21 Tage | 4 Stunden |
-| Topf nach einer Wertung | `pot_after_score` | 0 | 0 |
-| Topfstufen auf der Karte | `pot_level_ratios` | ab 40 und 80 % von `pot_max` | gleich |
-| Lagefaktor | `location_counts`, `location_factors` | ab 3 Orten ×1,5, ab 10 ×2 | gleich |
-| Stillstand, Lücke, Genauigkeit | `still_max_seconds`, `gap_max_seconds`, `accuracy_max_m` | 3 Minuten, 2 Minuten, 50 m | gleich |
-| Simulierte Standorte zählen | `simulated_counts` | nein | ja, für den Simulator |
-| Sammelzeit je Tag | `daily_max_seconds` | 4 Stunden | gleich |
-| Puffer und Sendetakt | `track_buffer_seconds`, `send_interval_seconds` | 15 Minuten, 30 Sekunden | 15 Minuten, 15 Sekunden |
-| Säcke | `bags_max`, `bags_hint_min` | bis 3, Hinweis ab 2 | gleich |
-| Umkämpft | `contested_ratio` | ab 67 % der Minuten des Besitzers | gleich |
-| Teamwechsel | `team_changes_max` | 1 | 3 |
-| Teamfarben nur einmal | `unique_team_colors` | nein | ja |
-| Fremde erst nach Rundenende | `foreign_after_round_end` | ja | nein |
-| OSM-Stand | `osm_date` | 1.11.2026 | aktuell |
+| Regel | Schlüssel | Kommune, 21 Tage | Kurztest vor Ort | Demo |
+|---|---|---|---|---|
+| Kacheln | `tiles` | nur bebautes Gebiet | alle im Kreis | alle im Kreis |
+| Kantenlänge der Kacheln | `tile_edge_m` | 75 m | 75 m | 75 m |
+| Mindestzeit je Kachel | `min_tile_seconds` | 10 Minuten | 3 Minuten | 3 Minuten |
+| Topf | `pot_start`, `pot_step`, `pot_interval`, `pot_max` | Start 15, 2 je Tag, höchstens 30 | Start 15, 2 je 10 Minuten, höchstens 30 | Start 15, 1 je Tag, höchstens 30 |
+| Verblassen | `fade_strong`, `fade_open` | kräftig 7 Tage, offen nach 15 | kräftig 30 Minuten, offen nach 60 | kräftig 3 Tage, offen nach 7 |
+| Fenster für die Teamfarbe | `team_window` | 15 Tage | 60 Minuten | 7 Tage |
+| Runde | `round_min`, `round_max`, `idle_end` | 10 Minuten bis 3 Stunden, Ende nach 20 Minuten Stillstand | 3 Minuten bis 3 Stunden, Ende nach 10 Minuten | wie Kurztest |
+| Tempo | `speed_min_kmh`, `speed_max_kmh` | 0,5 bis 4 km/h | gleich | gleich |
+| Sackfoto | `photo_required` | Pflicht | Pflicht, damit der Ablauf mitgetestet wird | Pflicht |
+| Gegencheck | `report_after` | Konto ab 7 Tagen mit Wertungen an 3 Tagen | sofort | sofort |
+| Fremde Wertungen sichtbar | `foreign_delay` | nach Rundenende, frühestens nach 30 Minuten | sofort | sofort |
+| Farbe und Name öffentlich | `public_team_min` | ab 5 Mitgliedern | ab 1 | ab 3 |
+| „Gerade aktiv“ | `active_min` | ab 3 Personen | ab 1 | ab 1 |
+| Sichtbarkeit | `visibility` | öffentlich | mit Einladungscode | mit Einladungscode |
+| Dauer ohne festes Ende | `duration_seconds` | 21 Tage | 4 Stunden | 35 Tage (14 zurück, 21 voraus) |
+| Topf nach einer Wertung | `pot_after_score` | 0 | 0 | 0 |
+| Topfstufen auf der Karte | `pot_level_ratios` | ab 40 und 80 % von `pot_max` | gleich | gleich |
+| Lagefaktor | `location_counts`, `location_factors` | ab 3 Orten ×1,5, ab 10 ×2 | gleich | gleich |
+| Stillstand, Lücke, Genauigkeit | `still_max_seconds`, `gap_max_seconds`, `accuracy_max_m` | 3 Minuten, 2 Minuten, 50 m | gleich | gleich |
+| Simulierte Standorte zählen | `simulated_counts` | nein | ja, für den Simulator | ja |
+| Sammelzeit je Tag | `daily_max_seconds` | 4 Stunden | gleich | gleich |
+| Puffer und Sendetakt | `track_buffer_seconds`, `send_interval_seconds` | 15 Minuten, 30 Sekunden | 15 Minuten, 15 Sekunden | 15 Minuten, 15 Sekunden |
+| Säcke | `bags_max`, `bags_hint_min` | bis 3, Hinweis ab 2 | gleich | gleich |
+| Umkämpft | `contested_ratio` | ab 67 % der Minuten des Besitzers | gleich | gleich |
+| Teamwechsel | `team_changes_max` | 1 | 3 | 3 |
+| Teamfarben nur einmal | `unique_team_colors` | nein | ja | ja |
+| Fremde erst nach Rundenende | `foreign_after_round_end` | ja | nein | nein |
+| OSM-Stand | `osm_date` | 1.11.2026 | aktuell | aktuell |
+
+„Demo“ ist die Vorlage für die Demo-Challenge (siehe „Demo-Challenge“): eine Karte, die nach laufendem Spiel aussieht und einige Tage nach dem Auffrischen lebendig bleibt. Sie steht nicht in `game.rule_template` (das bräuchte eine Migration), sondern als Überschreibungen der Vorlage `kurztest` in `supabase/demo/rules.json`; in `challenge.template` steht deshalb `kurztest`. Kräftig 3 Tage, offen nach 7 und das Fenster von 7 Tagen tragen die Reviere über Tage, der Topf mit 1 je Tag hält offene Kacheln nach dem Verblassen klein und lässt unberührte bis 30 wachsen. `public_team_min` 3 entspricht dem kleinsten Demo-Team.
 
 ## iOS-App
 
@@ -204,6 +206,19 @@ Stand 28.11.2026, nachts. Alles in `supabase/` ist in der Cloud eingespielt.
 - **Im Simulator durchgespielt** (Cloud, simulierter Spaziergang): anonym anmelden, Alter bestätigen, mit Code beitreten, Admin startet die Challenge, Runde mit Wertung nach 3 Minuten (+21 = Grundwert 5 + Topf 15,7 × 1), Runde beenden, App neu starten und die wartende Runde fortsetzen, Ersatzfoto hochladen, Menge und Wohin samt Hinweis ab zwei Säcken, Ergebnis, Team gründen, Ranglisten. Nicht geprüft: echtes iPhone, Kamera, Hintergrund bei gesperrtem Bildschirm, Realtime zwischen Geräten. Nach der Umstellung auf Sechsecke lief derselbe Ablauf am 28.11. lokal noch einmal durch (Challenge über die lokale Edge Function angelegt, 55 spielbare Sechsecke, Beitritt, Karte, Runde, Wertung nach 3 Minuten mit +21, Sackfoto, Ergebnis); die Migration wurde zusätzlich auf einem Stand mit einer H3-Challenge eingespielt, so wie sie in der Cloud ankommt.
 - **Challenge für Sonntag:** „Kurztest Landhaus Holthausen“, 500 m, Vorlage `kurztest`, Ende 29.11. 12:00, als Entwurf ohne Mitglieder. Sie wurde am 28.11. mit Timothys Freigabe in der Cloud durch eine neue Challenge mit Sechsecken ersetzt (85 Kacheln, davon 55 im Kreis spielbar; die erste mit H3-Kacheln wurde über `delete_challenge` gelöscht), nachdem Migration `20261128120000` und `create_challenge` eingespielt waren. Ersteller und Mitgliedschaft des Anlegekontos sind entfernt, niemand ist Admin; wer sie starten will, setzt sich per `scripts/admin-setzen.sh` selbst. Für echte Runden ist dort `simulated_counts` abgeschaltet, nur die Vorlage erlaubt simulierte Standorte fürs Testen im Simulator. Starten in der App unter „Ich“ → Admin → „Jetzt starten“, das feste Ende bleibt.
 - **Nicht gebaut** (wie geplant): Gegencheck, Topf teilen um Mitternacht, Abzeichen, E-Mail-Verknüpfung, eigene Grundkarte, Android, `admin_log`, „Gerade aktiv“ in der App, Vorschau der Kacheln vor dem Start.
+
+## Demo-Challenge
+
+Angelegt am 28.11.2026 in der Cloud, damit nach der Verteilung per TestFlight niemand vor einer leeren Karte steht: „Demo Werne“, 1 km um das Landhaus (Mittelpunkt aus der Sonntags-Challenge gelesen), 265 Kacheln, davon 211 spielbar, Vorlage „Demo“ (siehe Vorlagen). Die Sonntags-Challenge bleibt davon unberührt.
+
+- **Teams:** Grüne Füchse (Grün, 4), Krümelkommando (Magenta, 3), Sack & Pack (Koralle, 6), Lippe-Libellen (Blau, 5), Zangenbande (Lila, 8), dazu vier Einzelne im offenen Team. Türkis, Schiefer und Rot bleiben für echte Teams frei. Drei Demo-Konten haben der Personenrangliste nicht zugestimmt.
+- **Beitreten:** mit dem Einladungscode der Challenge ins offene Team, mit einem Teamcode direkt ins Team. Beide zeigt `scripts/demo.sh codes`.
+- **Karte:** fünf Reviere rund um das Landhaus, jedes mit kräftigem Kern, blassem Rand und Lücken; an den Grenzen sammeln zwei Teams im Fenster, dort sind Kacheln umkämpft (rund zehn, sichtbar nur auf der Teamkarte der beteiligten Teams). Mitte und einzelne Kacheln draußen sind gesäubert, am Rand und in den Lücken liegen offene Kacheln mit großem Topf, verblasste mit kleinem.
+- **Entstehung über die Regelfunktionen:** `supabase/demo/refresh.sql` plant Besuche je Kachel, bündelt sie zu Runden der Demo-Konten (tagsüber, je Person ohne Überschneidung) und spielt sie in zeitlicher Reihenfolge nach wie `send_track`: `game.add_collect`, ab der Mindestzeit `game.score_tile` (Topf, Lagefaktor, `game.update_owner`, `game.release_due`). Danach gelten die Runden wie mit `finish_round`, nur ohne Sackfoto. Teams, Profile und Mitgliedschaften entstehen über `confirm_age`, `set_profile`, `join_challenge`, `create_team` und `admin_start_challenge` mit der Nutzer-ID in `request.jwt.claims` (`supabase/demo/setup.sql`). Von Hand gesetzt sind nur Start und Ende der Challenge und der Abschluss der Runden.
+- **Vergangene Zeiten:** Die Regelfunktionen rechnen mit dem übergebenen Zeitpunkt statt `now()` (Topf, Tag, Fenster der Teamminuten, Freigabe), nur `updated_at` und die Frist von `release_due` nehmen `now()`, das schadet nicht. `game.recompute_tile` setzt eine Kachel ohne Wertungen auf den Starttopf zum Start der Challenge zurück. `supabase/demo/check.sql` rechnet das nach: Topf jeder Wertung aus der vorigen, Teamfarbe und „umkämpft“ aus `game.team_minutes` zum Zeitpunkt der letzten Wertung, öffentlicher Stand gleich dem eigenen, Wertung erst nach der Mindestzeit; am 28.11. ohne Abweichung.
+- **Skript:** `scripts/demo.sh anlegen` (Demo-Konten über die Admin-API, Challenge über die Edge Function `create_challenge`, Teams, Auffrischen), `auffrischen` (alles relativ zu jetzt neu: Start vor 14, Ende in 21 Tagen), `prüfen` (Sichten als Demo-Mitglied und als frisches Konto, dazu die Nachrechnung), `codes` und `löschen` (Challenge über `delete_challenge`, dann alle Demo-Konten). Ohne die Sonntags-Challenge braucht `anlegen` die Lage als `--lage BREITE,LÄNGE`.
+- **Demo-Konten:** `demo-leitung@` und `demo-01@` bis `demo-30@demo.stadtsammeln.invalid`, mit `app_metadata.demo`, ohne Passwort. Für die Edge Functions bekommt `demo-leitung` kurz die Rolle Admin und ein Zufallspasswort, danach ist es wieder Spieler und kein Mitglied. Den Dienstschlüssel holt das Skript per CLI und gibt ihn nur über Prozess-Substitution an `curl`. Keine Koordinaten in Dateien oder Ausgaben: Die Reviere stehen als Richtung und Abstand vom Mittelpunkt in `refresh.sql`, Lage und Kacheln kommen aus der Datenbank.
+- **Auffrischen löscht auch echte Runden** in der Demo-Challenge (samt Sackfotos), Teams und Mitgliedschaften echter Konten bleiben. Kurz vor dem gemeinsamen Spielen auffrischen, danach nicht mehr. Ohne Auffrischen verblasst die Karte: nach drei Tagen sind die kräftigen Kacheln blass, nach sieben ist von den Demo-Konten nichts mehr zu sehen.
 
 ## Betrieb und Datenschutz
 
