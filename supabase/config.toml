@@ -415,3 +415,13 @@ enabled = true
 # declarative_schema_path = "./database"
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
+
+# Edge Functions prüfen das Token selbst über die Datenbank (public.is_admin),
+# damit sie mit alten und neuen JWT-Schlüsseln gleich funktionieren.
+[functions.create_challenge]
+enabled = true
+verify_jwt = false
+
+[functions.delete_challenge]
+enabled = true
+verify_jwt = false

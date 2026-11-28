@@ -13,3 +13,6 @@ DerivedData/
 xcuserdata/
 
 .DS_Store
+
+# iOS: Schlüssel und URL, erzeugt von scripts/ios-config.sh
+ios/Config/Secrets.xcconfig
