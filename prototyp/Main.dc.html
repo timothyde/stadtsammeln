@@ -491,17 +491,17 @@ class Component extends DCLogic {
     const k = cap ? 'uns' : h.kind;
     const names = { spiel: 'Spielplatz Körnerstraße', halt: 'Haltestelle Venloer Str./Gürtel', neben: 'Ecke Körner-/Wahlenstraße', schul: 'Wahlenstraße' };
     const D = {
-      uns: ['Eure Kachel', 'Lauftreff Ehrenfeld · kräftig', 'Gepflegt', 'noch 9 Tage', 4, 1, 'Gepflegt hält 15 Tage, ab Tag 8 wird die Farbe blass.'],
-      unsBlass: ['Eure Kachel', 'Lauftreff Ehrenfeld · blass', 'Gepflegt', h.id === 'schul' ? 'noch 4 Tage' : 'noch 2 Tage', 26, 1, 'Eine Runde hier hält sie für euch.'],
+      uns: ['Eure Kachel', 'Lauftreff Ehrenfeld · kräftig', 'Gesäubert', 'noch 9 Tage', 4, 1, 'Als gesäubert zählt sie 15 Tage, ab Tag 8 wird die Farbe blass.'],
+      unsBlass: ['Eure Kachel', 'Lauftreff Ehrenfeld · blass', 'Gesäubert', h.id === 'schul' ? 'noch 4 Tage' : 'noch 2 Tage', 26, 1, 'Eine Runde hier hält sie für euch.'],
       sie: ['Kachel der Gassi-Runde', 'Gassi-Runde Lindenthal', 'Teamminuten', 'Gassi 34 · ihr 0', 6, 1, 'Die Farbe bekommt das Team mit den meisten Teamminuten in 15 Tagen.'],
       sieBlass: ['Kachel der Gassi-Runde', 'Gassi-Runde Lindenthal · blass', 'Teamminuten', 'Gassi 12 · ihr 0', 20, 1, 'Noch zwei Runden, dann gehört sie euch.'],
       kampfSie: ['Umkämpfte Kachel', 'umkämpft · Gassi-Runde führt', 'Teamminuten', 'Gassi 30 · ihr 22', 18, 1.5, 'Zehn Minuten Sammeln holen sie zu euch zurück.'],
       kampfUns: ['Umkämpfte Kachel', 'umkämpft · ihr führt knapp', 'Teamminuten', 'ihr 26 · Gassi 21', 12, 1.5, 'Ihr führt knapp. Eine Runde sichert sie.'],
-      gepflegt: ['Kachel des offenen Teams', 'gepflegt · ohne Teamfarbe', 'Gepflegt', 'noch 6 Tage', 8, 1, 'Wer ohne Team sammelt, hält Kacheln neutral. Eine Runde färbt sie für euch.'],
+      gepflegt: ['Kachel des offenen Teams', 'gesäubert · ohne Teamfarbe', 'Gesäubert', 'noch 6 Tage', 8, 1, 'Wer ohne Team sammelt, hält Kacheln neutral. Eine Runde färbt sie für euch.'],
       offen: ['Offene Kachel', h.topf >= 24 ? 'offen · Topf voll' : 'offen', 'Zuletzt', h.topf >= 24 ? 'vor 3 Wochen' : 'vor ' + Math.max(2, Math.round(h.topf / 2)) + ' Tagen', h.topf, h.id === 'halt' ? 2 : 1, 'Je länger niemand hier war, desto mehr bringt sie.']
     };
     let d = D[k];
-    if (cap) d = ['Eure Kachel', 'Lauftreff Ehrenfeld · gerade gewertet', 'Gepflegt', 'noch 15 Tage', 0, 1, 'Gerade von dir gewertet. Der Topf füllt sich wieder.'];
+    if (cap) d = ['Eure Kachel', 'Lauftreff Ehrenfeld · gerade gewertet', 'Gesäubert', 'noch 15 Tage', 0, 1, 'Gerade von dir gewertet. Der Topf füllt sich wieder.'];
     const lage = d[5] === 2 ? ' · belebt' : d[5] === 1.5 ? ' · gemischt' : '';
     const topfPts = Math.round(d[4] * d[5]);
     const topfStr = d[5] > 1 ? d[4] + ' × ' + String(d[5]).replace('.', ',') : String(d[4]);

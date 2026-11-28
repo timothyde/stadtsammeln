@@ -9,7 +9,7 @@ Arbeitstitel für die Mitmach-Challenge, entstanden auf dem AI for Good Retreat 
 | Ordner | Inhalt |
 |---|---|
 | `unterlagen/` | [Gamification-Konzept](unterlagen/konzept.md) (Teams, Kacheln, Wertung, Gegencheck, Datenschutz; Fassung 2 nach einem Rat aus Verteidiger und fünf Kritikern), [technisches Konzept](unterlagen/technik.md) (Architektur, Datenmodell, Challenges, Fahrplan), [Protokoll des Rats](unterlagen/rat-protokoll.md) und [Recherche](unterlagen/recherche.md) zu ähnlichen Apps |
-| `prototyp/` | Quelle des [klickbaren Prototyps des Startbildschirms](https://claude.ai/artifact/Srix2UzQBzSLTPiUT7yGSh) vom 27.11.2026 (Design-Artifact: `Main.dc.html` mit `canvas.json`) |
+| `prototyp/` | Quelle des [klickbaren Prototyps](https://claude.ai/artifact/Srix2UzQBzSLTPiUT7yGSh) (Design-Artifact mit `canvas.json`): Seite „Startbildschirm“ vom 27.11.2026 (`Main.dc.html`) und Seite „Erststart“ vom 28.11.2026 (`Erststart.dc.html` zum Durchklicken, dazu je Bildschirm eine Tafel `E*.dc.html`) |
 | `supabase/` | Migrationen (Schema `game`, Regeln als SQL, Sichten, Speicher, Cron), Edge Functions `create_challenge` und `delete_challenge`, Prüfung der Wertung in `checks/scoring.sql` |
 | `ios/` | SwiftUI-App (XcodeGen-Projekt `project.yml`, erzeugtes `Stadtsammeln.xcodeproj`) |
 | `scripts/` | `ios-config.sh` (Verbindung für die App), `admin-setzen.sh` (Admin-Rolle) |
