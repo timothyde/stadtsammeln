@@ -35,11 +35,11 @@ Für jedes iPhone (auch die der anderen):
 3. In Xcode oben das iPhone als Ziel wählen und ⌘R drücken. Xcode registriert das Gerät im Entwicklerkonto. Mit einem kostenlosen Apple-Konto geht das für höchstens drei Geräte, und die App läuft nur sieben Tage.
 4. Beim ersten Start auf dem iPhone: Einstellungen → Allgemein → VPN & Geräteverwaltung → Entwickler-App → „Vertrauen“.
 
-Zum Spielen braucht jede Person den Einladungscode der Challenge. Admin wird man, indem man die Nutzer-ID aus der App (Beitrittsbildschirm oder „Ich“) an `scripts/admin-setzen.sh <nutzer-id>` gibt.
+Öffentliche Challenges findet die App beim ersten Start über den Standort oder den Ort, für private braucht es den Einladungscode („Ich habe einen Einladungscode“). Admin wird man, indem man die Nutzer-ID aus der App (Code-Bildschirm im Erststart oder „Ich“) an `scripts/admin-setzen.sh <nutzer-id>` gibt.
 
 ## Demo-Challenge
 
-„Demo Werne“ ist eine Challenge über ganz Werne (Stadtgrenze, nur bebaute Kacheln) mit fünf ausgedachten Teams und zwei Wochen Spiel, damit die Karte nach der Verteilung nicht leer ist. Zwei Reviere liegen am Treffpunkt, dem Landhaus. Beitreten mit dem Einladungscode, direkt in ein Team mit dessen Teamcode:
+„AI For Good Retreat Challenge“ (bis 28.11.2026 „Demo Werne“) ist eine öffentliche Challenge über ganz Werne (Stadtgrenze, nur bebaute Kacheln), die der Erststart per Standort und unter „Werne“ findet, mit fünf ausgedachten Teams und zwei Wochen Spiel, damit die Karte nach der Verteilung nicht leer ist. Zwei Reviere liegen am Treffpunkt, dem Landhaus. Beitreten mit dem Einladungscode, direkt in ein Team mit dessen Teamcode:
 
 ```
 scripts/demo.sh codes          # Einladungscode und Teamcodes

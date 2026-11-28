@@ -42,8 +42,10 @@
 	<array>
 		<string>location</string>
 	</array>
+	<key>UIUserInterfaceStyle</key>
+	<string>Light</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Während einer Runde zählt die App, wie lange du in welchem Sechseck sammelst. Dafür geht deine Strecke an unseren Server. Außerhalb einer Runde zeigt sie nur deinen Punkt auf der Karte.</string>
+	<string>Damit die App das Challenge-Gebiet an deinem Ort findet und beim Sammeln zählt, in welchem Sechseck du bist.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Am Ende einer Runde fotografierst du deinen Sack. Erst mit Foto zählt die Runde.</string>
 	<key>SupabaseURL</key>

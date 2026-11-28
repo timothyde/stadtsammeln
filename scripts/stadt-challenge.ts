@@ -9,8 +9,9 @@
 // (mit Koordinaten, nur zum Weiterreichen in eine Pipe, nicht in Dateien oder Logs).
 //
 // Body wie bei create_challenge, nur mit Gemeindeschlüssel statt Mittelpunkt und Radius:
-//   {name, ags, template?, overrides?, starts_at?, ends_at?, timezone?}
-// ags ist der amtliche Gemeindeschlüssel (Werne: 05978040). Der Mittelpunkt ist der Ort mit dem
+//   {name, ags, template?, overrides?, starts_at?, ends_at?, timezone?, visibility?}
+// ags ist der amtliche Gemeindeschlüssel (Werne: 05978040). visibility ist "public" oder "invite",
+// ohne Angabe gilt die Vorlage, sonst "invite". Der Mittelpunkt ist der Ort mit dem
 // Namen der Kommune (place=town/city/village), sonst die Mitte der Grenze. radius_m der Challenge
 // ist der größte Abstand vom Mittelpunkt zur Grenze, höchstens 5 km; die App braucht ihn nur für
 // den Kartenausschnitt.
@@ -30,6 +31,7 @@ type Body = {
   starts_at?: string;
   ends_at?: string;
   timezone?: string;
+  visibility?: string;
 };
 
 function env(name: string): string {
@@ -49,6 +51,9 @@ const ags = (body.ags ?? "").trim();
 const template = body.template ?? "kommune_21";
 if (name.length < 3) fail("Der Name braucht mindestens 3 Zeichen.");
 if (!/^[0-9]{8}$/.test(ags)) fail("Der Gemeindeschlüssel braucht 8 Ziffern.");
+if (body.visibility !== undefined && body.visibility !== "public" && body.visibility !== "invite") {
+  fail('visibility ist "public" oder "invite".');
+}
 
 const probe = Deno.args.includes("--probe");
 const url = env("SUPABASE_URL");
@@ -105,6 +110,9 @@ const rpc = await fetch(`${url}/rest/v1/rpc/admin_create_challenge`, {
       starts_at: body.starts_at ?? null,
       ends_at: body.ends_at ?? null,
       timezone: body.timezone ?? "Europe/Berlin",
+      // Ohne das Feld nimmt admin_create_challenge die Vorlage oder "invite". So entstand die
+      // Demo Werne als invite, obwohl scripts/demo.sh "public" schickt.
+      visibility: body.visibility ?? null,
       osm_date: osmDate,
       osm_fetched_at: new Date().toISOString(),
       tiles,

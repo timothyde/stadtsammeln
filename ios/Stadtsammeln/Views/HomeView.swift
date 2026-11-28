@@ -1,127 +1,541 @@
 import CoreLocation
 import SwiftUI
 
-/// Start: dunkle Kopfzeile mit Stand der Challenge, darunter die Karte.
+/// Start wie in `prototyp/Main.dc.html`: dunkle Kopfkarte, „Euer Revier“ mit Karte und Legende,
+/// nächster Zug, eigene Zahlen, „Verblasst bald“. Alle Werte kommen vom Server.
 struct HomeView: View {
   @Environment(AppModel.self) private var app
+  let onTeam: () -> Void
+  let onStart: () -> Void
+
   @State private var selected: String?
+  @State private var bigMap = false
+  @State private var mapCenter: CLLocationCoordinate2D?
+  @State private var welcome: String?
 
   var body: some View {
-    VStack(spacing: 0) {
-      HeaderView()
-      ZStack(alignment: .bottom) {
-        if let c = app.current {
-          TileMapView(features: app.tileFeatures(selected: selected),
-                      center: CLLocationCoordinate2D(latitude: c.lat, longitude: c.lon),
-                      radius: Double(c.radiusM),
-                      showsUser: app.location.isAllowed) { tileKey in
-            selected = tileKey
-          }
-          .ignoresSafeArea(edges: .horizontal)
+    ScrollView {
+      VStack(alignment: .leading, spacing: 0) {
+        // „Willkommen, …“ als Zeile über der Kopfkarte, die wieder einklappt. Als Überlagerung
+        // über der Tableiste wie im Prototyp verdeckte sie „Dein nächster Zug“.
+        if let welcome {
+          ToastView(text: "Willkommen, \(welcome)")
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 12)
+            .transition(.move(edge: .top).combined(with: .opacity))
         }
-        VStack(spacing: 8) {
-          if let pending = app.pendingRound {
-            PendingRoundBanner(round: pending)
-          }
-          if selected == nil { NextMoveCard() }
+        if let pending = app.pendingRound {
+          PendingRoundBanner(round: pending).padding(.bottom, 12)
         }
-        .padding(12)
+        HeaderCard(onTeam: onTeam)
+        if let e = app.lastError {
+          Text(e).font(.system(size: 12)).foregroundStyle(Palette.error).padding(.top, 8).padding(.horizontal, 2)
+        }
+        revier
+        nextMoves
+        meSection
+        fading
       }
+      .padding(.horizontal, 16)
+      .padding(.top, 12)
+      .padding(.bottom, 28)
     }
+    .background(Palette.background)
+    .refreshable { await app.refresh() }
     .sheet(isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
-      if let tileKey = selected {
-        TileSheet(tileKey: tileKey) { selected = nil }
-          .presentationDetents([.height(360), .medium])
-          .environment(app)
+      if let key = selected {
+        TileSheet(tileKey: key, close: { selected = nil }, start: {
+          selected = nil
+          onStart()
+        })
+        .environment(app)
+        .presentationCornerRadius(26)
+        .presentationDragIndicator(.visible)
       }
     }
-    .onAppear { app.location.requestPermission() }
+    .fullScreenCover(isPresented: $bigMap) {
+      BigMapView(close: { bigMap = false }, start: onStart).environment(app)
+        // Verblassen und Töpfe ändern sich mit der Zeit ohne Meldung, beim Öffnen frisch laden.
+        .task { await app.refresh() }
+    }
+    .animation(.spring(response: 0.4, dampingFraction: 0.8), value: welcome)
+    .task {
+      if mapCenter == nil { mapCenter = startCenter() }
+      if let name = app.welcome {
+        app.welcome = nil
+        welcome = name
+        try? await Task.sleep(for: .seconds(2.7))
+        welcome = nil
+      }
+    }
+  }
+
+  /// Ausschnitt der Startkarte: wie im Prototyp etwa sechs Kachelreihen hoch, damit einzelne
+  /// Kacheln unter dem Standortpunkt erkennbar bleiben. Die Kantenlänge kommt aus challenge.rules.
+  private func startRadius(_ c: MyChallenge) -> Double {
+    let area = Double(c.radiusM)
+    guard let edge = c.rules?.tileEdgeM, edge > 0 else { return min(area, 600) }
+    return min(area, edge * 5)
+  }
+
+  /// Mittelpunkt der Karte: der eigene Standort, wenn er im Gebiet liegt, sonst die Mitte der Challenge.
+  private func startCenter() -> CLLocationCoordinate2D? {
+    guard let c = app.current else { return nil }
+    let mid = CLLocation(latitude: c.lat, longitude: c.lon)
+    if let me = app.location.lastLocation, me.distance(from: mid) < Double(c.radiusM) {
+      return me.coordinate
+    }
+    return mid.coordinate
+  }
+
+  // MARK: Euer Revier
+
+  private var inTeam: Bool { app.header?.teamIsOpen == false && app.header?.teamId != nil }
+
+  private var revier: some View {
+    let own = app.mapTeam.values.filter { $0.ours == true && $0.state != "open" }.count
+    let contested = app.mapTeam.values.filter { $0.contested == true }.count
+    return VStack(alignment: .leading, spacing: 0) {
+      HStack(alignment: .firstTextBaseline) {
+        SectionTitle(inTeam ? "Euer Revier" : "Karte")
+        Spacer()
+        Text(inTeam ? "\(Format.tiles(own)) · \(contested) umkämpft"
+             : (app.mapOwn.count == 1 ? "1 eigene Kachel" : "\(app.mapOwn.count) eigene Kacheln"))
+          .font(.system(size: 12)).foregroundStyle(Palette.muted)
+      }
+      .padding(.top, 24)
+      .padding(.bottom, 10)
+      .padding(.horizontal, 2)
+      if let c = app.current {
+        ZStack(alignment: .topTrailing) {
+          TileMapView(features: app.tileFeatures(selected: selected),
+                      center: mapCenter ?? CLLocationCoordinate2D(latitude: c.lat, longitude: c.lon),
+                      radius: startRadius(c),
+                      showsUser: app.location.isAllowed) { key in
+            selected = key
+          }
+          Button { bigMap = true } label: {
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
+              .font(.system(size: 14, weight: .semibold))
+              .foregroundStyle(Palette.text)
+              .frame(width: 36, height: 36)
+              .background(.white.opacity(0.92), in: RoundedRectangle(cornerRadius: 10))
+          }
+          .padding(8)
+          .accessibilityLabel("Karte groß")
+        }
+        .frame(height: 236)
+        .background(Palette.mapBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Palette.border))
+      }
+      MapLegend().padding(.top, 8).padding(.horizontal, 2)
+    }
+  }
+
+  // MARK: Dein nächster Zug
+
+  private var nextMoves: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      SectionTitle("Dein nächster Zug").padding(.top, 18).padding(.bottom, 2).padding(.horizontal, 2)
+      let status = app.header?.status ?? app.current?.status
+      if status != "running" {
+        Text(status == "ended" ? "Die Challenge ist vorbei." : "Die Challenge hat noch nicht begonnen. Runden zählen ab dem Start.")
+          .bodyText(13)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .card(padding: 14)
+      } else {
+        let moves = Move.pick(app)
+        if moves.isEmpty {
+          Text("Starte unten eine Runde, dann zeigt die Karte, was ihr schon gesäubert habt.")
+            .bodyText(13)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card(padding: 14)
+        }
+        ForEach(moves, id: \.key) { m in
+          Button { selected = m.key } label: { MoveRow(move: m) }
+            .buttonStyle(.plain)
+        }
+      }
+    }
+  }
+
+  // MARK: Du
+
+  private var meSection: some View {
+    let h = app.header
+    return VStack(alignment: .leading, spacing: 0) {
+      SectionTitle("Du in der Challenge").padding(.top, 14).padding(.bottom, 10).padding(.horizontal, 2)
+      LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+        FactTile(label: "Deine Punkte", value: Format.thousands(h?.myPoints ?? 0))
+        FactTile(label: "Deine Kacheln", value: "\(h?.myTiles ?? 0)")
+        FactTile(label: "Säcke", value: Format.number(h?.myBags ?? 0))
+        FactTile(label: "Gerade unterwegs", value: "\(h?.activeNow ?? 0)")
+      }
+      if let pending = h?.myPointsPending, pending > 0 {
+        Text("\(pending) Punkte warten noch aufs Sackfoto.").bodyText(12).padding(.top, 8).padding(.horizontal, 2)
+      }
+    }
+  }
+
+  // MARK: Verblasst bald
+
+  private var fading: some View {
+    let rows = Fading.rows(app)
+    return VStack(alignment: .leading, spacing: 0) {
+      SectionTitle("Verblasst bald").padding(.top, 24).padding(.bottom, 10).padding(.horizontal, 2)
+      if rows.isEmpty {
+        Text(inTeam ? "In den nächsten Tagen verblasst keine eurer Kacheln." : "Gerade verblasst keine deiner Kacheln.")
+          .font(.system(size: 13)).foregroundStyle(Palette.muted)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .card(padding: 14)
+      } else {
+        VStack(spacing: 0) {
+          ForEach(rows, id: \.key) { r in
+            Button { selected = r.key } label: {
+              VStack(spacing: 8) {
+                HStack {
+                  Text(r.name).fontWeight(.medium)
+                  Spacer()
+                  Text(r.left).foregroundStyle(Palette.muted)
+                }
+                .font(.system(size: 13))
+                ProgressBar(value: r.share, track: Palette.divider, fill: Palette.teamPale, height: 5)
+              }
+              .padding(.vertical, 12)
+              .frame(minHeight: 44)
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+          }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 2)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Palette.border))
+      }
+    }
   }
 }
 
-struct HeaderView: View {
+struct SectionTitle: View {
+  let text: String
+  init(_ text: String) { self.text = text }
+  var body: some View {
+    Text(text).font(.system(size: 17, weight: .semibold)).accessibilityAddTraits(.isHeader)
+  }
+}
+
+// MARK: Kopfkarte
+
+struct HeaderCard: View {
   @Environment(AppModel.self) private var app
+  let onTeam: () -> Void
 
   var body: some View {
     let h = app.header
-    VStack(alignment: .leading, spacing: 10) {
+    let c = app.current
+    VStack(alignment: .leading, spacing: 0) {
       HStack {
-        Text(h?.name ?? app.current?.name ?? "Challenge").font(.headline)
+        Text([h?.name ?? c?.name, timeText(h)].compactMap { $0 }.joined(separator: " · "))
+          .font(.system(size: 12))
+          .foregroundStyle(Palette.lavenderMuted)
+          .lineLimit(1)
         Spacer()
-        Text(timeText(h)).font(.subheadline.monospacedDigit()).opacity(0.85)
+        ShareLink(item: shareText(h)) {
+          Image(systemName: "square.and.arrow.up").font(.system(size: 17))
+            .frame(width: 44, height: 44)
+        }
+        .foregroundStyle(Palette.lavenderMuted)
+        .padding(.vertical, -12)
+        .padding(.trailing, -12)
+        .accessibilityLabel("Stand teilen")
       }
-      HStack(alignment: .firstTextBaseline, spacing: 18) {
-        VStack(alignment: .leading, spacing: 2) {
-          Text("\(h?.myPoints ?? 0)").font(.system(size: 34, weight: .bold).monospacedDigit())
-          Text(pointsCaption(h)).font(.caption).opacity(0.75)
+      Button(action: onTeam) {
+        HStack(spacing: 8) {
+          HexBadge(fill: Color(hex: h?.teamColorPale ?? (h?.teamIsOpen == true ? Palette.tileCared : "#AFA9EC")), width: 20)
+          Text(h?.teamName ?? c?.teamName ?? "Offenes Team")
+            .font(.system(size: 19, weight: .semibold))
+            .lineLimit(1)
+          Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(Palette.lavenderMuted)
         }
-        VStack(alignment: .leading, spacing: 2) {
-          HStack(spacing: 6) {
-            Circle().fill(Color(hex: h?.teamColor ?? "#B4B2A9")).frame(width: 10, height: 10)
-            Text(h?.teamName ?? "Offenes Team").font(.subheadline.bold()).lineLimit(1)
-          }
-          Text(teamLine(h)).font(.caption).opacity(0.8)
-        }
-        Spacer()
-        VStack(alignment: .trailing, spacing: 2) {
-          Text("\(Int((h?.caredPercent ?? 0).rounded())) %").font(.title3.bold().monospacedDigit())
-          Text("gesäubert").font(.caption).opacity(0.75)
-        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
       }
-      if let e = app.lastError {
-        Text(e).font(.caption).foregroundStyle(Palette.amberLight).lineLimit(2)
+      .buttonStyle(.plain)
+      .padding(.top, 4)
+      Text(placeLine(h, c)).font(.system(size: 12)).foregroundStyle(Palette.lavenderMuted)
+      Text(bigText(h))
+        .font(.system(size: 36, weight: .semibold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .padding(.top, 14)
+      Text(bigCaption(h)).font(.system(size: 13)).foregroundStyle(Palette.lavenderMuted).padding(.top, 6)
+      if h?.teamIsOpen != true {
+        ProgressBar(value: barValue(h)).padding(.top, 14)
+        HStack {
+          Text("Ihr: \(Format.thousands(h?.teamPoints ?? 0))")
+          Spacer()
+          Text("Platz 1: \(h?.teamRank == 1 ? "ihr" : Format.thousands(h?.firstTeamPoints ?? 0))")
+        }
+        .font(.system(size: 11))
+        .foregroundStyle(Palette.lavenderMuted)
+        .padding(.top, 6)
       }
     }
-    .padding(.horizontal, 16)
-    .padding(.vertical, 12)
-    .foregroundStyle(.white)
-    .background(Palette.teamDark)
+    .foregroundStyle(Palette.lavender)
+    .padding(.horizontal, 18)
+    .padding(.vertical, 16)
+    .background(Palette.teamDark, in: RoundedRectangle(cornerRadius: 22))
   }
 
-  private func timeText(_ h: ChallengeHeader?) -> String {
-    guard let h else { return "" }
+  private func timeText(_ h: ChallengeHeader?) -> String? {
+    guard let h else { return nil }
     switch h.status {
-    case "running": return "noch \(Format.duration(Int(h.endsAt.timeIntervalSinceNow)))"
+    case "running": return Format.left(until: h.endsAt)
     case "ended": return "beendet"
     case "scheduled": return "Start \(Format.dayTime(h.startsAt))"
     default: return "noch nicht gestartet"
     }
   }
 
-  private func pointsCaption(_ h: ChallengeHeader?) -> String {
-    let pending = h?.myPointsPending ?? 0
-    return pending > 0 ? "Punkte · \(pending) warten aufs Foto" : "deine Punkte"
+  private func placeLine(_ h: ChallengeHeader?, _ c: MyChallenge?) -> String {
+    let cared = "\(Format.percent(h?.caredPercent)) gesäubert"
+    if h?.teamIsOpen == true {
+      return ["außer Konkurrenz", cared].joined(separator: " · ")
+    }
+    let place = c?.municipality.map { " in \($0)" } ?? ""
+    let rank = h?.teamRank.map { "Platz \($0) von \(h?.teamCount ?? $0)\(place)" } ?? "noch ohne Platz"
+    return [rank, cared].joined(separator: " · ")
   }
 
-  private func teamLine(_ h: ChallengeHeader?) -> String {
+  private func bigText(_ h: ChallengeHeader?) -> String {
+    guard let h else { return "–" }
+    if h.teamIsOpen == true { return "\(Format.thousands(h.myPoints ?? 0)) Punkte" }
+    if h.teamRank == 1 || (h.gapToFirst ?? 0) <= 0 { return "\(Format.thousands(h.teamPoints ?? 0)) Punkte" }
+    return "\(Format.thousands(h.gapToFirst ?? 0)) Punkte"
+  }
+
+  private func bigCaption(_ h: ChallengeHeader?) -> String {
     guard let h else { return "" }
-    if h.teamIsOpen == true { return "außer Konkurrenz · gründe ein Team" }
-    let rank = h.teamRank.map { "Platz \($0) von \(h.teamCount ?? $0)" } ?? "noch ohne Platz"
-    if let gap = h.gapToFirst, gap > 0 { return "\(rank) · \(gap) bis Platz 1" }
-    return "\(rank) · \(h.teamPoints ?? 0) Punkte"
+    if h.teamIsOpen == true { return "deine Punkte · gründe ein Team oder tritt einem bei" }
+    if h.teamRank == 1 || (h.gapToFirst ?? 0) <= 0 { return "Platz 1 · ihr führt" }
+    return "bis Platz 1 · \(h.firstTeamName ?? "")"
+  }
+
+  private func barValue(_ h: ChallengeHeader?) -> Double {
+    guard let h else { return 0 }
+    let first = Double(h.firstTeamPoints ?? 0)
+    if h.teamRank == 1 || first <= 0 { return (h.teamPoints ?? 0) > 0 ? 1 : 0 }
+    return Double(h.teamPoints ?? 0) / first
+  }
+
+  private func shareText(_ h: ChallengeHeader?) -> String {
+    let name = h?.name ?? app.current?.name ?? "Stadtsammeln"
+    return "\(name): \(Format.percent(h?.caredPercent)) gesäubert. Mach mit bei Stadtsammeln!"
   }
 }
 
-struct NextMoveCard: View {
+// MARK: Legende
+
+struct MapLegend: View {
   @Environment(AppModel.self) private var app
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 6) {
-      Text("Dein nächster Zug").font(.caption.bold()).foregroundStyle(Palette.muted)
-      if app.header?.status != "running" {
-        Text(app.header?.status == "ended" ? "Die Challenge ist vorbei." : "Die Challenge hat noch nicht begonnen. Runden zählen ab dem Start.")
-          .font(.subheadline)
-      } else if let best = app.bestTile, let value = best.valueNow {
-        Text("\(best.name): \(value) Punkte").font(.headline)
-        Text("Tippe auf eine Kachel für Details oder starte unten eine Runde.").font(.caption).foregroundStyle(Palette.muted)
-      } else {
-        Text("Starte unten eine Runde.").font(.headline)
+    FlowLayout(hSpacing: 14, vSpacing: 6) {
+      ForEach(items, id: \.0) { item in
+        HStack(spacing: 5) {
+          HexShape().fill(Color(hex: item.1)).frame(width: 10, height: 11)
+          Text(item.0)
+        }
       }
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .card()
+    .font(.system(size: 11))
+    .foregroundStyle(Palette.muted)
+  }
+
+  /// Nur Einträge, die gerade auf der Karte vorkommen, dazu immer „offen“.
+  private var items: [(String, String)] {
+    var out: [(String, String)] = []
+    let h = app.header
+    if h?.teamIsOpen == false, let color = h?.teamColor { out.append(("ihr", color)) }
+    // Alle fremden Teams mit Kacheln, die größten Reviere zuerst. Vorher waren es nur die
+    // ersten zwei nach Alphabet, in einer Stadt mit fünf Teams fehlten dann Farben auf der Karte.
+    var rivals: [String: (color: String, tiles: Int)] = [:]
+    for p in app.mapPublic.values {
+      if let n = p.teamName, let c = p.teamColor, n != h?.teamName { rivals[n, default: (c, 0)].tiles += 1 }
+    }
+    // Die Teamkarte kennt Besitzer umkämpfter Kacheln, die öffentlich noch nicht zu sehen sind.
+    for t in app.mapTeam.values where t.ours != true && t.ownerIsOpen != true {
+      if let n = t.ownerName, let c = t.ownerColor, rivals[n] == nil { rivals[n] = (c, 0) }
+    }
+    let ranked = rivals.sorted { $0.value.tiles != $1.value.tiles ? $0.value.tiles > $1.value.tiles : $0.key < $1.key }
+    for (n, v) in ranked.prefix(8) { out.append((n, v.color)) }
+    if app.mapTeam.values.contains(where: { $0.contested == true }) { out.append(("umkämpft", Palette.tileContested)) }
+    if app.outlines.keys.contains(where: { app.look($0).fill == Palette.tileCared }) {
+      out.append(("gesäubert", Palette.tileCared))
+    }
+    // Beide Topfstufen färben die Karte amber, die Legende nennt die kräftigste, die vorkommt.
+    let pot = app.mapPublic.values.filter { $0.state != "strong" && $0.state != "pale" }.map { $0.potLevel ?? 0 }.max() ?? 0
+    if pot >= 1 {
+      out.append(("lange niemand da", pot >= 2 ? Palette.tilePotHigh : Palette.tilePotLow))
+    }
+    out.append(("offen", Palette.tileOpen))
+    return out
   }
 }
+
+/// Einfacher Zeilenumbruch für kleine Elemente.
+struct FlowLayout: Layout {
+  var hSpacing: CGFloat = 8
+  var vSpacing: CGFloat = 8
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let width = proposal.width ?? .infinity
+    var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, maxX: CGFloat = 0
+    for s in subviews {
+      let size = s.sizeThatFits(.unspecified)
+      if x > 0, x + size.width > width + 0.5 {
+        x = 0
+        y += row + vSpacing
+        row = 0
+      }
+      x += size.width + hSpacing
+      maxX = max(maxX, x - hSpacing)
+      row = max(row, size.height)
+    }
+    return CGSize(width: min(maxX, width), height: y + row)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    // Umbrechen nach derselben Breite wie beim Messen. Die Grenzen sind auf Pixel gerundet,
+    // sonst rutscht der letzte Eintrag in eine Zeile, die beim Messen nicht mitgezählt wurde.
+    let limit = bounds.minX + max(bounds.width, proposal.width ?? 0)
+    var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
+    for s in subviews {
+      let size = s.sizeThatFits(.unspecified)
+      if x > bounds.minX, x + size.width > limit + 0.5 {
+        x = bounds.minX
+        y += row + vSpacing
+        row = 0
+      }
+      s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+      x += size.width + hSpacing
+      row = max(row, size.height)
+    }
+  }
+}
+
+// MARK: Nächster Zug
+
+struct Move {
+  let key: String
+  let title: String
+  let sub: String
+  let right: String
+  let rightColor: Color
+  let rightSize: CGFloat
+  let look: AppModel.TileLook
+
+  /// Höchstens zwei Vorschläge aus den Werten des Servers: die wertvollste Kachel und eine
+  /// umkämpfte, in der ein anderes Team vorn liegt.
+  @MainActor
+  static func pick(_ app: AppModel) -> [Move] {
+    var out: [Move] = []
+    let me = app.location.lastLocation
+    func distance(_ p: MapPublicRow) -> String? {
+      guard let me else { return nil }
+      return Format.distance(me.distance(from: CLLocation(latitude: p.lat, longitude: p.lon)))
+    }
+    let ranked = app.rankedTiles
+    if let best = ranked.first, let value = best.valueNow {
+      let since = best.lastScoredAt.map { Format.ago($0).replacingOccurrences(of: "vor ", with: "seit ") + " niemand da" }
+        ?? "noch nie gesammelt"
+      out.append(Move(key: best.tileKey, title: best.name, sub: [distance(best), since].compactMap { $0 }.joined(separator: " · "),
+                      right: "+\(value)", rightColor: Palette.amberDark, rightSize: 19, look: app.look(best.tileKey)))
+    }
+    let behind = app.mapTeam.values
+      .filter { $0.contested == true && ($0.otherMinutes ?? 0) > ($0.ourMinutes ?? 0) && $0.tileKey != out.first?.key }
+      .sorted { (($0.otherMinutes ?? 0) - ($0.ourMinutes ?? 0)) < (($1.otherMinutes ?? 0) - ($1.ourMinutes ?? 0)) }
+    if let t = behind.first, let p = app.mapPublic[t.tileKey] {
+      let diff = (t.otherMinutes ?? 0) - (t.ourMinutes ?? 0)
+      let who = t.ownerName ?? "Ein anderes Team"
+      out.append(Move(key: t.tileKey, title: p.name, sub: "\(who) führt mit \(diff) Teamminuten",
+                      right: "Zurückholen", rightColor: Palette.team, rightSize: 14, look: app.look(t.tileKey)))
+    }
+    if out.count < 2, ranked.count > 1, let second = ranked.dropFirst().first(where: { $0.tileKey != out.last?.key }),
+       let value = second.valueNow {
+      let paleSoon = second.openAt.flatMap { at -> String? in
+        second.state == "open" ? nil : "verblasst " + Format.left(until: at).replacingOccurrences(of: "noch ", with: "in ")
+      }
+      let since = paleSoon ?? second.lastScoredAt.map {
+        Format.ago($0).replacingOccurrences(of: "vor ", with: "seit ") + " niemand da"
+      } ?? "noch nie gesammelt"
+      out.append(Move(key: second.tileKey, title: second.name,
+                      sub: [distance(second), since].compactMap { $0 }.joined(separator: " · "),
+                      right: "+\(value)", rightColor: Palette.amberDark, rightSize: 19, look: app.look(second.tileKey)))
+    }
+    return out
+  }
+}
+
+struct MoveRow: View {
+  let move: Move
+  @State private var pulse = false
+
+  var body: some View {
+    HStack(spacing: 12) {
+      HexBadge(fill: Color(hex: move.look.fill), rim: move.look.contested ? Palette.amber : nil, width: 34)
+        .opacity(move.look.contested && pulse ? 0.5 : 1)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(move.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+        Text(move.sub).font(.system(size: 12)).foregroundStyle(Palette.muted).lineLimit(2)
+      }
+      Spacer(minLength: 4)
+      Text(move.right).font(.system(size: move.rightSize, weight: .semibold)).foregroundStyle(move.rightColor)
+    }
+    .padding(.horizontal, 14)
+    .padding(.vertical, 12)
+    .frame(minHeight: 66)
+    .background(Palette.card, in: RoundedRectangle(cornerRadius: 16))
+    .overlay(RoundedRectangle(cornerRadius: 16).stroke(Palette.border))
+    .contentShape(RoundedRectangle(cornerRadius: 16))
+    .onAppear {
+      if move.look.contested {
+        withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { pulse = true }
+      }
+    }
+  }
+}
+
+// MARK: Verblasst bald
+
+enum Fading {
+  struct Row {
+    let key: String
+    let name: String
+    let left: String
+    let share: Double
+  }
+
+  /// Eigene bzw. Teamkacheln nach dem Zeitpunkt, an dem sie wieder offen sind (vom Server).
+  @MainActor
+  static func rows(_ app: AppModel, now: Date = Date()) -> [Row] {
+    var keys = Set(app.mapTeam.values.filter { $0.ours == true && $0.state != "open" }.map(\.tileKey))
+    keys.formUnion(app.mapOwn.keys)
+    let fadeOpen = Double(app.rules?.fadeOpen ?? 0)
+    let rows: [(Date, Row)] = keys.compactMap { key in
+      let openAt = app.mapTeam[key]?.openAt ?? app.mapPublic[key]?.openAt
+      guard let openAt, openAt > now, let name = app.mapPublic[key]?.name else { return nil }
+      let share = fadeOpen > 0 ? openAt.timeIntervalSince(now) / fadeOpen : 0
+      return (openAt, Row(key: key, name: name, left: Format.left(until: openAt, from: now), share: share))
+    }
+    return rows.sorted { $0.0 < $1.0 }.prefix(3).map(\.1)
+  }
+}
+
+// MARK: Banner und Kachelblatt
 
 struct PendingRoundBanner: View {
   @Environment(AppModel.self) private var app
@@ -131,82 +545,217 @@ struct PendingRoundBanner: View {
     Button {
       Task { await app.round.resume(round) }
     } label: {
-      HStack {
+      HStack(spacing: 10) {
         Image(systemName: round.status == "running" ? "figure.walk" : "camera.fill")
         Text(round.status == "running" ? "Deine Runde läuft noch. Weiter" : "Deine Runde wartet aufs Sackfoto")
-          .font(.subheadline.bold())
+          .font(.system(size: 14, weight: .semibold))
         Spacer()
         Image(systemName: "chevron.right")
       }
       .padding(14)
-      .background(Palette.amberLight, in: RoundedRectangle(cornerRadius: 14))
-      .foregroundStyle(Palette.text)
+      .background(Palette.amberLight, in: RoundedRectangle(cornerRadius: 16))
+      .foregroundStyle(Palette.toastText)
     }
+    .buttonStyle(.plain)
   }
 }
 
-/// Kachelblatt: was die Kachel gerade wert ist und wem sie gehört.
+/// Kachelblatt wie im Prototyp: Sechseck, Name, Zustand, drei Werte, Erklärung, Runde starten.
 struct TileSheet: View {
   @Environment(AppModel.self) private var app
   let tileKey: String
   let close: () -> Void
+  let start: () -> Void
+  @State private var report = false
+  /// Das Blatt ist so hoch wie sein Inhalt, wie im Prototyp.
+  @State private var height: CGFloat = 380
 
   var body: some View {
     let pub = app.mapPublic[tileKey]
     let tm = app.mapTeam[tileKey]
-    let td = app.today[tileKey]
-    VStack(alignment: .leading, spacing: 14) {
-      Text(pub?.name ?? "Kachel").font(.title3.bold())
-      Text(stateText(pub: pub, team: tm)).foregroundStyle(Palette.muted)
-      HStack(spacing: 12) {
-        fact("\(pub?.valueNow ?? 0)", "Punkte jetzt")
-        fact(Format.number(pub?.pot ?? 0), "im Topf")
-        fact("×" + Format.number(pub?.factor ?? 1), "Lagefaktor")
+    let look = app.look(tileKey)
+    let info = TileText(app: app, key: tileKey)
+    ScrollView {
+      VStack(alignment: .leading, spacing: 0) {
+        HStack(spacing: 12) {
+          HexBadge(fill: Color(hex: look.fill), rim: look.contested ? Palette.amber : nil, width: 44)
+          VStack(alignment: .leading, spacing: 3) {
+            Text(pub?.name ?? "Kachel").font(.system(size: 19, weight: .semibold))
+            Text(info.chip).font(.system(size: 12)).foregroundStyle(Palette.muted)
+          }
+          Spacer()
+          Button(action: close) {
+            Image(systemName: "xmark").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.muted)
+              .frame(width: 44, height: 44)
+          }
+          .accessibilityLabel("Schließen")
+        }
+        HStack(spacing: 8) {
+          fact(info.firstLabel, info.firstValue)
+          fact("Topf", potText(pub))
+          fact("Für dich", "+\(tm?.valueNow ?? pub?.valueNow ?? 0)")
+        }
+        .padding(.top, 16)
+        Text(info.text).bodyText(14, color: Palette.body2).padding(.top, 14)
+        if let td = app.today[tileKey] {
+          if td.scored == true {
+            Text("Heute schon gewertet. Morgen zählt sie wieder.").bodyText(13).padding(.top, 8)
+          } else if let secs = td.seconds, secs > 0 {
+            Text("Heute schon \(Format.minutes(secs)) von \(Format.minutes(td.minSeconds ?? 0)) Minuten hier.")
+              .bodyText(13).padding(.top, 8)
+          }
+        }
+        Button(info.here ? "Runde hier starten" : "Hinlaufen und Runde starten", action: start)
+          .buttonStyle(PrimaryButtonStyle())
+          .padding(.top, 16)
+          .disabled(app.header?.status != "running")
+        Button("Hier wurde nicht gesammelt?") { report.toggle() }
+          .buttonStyle(LinkButtonStyle())
+          .padding(.top, 6)
+        if report {
+          HStack(alignment: .top, spacing: 8) {
+            Text("Melden kommt noch. Ablagerungen und Spritzen bitte über den Mängelmelder der Stadt.")
+              .bodyText(12, color: Palette.body2)
+            ComingSoonTag()
+          }
+          .padding(.horizontal, 12)
+          .padding(.vertical, 10)
+          .background(Palette.soft, in: RoundedRectangle(cornerRadius: 12))
+        }
       }
-      if let td, let secs = td.seconds, td.scored != true {
-        Text("Heute schon \(Format.minutes(secs)) von \(Format.minutes(td.minSeconds ?? 180)) Minuten hier.")
-          .font(.callout)
-      }
-      if td?.scored == true {
-        Text("Heute schon gewertet. Morgen zählt sie wieder.").font(.callout)
-      }
-      if tm?.contested == true {
-        Label("Umkämpft: ein anderes Team sammelt hier fast so viel.", systemImage: "flame")
-          .font(.callout).foregroundStyle(Palette.amber)
-      }
-      Spacer(minLength: 0)
-      Button("Runde hier starten") {
-        close()
-        guard let id = app.currentId else { return }
-        Task { await app.round.start(challenge: id) }
-      }
-      .buttonStyle(PrimaryButtonStyle())
+      .padding(.horizontal, 20)
+      .padding(.top, 22)
+      .padding(.bottom, 10)
+      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
     }
-    .padding(20)
+    .scrollBounceBehavior(.basedOnSize)
+    .background(Palette.card)
+    .presentationDetents([.height(height + 12)])
   }
 
-  private func fact(_ value: String, _ label: String) -> some View {
-    VStack(alignment: .leading, spacing: 2) {
-      Text(value).font(.title3.bold().monospacedDigit())
-      Text(label).font(.caption).foregroundStyle(Palette.muted)
+  private func potText(_ pub: MapPublicRow?) -> String {
+    let pot = Format.number(pub?.pot ?? 0, digits: 0)
+    if let f = pub?.factor, f > 1 { return "\(pot) × \(Format.number(f))" }
+    return pot
+  }
+
+  private func fact(_ label: String, _ value: String) -> some View {
+    VStack(alignment: .leading, spacing: 3) {
+      Text(label).font(.system(size: 11)).foregroundStyle(Palette.muted)
+      Text(value).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(12)
-    .background(Palette.background, in: RoundedRectangle(cornerRadius: 12))
+    .padding(10)
+    .background(Palette.soft, in: RoundedRectangle(cornerRadius: 12))
   }
+}
 
-  private func stateText(pub: MapPublicRow?, team: MapTeamRow?) -> String {
-    let state = team?.state ?? pub?.state ?? "open"
-    let owner = team?.ownerName ?? pub?.teamName
+/// Texte des Kachelblatts aus dem Zustand des Servers.
+@MainActor
+struct TileText {
+  var chip = ""
+  var firstLabel = "Zuletzt"
+  var firstValue = "noch nie"
+  var text = ""
+  var here = false
+
+  init(app: AppModel, key: String, now: Date = Date()) {
+    let pub = app.mapPublic[key]
+    let tm = app.mapTeam[key]
+    let rules = app.rules
+    let state = tm?.state ?? pub?.state ?? "open"
+    let owner = tm?.ownerName ?? pub?.teamName
+    let myTeam = app.header?.teamName ?? "Ihr"
+    let openAt = tm?.openAt ?? pub?.openAt
+    let strength = state == "pale" ? "blass" : "kräftig"
+
+    if let me = app.location.lastLocation, let p = pub, let edge = rules?.tileEdgeM {
+      here = me.distance(from: CLLocation(latitude: p.lat, longitude: p.lon)) <= edge
+    }
+
+    if tm?.contested == true {
+      let ours = tm?.ourMinutes ?? 0, other = tm?.otherMinutes ?? 0
+      chip = ours >= other ? "umkämpft · ihr führt knapp" : "umkämpft · \(owner ?? "ein anderes Team") führt"
+      firstLabel = "Teamminuten"
+      firstValue = ours >= other ? "ihr \(ours) · andere \(other)" : "andere \(other) · ihr \(ours)"
+      text = ours >= other ? "Ihr führt knapp. Eine Runde sichert sie."
+        : "Ihr liegt \(other - ours) Teamminuten zurück. Sammeln holt sie zu euch zurück."
+      return
+    }
     switch state {
-    case "strong":
-      if team?.ownerIsOpen == true || owner == nil { return "Gesäubert, frisch gesammelt." }
-      return team?.ours == true ? "In eurer Farbe, frisch gesammelt." : "In der Farbe von \(owner!)."
-    case "pale":
-      if let at = pub?.openAt { return "Verblasst, ab \(Format.time(at)) wieder offen." }
-      return "Verblasst."
+    case "strong", "pale":
+      firstLabel = "Gesäubert"
+      firstValue = openAt.map { Format.left(until: $0, from: now) } ?? "–"
+      if tm?.ours == true {
+        chip = "\(myTeam) · \(strength)"
+        if state == "pale" {
+          text = "Eine Runde hier hält sie für euch."
+        } else if let open = rules?.fadeOpen, let strong = rules?.fadeStrong {
+          text = "Als gesäubert zählt sie \(Format.span(open)), nach \(Format.span(strong)) wird die Farbe blass."
+        }
+      } else if let owner, tm?.ownerIsOpen != true {
+        chip = "\(owner) · \(strength)"
+        firstLabel = "Teamminuten"
+        firstValue = tm.map { "andere \($0.otherMinutes ?? 0) · ihr \($0.ourMinutes ?? 0)" } ?? firstValue
+        if tm == nil { firstLabel = "Gesäubert" }
+        if let w = rules?.teamWindow {
+          text = "Die Farbe bekommt das Team mit den meisten Teamminuten in \(Format.span(w, dative: true))."
+        }
+      } else {
+        chip = "gesäubert · ohne Teamfarbe"
+        text = "Wer ohne Team sammelt, hält Kacheln neutral. Eine Runde färbt sie für euch."
+      }
     default:
-      return "Offen. Wer hier drei Minuten sammelt, holt den Topf."
+      let full = (pub?.potLevel ?? 0) >= 2
+      chip = full ? "offen · Topf voll" : "offen"
+      firstLabel = "Zuletzt"
+      firstValue = pub?.lastScoredAt.map { Format.ago($0, from: now) } ?? "noch nie"
+      text = "Je länger niemand hier war, desto mehr bringt sie."
+    }
+    if let f = pub?.factor, f > 1 { chip += f >= 2 ? " · belebt" : " · gemischt" }
+  }
+}
+
+// MARK: Große Karte
+
+struct BigMapView: View {
+  @Environment(AppModel.self) private var app
+  let close: () -> Void
+  let start: () -> Void
+  @State private var selected: String?
+
+  var body: some View {
+    ZStack(alignment: .topTrailing) {
+      if let c = app.current {
+        TileMapView(features: app.tileFeatures(selected: selected),
+                    center: CLLocationCoordinate2D(latitude: c.lat, longitude: c.lon),
+                    radius: Double(c.radiusM),
+                    showsUser: app.location.isAllowed) { key in
+          selected = key
+        }
+        .ignoresSafeArea()
+      }
+      Button(action: close) {
+        Image(systemName: "xmark").font(.system(size: 16, weight: .semibold))
+          .foregroundStyle(Palette.text)
+          .frame(width: 44, height: 44)
+          .background(.white, in: Circle())
+          .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
+      }
+      .padding(16)
+      .accessibilityLabel("Schließen")
+    }
+    .sheet(isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
+      if let key = selected {
+        TileSheet(tileKey: key, close: { selected = nil }, start: {
+          selected = nil
+          close()
+          start()
+        })
+        .environment(app)
+        .presentationCornerRadius(26)
+        .presentationDragIndicator(.visible)
+      }
     }
   }
 }
