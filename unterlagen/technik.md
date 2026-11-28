@@ -72,7 +72,7 @@ Rechenregeln, die keinen eigenen Job brauchen:
 
 - **Topf** zum Zeitpunkt t: `min(pot_max, Basis + pot_step × (t − seit) / pot_interval)`. Zum Start der Challenge Basis 15, nach einer Wertung 0, nach einer wirksamen Meldung 2.
 - **Verblassen** ergibt sich aus „zuletzt gewertet“: bis `fade_strong` kräftig, bis `fade_open` blass, danach offen.
-- **Teamfarbe** ist das selbst angelegte Team mit den meisten verschiedenen Minuten in `collect_minute` im Fenster `team_window`, neu gerechnet bei jeder Wertung der Kachel.
+- **Teamfarbe** ist das selbst angelegte Team mit den meisten verschiedenen Minuten in `collect_minute` im Fenster `team_window`; eine Personenminute zählt dabei nur für die Kachel mit den meisten Sekunden in dieser Minute (bei Gleichstand der kleinere Kachelschlüssel), neu gerechnet bei jeder Wertung der Kachel.
 
 ## Ablauf einer Runde
 
