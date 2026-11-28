@@ -200,7 +200,7 @@ Neben den Anfragen hat der Super-Admin eine zweite Übersicht: alle Challenges d
 
 ## Landingpage
 
-- **Oben:** „Deine Stadt, Sechseck für Sechseck“ und die drei Sätze aus dem Erststart (in einem Sechseck sammeln, bis es zählt; wo lange niemand war, wartet ein voller Topf; die Kommune sieht, wie viel gesäubert ist). Darunter „App laden“ (TestFlight, später App Store und Android) und „Challenge anfragen“.
+- **Oben:** „Saubere Stadt, Sechseck für Sechseck“ und die drei Sätze aus dem Erststart (in einem Sechseck sammeln, bis es zählt; wo lange niemand war, wartet ein voller Topf; die Kommune sieht, wie viel gesäubert ist). Darunter „App laden“ (TestFlight, später App Store und Android) und „Challenge anfragen“.
 - **So funktioniert's:** Runde starten, zehn Minuten in einem Sechseck, Sackfoto, Teamfarbe und Verblassen, in vier Bildern.
 - **Laufende und geplante Challenges:** öffentliche Challenges mit Kommune, Zeitraum, Teilnehmenden und Anteil gesäubert. Jede hat eine eigene Seite mit Kopf, Zahlen und öffentlicher Karte. Private erscheinen nie.
 - **Für Kommunen, Vereine und Schulen:** wie eine Anfrage abläuft, was es kostet (nichts), was die Kommune bekommt (Anteil gesäubert, Säcke, später der Stadtteilbericht aus dem technischen Konzept), Kontakt.
