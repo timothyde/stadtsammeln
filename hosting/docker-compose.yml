@@ -56,6 +56,16 @@ services:
       PUBLIC_APP_LINK: ${APP_LINK:-}
       # Quellcode (AGPL) für Fuß, FAQ und Impressum; leer = dieses Repo, ein Fork setzt sein eigenes.
       PUBLIC_SOURCE_URL: ${SOURCE_URL:-https://github.com/timothyde/stadtsammeln}
+      # Betreiber für Impressum und Datenschutzerklärung (aus .env, nie im Repository). Fehlt eine
+      # der vier Angaben, zeigen beide Seiten einen Hinweis statt der Angaben.
+      PUBLIC_OPERATOR_NAME: ${OPERATOR_NAME:-}
+      PUBLIC_OPERATOR_STREET: ${OPERATOR_STREET:-}
+      PUBLIC_OPERATOR_CITY: ${OPERATOR_CITY:-}
+      PUBLIC_CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      # Aufsichtsbehörde für Beschwerden. Vorgabe: die Landesbeauftragte für Datenschutz in
+      # Nordrhein-Westfalen; ein Fork setzt die seines Sitzes.
+      PUBLIC_DPA_NAME: ${DPA_NAME:-Landesbeauftragte für Datenschutz und Informationsfreiheit Nordrhein-Westfalen}
+      PUBLIC_DPA_URL: ${DPA_URL:-https://www.ldi.nrw.de}
       # Grundkarte: leer = Stil „positron“ von OpenFreeMap, sonst z. B. /karte/deutschland.pmtiles
       PUBLIC_BASEMAP: ${BASEMAP:-https://tiles.openfreemap.org/styles/positron}
       # Hinter Caddy: echte Adresse und Protokoll aus den Kopfzeilen (für Cookies und Links), die

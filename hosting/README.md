@@ -136,7 +136,7 @@ Nach dem offiziellen Compose von Supabase (`supabase/supabase`, Ordner `docker/`
 3. **Code** auf den Server bringen (siehe oben), dann in `hosting/`:
 
    ```bash
-   cp .env.example .env && chmod 600 .env   # Domains und SMTP eintragen
+   cp .env.example .env && chmod 600 .env   # Domains, SMTP und Betreiber (Impressum) eintragen
    ./schluessel.sh                          # Geheimnisse von Supabase, gibt nur Namen aus
    docker compose up -d db auth rest realtime storage functions api-gw vorlagen
    ```

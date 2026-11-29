@@ -1,15 +1,24 @@
+<script lang="ts">
+  import { env } from "$env/dynamic/public";
+  import { readOperator } from "$lib/operator";
+
+  const op = readOperator(env);
+</script>
+
 <svelte:head><title>Datenschutz · Stadtsammeln</title><meta name="robots" content="noindex" /></svelte:head>
 
 <article class="wrap narrow page stack-lg">
   <div class="stack" style="gap: 8px">
     <h1>Datenschutzerklärung</h1>
-    <p class="muted">Für diese Website und das Anfragen von Challenges. Zur App steht hier bisher nur die Grundkarte, die übrigen Hinweise zur App folgen.</p>
+    <p class="muted">Für diese Website, das Anfragen von Challenges und unsere Mails an Kommunen. Zur App steht hier bisher nur die Grundkarte, die übrigen Hinweise zur App folgen.</p>
   </div>
-  <p class="notice warn">Entwurf: Die markierten Angaben fehlen noch, die Rechtsgrundlagen sind nicht juristisch geprüft.</p>
+  {#if !op.complete}
+    <p class="notice warn">Die Angaben zum Verantwortlichen fehlen: {op.missing.join(", ")} {op.missing.length === 1 ? "ist" : "sind"} nicht gesetzt (siehe hosting/README.md).</p>
+  {/if}
 
   <section class="stack" style="gap: 8px">
     <h2>Verantwortlich</h2>
-    <p><span class="placeholder">[NAME]</span>, <span class="placeholder">[ANSCHRIFT]</span>, E-Mail <span class="placeholder">[KONTAKTADRESSE]</span>.</p>
+    <p>{op.name}, {op.street}, {op.city}, E-Mail <a href="mailto:{op.email}">{op.email}</a>.</p>
   </section>
 
   <section class="stack" style="gap: 8px">
@@ -32,6 +41,21 @@
     </ul>
   </section>
 
+  <section id="kommunen" class="stack" style="gap: 8px">
+    <h2>Kontaktaufnahme mit Kommunen</h2>
+    <p>Diese Information nach Art. 14 DSGVO gilt für alle, die wir als Ansprechperson einer Kommune oder eines Landkreises anschreiben, ohne dass sie sich vorher bei uns gemeldet haben.</p>
+    <ul>
+      <li><b>Zweck:</b> Wir stellen die Mitmach-Challenge Stadtsammeln vor und bieten an, dass die Kommune sie für sich nutzt. Dafür schreiben wir in den nächsten Wochen (Stand: November 2026) rund 550 Ansprechpersonen in Kommunen und Landkreisen per Mail an.</li>
+      <li><b>Daten:</b> Name, Funktion, dienstliche E-Mail-Adresse, Telefonnummer, Anschrift der Dienststelle, soweit angegeben, und die Kommune oder der Landkreis. Antwortest du, kommt deine Antwort dazu.</li>
+      <li><b>Herkunft:</b> Die Angaben stammen aus den öffentlich einsehbaren Kontaktangaben der Kommunen bei STADTRADELN (stadtradeln.de), nicht von dir selbst.</li>
+      <li><b>Rechtsgrundlage:</b> Unser berechtigtes Interesse, Kommunen zu erreichen, die Stadtsammeln für ihr Gebiet nutzen können (Art. 6 Abs. 1 lit. f DSGVO). Wir schreiben nur an dienstliche Adressen, die für eine Mitmach-Aktion der Kommune öffentlich als Kontakt genannt sind.</li>
+      <li><b>Empfänger:</b> Wir geben die Angaben nicht weiter. Die Mails gehen über unser Postfach bei IONOS SE in Montabaur (Auftragsverarbeiter).</li>
+      <li><b>Speicherdauer:</b> Solange der Kontakt besteht. Sagst du ab oder antwortest du nicht, löschen wir deine Angaben 6 Monate nach unserer Mail.</li>
+      <li><b>Widerspruch:</b> Du kannst der Verarbeitung jederzeit widersprechen (Art. 21 DSGVO). Ein formloser Hinweis genügt, etwa eine kurze Antwort auf unsere Mail oder eine Mail an <a href="mailto:{op.email}">{op.email}</a>. Wir löschen deine Angaben dann und schreiben dich nicht mehr an.</li>
+    </ul>
+    <p>Deine übrigen Rechte stehen unten unter „Deine Rechte“. Legst du später ein Konto an, gilt dafür der Abschnitt „Konto für Veranstalter“.</p>
+  </section>
+
   <section class="stack" style="gap: 8px">
     <h2>Fristen</h2>
     <div class="table-wrap">
@@ -42,6 +66,7 @@
           <tr><td>Abgelehnte, zurückgezogene oder abgesagte Anfrage</td><td>90 Tage nach der Entscheidung</td></tr>
           <tr><td>Freigegebene Anfrage</td><td>6 Monate nach dem Ende der Challenge ohne Person, danach bleiben Gebiet, Zeitraum und Entscheidung</td></tr>
           <tr><td>Konto mit Kontaktdaten</td><td>jederzeit unter „Konto“, mit geplanter oder laufender Challenge nach deren Ende; ohne Anfrage seit 12 Monaten erinnern wir per Mail und löschen 30 Tage später</td></tr>
+          <tr><td>Angaben von Ansprechpersonen in Kommunen, die wir anschreiben</td><td>nach einer Absage oder ohne Antwort 6 Monate nach unserer Mail, sonst wenn der Kontakt endet; auf Widerspruch sofort</td></tr>
           <tr><td>Protokoll der Entscheidungen</td><td>nach 12 Monaten</td></tr>
           <tr><td>Mails aus der Warteschlange</td><td>Inhalt nach dem Versand, der Eintrag nach 30 Tagen</td></tr>
           <tr><td>Server-Logs</td><td>nach 7 Tagen</td></tr>
@@ -62,7 +87,7 @@
 
   <section class="stack" style="gap: 8px">
     <h2>Deine Rechte</h2>
-    <p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch gegen Verarbeitungen aus berechtigtem Interesse. Schreib dafür an <span class="placeholder">[KONTAKTADRESSE]</span>. Beschweren kannst du dich bei einer Aufsichtsbehörde, etwa <span class="placeholder">[AUFSICHTSBEHÖRDE]</span>.</p>
+    <p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch gegen Verarbeitungen aus berechtigtem Interesse. Schreib dafür an <a href="mailto:{op.email}">{op.email}</a>. Beschweren kannst du dich bei einer Datenschutz-Aufsichtsbehörde.{#if op.authority}{" "}Für uns zuständig ist:{" "}{#if op.authorityUrl}<a href={op.authorityUrl} rel="noopener">{op.authority}</a>{:else}{op.authority}{/if}.{/if}</p>
   </section>
 </article>
 
